@@ -1,0 +1,53 @@
+name: CI — Build & Verify
+
+on:
+  push:
+    branches:
+      - main
+      - 'backup/**'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Typecheck, Unit Tests & Next.js Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: apps/package-lock.json
+
+      - name: Install dependencies (apps)
+        run: npm ci --prefix apps
+
+      - name: Generate Prisma Client
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/babyshalls_ci?schema=public
+        run: npm run prisma:generate
+
+      - name: Run TypeScript typecheck
+        run: npx --prefix apps tsc --noEmit
+
+      - name: Run unit tests (idempotency)
+        run: npm run test:idempotency --prefix apps
+
+      - name: Build monolith production bundle
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/babyshalls_ci?schema=public
+          NEXT_PUBLIC_SITE_URL: https://babyshalls.com
+          NEXT_PUBLIC_API_URL: https://babyshalls.com/api
+        run: npm run build
+

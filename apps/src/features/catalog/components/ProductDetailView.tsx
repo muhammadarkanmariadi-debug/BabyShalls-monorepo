@@ -28,22 +28,31 @@ import { useProductBySlug, useStorefrontProducts } from '@/hooks/useProducts';
 import { useCart } from '@/context/CartContext';
 import { Product } from '@/types';
 
-export function ProductDetailView() {
+interface ProductDetailViewProps {
+  initialProduct?: Product;
+  initialRelatedProducts?: Product[];
+}
+
+export function ProductDetailView({
+  initialProduct,
+  initialRelatedProducts = [],
+}: ProductDetailViewProps) {
   const params = useParams();
   const router = useRouter();
   const { addToCart, setIsCartOpen } = useCart();
 
   const id = typeof params?.id === 'string' ? params.id : '';
 
-  const { data: detailData, isLoading: isDetailLoading } = useProductBySlug(id);
-  const { products: storefrontProducts } = useStorefrontProducts();
+  const { data: detailData, isLoading: isDetailLoading } = useProductBySlug(id, initialProduct);
+  const { products: storefrontProducts } = useStorefrontProducts(initialRelatedProducts);
 
   const product: Product | undefined = useMemo(() => {
     if (detailData?.product) return detailData.product;
+    if (initialProduct) return initialProduct;
     return storefrontProducts.find(
       (p) => p.id === id || p.slug === id || p.id.toLowerCase() === id.toLowerCase()
     );
-  }, [detailData, storefrontProducts, id]);
+  }, [detailData, initialProduct, storefrontProducts, id]);
 
   const [selectedImage, setSelectedImage] = useState<string>(product?.coverImage || product?.images?.[0] || '/images/prod-boardbook.jpg');
   const [selectedFormat, setSelectedFormat] = useState<string>('Board Book');
@@ -53,7 +62,7 @@ export function ProductDetailView() {
   const [isImageZoomOpen, setIsImageZoomOpen] = useState<boolean>(false);
 
   // Accordions open/close state
-  const [openSection, setOpenSection] = useState<'desc' | 'specs' | 'shipping'>('desc');
+  const [openSection, setOpenSection] = useState<'desc' | 'specs' | 'shipping' | null>('desc');
 
   useEffect(() => {
     if (!isImageZoomOpen) return;
@@ -108,18 +117,18 @@ export function ProductDetailView() {
 
   // Age label mapping
   const getAgeBadge = (age?: string) => {
-    if (!age || age === 'All' || age === 'All Ages') return { label: 'All ages', bg: 'bg-[#FFF0E0]', text: 'text-[#B05A26]' };
+    if (!age || age === 'All' || age === 'All Ages') return { label: 'All ages', bg: 'bg-[#FBE6D8]', text: 'text-[#B05A26]' };
     if (age.includes('0–1') || age.includes('0–2') || age.toLowerCase().includes('newborn')) {
-      return { label: 'Newborn (0–1 yr)', bg: 'bg-[#FEECE8]', text: 'text-[#C0392B]' };
+      return { label: 'Newborn (0–1 yr)', bg: 'bg-[#FDE3E8]', text: 'text-[#C0392B]' };
     }
     if (age.includes('1–3') || age.includes('1-3')) {
-      return { label: '1–3 yrs', bg: 'bg-[#FFF3D6]', text: 'text-[#9A6500]' };
+      return { label: '1–3 yrs', bg: 'bg-[#FFF1C7]', text: 'text-[#8A5A00]' };
     }
     if (age.includes('3–5') || age.includes('3+')) {
       return { label: '3+ yrs', bg: 'bg-[#DDF1E5]', text: 'text-[#2A6E37]' };
     }
     if (age.includes('6+')) {
-      return { label: '6+ yrs', bg: 'bg-[#E3EDF9]', text: 'text-[#2C5282]' };
+      return { label: '6+ yrs', bg: 'bg-[#E4ECFB]', text: 'text-[#3F5FA0]' };
     }
     return { label: age, bg: 'bg-[#DDF1E5]', text: 'text-[#2A6E37]' };
   };
@@ -142,30 +151,51 @@ export function ProductDetailView() {
     router.push('/checkout');
   };
 
-  const relatedProducts = storefrontProducts
-    .filter((p) => p.id !== product.id)
-    .slice(0, 4);
+  const relatedProducts = useMemo(() => {
+    if (initialRelatedProducts.length > 0 && storefrontProducts.length <= initialRelatedProducts.length) {
+      return initialRelatedProducts.filter((p) => p.id !== product.id).slice(0, 4);
+    }
+    const pool = storefrontProducts.length > 0 ? storefrontProducts : initialRelatedProducts;
+    const catLower = (product.category || '').toLowerCase();
+    const ageLower = (product.ageGroup || '').toLowerCase();
+    return pool
+      .filter((p) => p.id !== product.id)
+      .map((p) => {
+        let score = 0;
+        if ((p.category || '').toLowerCase() === catLower) score += 4;
+        if ((p.ageGroup || '').toLowerCase() === ageLower) score += 2;
+        if (p.featured || p.isNewArrival) score += 1;
+        return { p, score };
+      })
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 4)
+      .map((entry) => entry.p);
+  }, [initialRelatedProducts, storefrontProducts, product.id, product.category, product.ageGroup]);
 
   return (
     <div className="min-h-screen bg-white flex flex-col font-sans">
       <TombolKembali fallbackUrl="/shop" label="Back to Catalog" />
 
-      {/* Breadcrumb Navigation (Figma #135:898) */}
+      {/* Breadcrumb Navigation (Figma Node 135:898) */}
       <div className="max-w-[1200px] w-full mx-auto px-4 sm:px-8 py-5">
-        <nav className="flex items-center gap-2 text-[13px] text-[#7A5644] overflow-x-auto whitespace-nowrap">
-          <Link href="/" className="hover:underline">Home</Link>
-          <span>/</span>
-          <Link href="/shop" className="hover:underline">Shop</Link>
-          <span>/</span>
-          <Link href={`/shop?category=${encodeURIComponent(product.category)}`} className="hover:underline">
-            {product.category}
-          </Link>
-          <span>/</span>
-          <span className="font-semibold text-[#4A2A1C] truncate max-w-xs">{product.title}</span>
+        <nav aria-label="Breadcrumb" className="overflow-x-auto whitespace-nowrap">
+          <ol className="flex items-center gap-2 text-[13px] text-[#7A5644]">
+            <li><Link href="/" className="hover:underline">Home</Link></li>
+            <li aria-hidden="true">/</li>
+            <li><Link href="/shop" className="hover:underline">Shop</Link></li>
+            <li aria-hidden="true">/</li>
+            <li>
+              <Link href={`/shop?category=${encodeURIComponent(product.category)}`} className="hover:underline">
+                {product.category}
+              </Link>
+            </li>
+            <li aria-hidden="true">/</li>
+            <li aria-current="page" className="font-semibold text-[#4A2A1C] truncate max-w-xs">{product.title}</li>
+          </ol>
         </nav>
       </div>
 
-      {/* Main Product Section (Figma #135:900) */}
+      {/* Main Product Section (Figma Node 135:900) */}
       <section className="pb-16 max-w-[1200px] w-full mx-auto px-4 sm:px-8">
         <div className="flex flex-col lg:flex-row gap-12 lg:gap-14 items-start">
           
@@ -180,7 +210,7 @@ export function ProductDetailView() {
             isPreloved={isPreloved}
           />
 
-          {/* Right Column: Product Information (Figma #135:917, 552px width) */}
+          {/* Right Column: Product Information (Figma Node 135:917, 552px width) */}
           <div className="flex-1 w-full flex flex-col">
             
             {/* Badges Row */}
@@ -196,7 +226,7 @@ export function ProductDetailView() {
                   Preloved · Like New
                 </span>
               ) : (
-                <span className="bg-[#EBF7EE] text-[#2A6E37] text-xs font-medium px-2.5 py-1 rounded-[2px]">
+                <span className="bg-[#DDF1E5] text-[#2A6E37] text-xs font-medium px-2.5 py-1 rounded-[2px]">
                   Brand New
                 </span>
               )}
@@ -319,7 +349,7 @@ export function ProductDetailView() {
                   type="button"
                   onClick={handleAddToCart}
                   disabled={isOutOfStock}
-                  className="flex-1 h-12 bg-[#B05A26] hover:bg-[#964B1F] disabled:bg-gray-300 disabled:text-gray-600 disabled:cursor-not-allowed text-white font-medium text-xs sm:text-sm rounded-[2px] transition-colors flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer shadow-sm px-3 sm:px-4"
+                  className="flex-1 h-12 bg-[#B05A26] hover:bg-[#8E431A] disabled:bg-gray-300 disabled:text-gray-600 disabled:cursor-not-allowed text-white font-medium text-xs sm:text-sm rounded-[2px] transition-colors flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer shadow-sm px-3 sm:px-4"
                 >
                   {isOutOfStock ? (
                     <span>Sold Out</span>
@@ -340,7 +370,7 @@ export function ProductDetailView() {
                   aria-label="Wishlist"
                   className={`h-12 w-12 border rounded-[2px] flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
                     isWishlisted
-                      ? 'border-[#C0392B] bg-[#FFF0F0] text-[#C0392B]'
+                      ? 'border-[#C0392B] bg-[#FDE3E8] text-[#C0392B]'
                       : 'border-[#E6D2C0] text-[#7A5644] hover:text-[#B05A26] hover:border-[#B05A26]'
                   }`}
                 >
@@ -360,7 +390,7 @@ export function ProductDetailView() {
             </div>
 
             {/* Benefit Highlights List (Figma Benefits) */}
-            <div className="bg-[#FFFBF7] border border-[#F2E4D6] rounded-[2px] p-4 flex flex-col gap-3 mb-8 text-xs text-[#4A2A1C]">
+            <div className="bg-[#FFFBF5] border border-[#F2E4D6] rounded-[2px] p-4 flex flex-col gap-3 mb-8 text-xs text-[#4A2A1C]">
               <div className="flex items-center gap-3">
                 <Truck className="w-4 h-4 text-[#B05A26] shrink-0" />
                 <span>Shipped directly from <strong>Citraland Puncak Tidar, Malang</strong></span>
@@ -385,7 +415,8 @@ export function ProductDetailView() {
               <div className="border-b border-[#F2E4D6]">
                 <button
                   type="button"
-                  onClick={() => setOpenSection(openSection === 'desc' ? ('' as any) : 'desc')}
+                  aria-expanded={openSection === 'desc'}
+                  onClick={() => setOpenSection(openSection === 'desc' ? null : 'desc')}
                   className="w-full py-4 flex items-center justify-between text-left text-sm font-semibold text-[#4A2A1C] hover:text-[#B05A26] transition-colors cursor-pointer"
                 >
                   <span>Product Description &amp; Benefits</span>
@@ -395,25 +426,24 @@ export function ProductDetailView() {
                     <ChevronDown className="w-4 h-4 text-[#7A5644]" />
                   )}
                 </button>
-                {openSection === 'desc' && (
-                  <div className="pb-5 text-sm text-[#7A5644] leading-relaxed space-y-3">
-                    <p className="whitespace-pre-line">{product.description}</p>
-                    {Array.isArray(product.features) && product.features.length > 0 && (
-                      <ul className="list-disc pl-5 space-y-1">
-                        {product.features.map((feat, idx) => (
-                          <li key={idx}>{feat}</li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                )}
+                <div className={openSection === 'desc' ? 'pb-5 text-sm text-[#7A5644] leading-relaxed space-y-3' : 'hidden'}>
+                  <p className="whitespace-pre-line">{product.description}</p>
+                  {Array.isArray(product.features) && product.features.length > 0 && (
+                    <ul className="list-disc pl-5 space-y-1">
+                      {product.features.map((feat, idx) => (
+                        <li key={idx}>{feat}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
               </div>
 
               {/* Accordion 2: Specs */}
               <div className="border-b border-[#F2E4D6]">
                 <button
                   type="button"
-                  onClick={() => setOpenSection(openSection === 'specs' ? ('' as any) : 'specs')}
+                  aria-expanded={openSection === 'specs'}
+                  onClick={() => setOpenSection(openSection === 'specs' ? null : 'specs')}
                   className="w-full py-4 flex items-center justify-between text-left text-sm font-semibold text-[#4A2A1C] hover:text-[#B05A26] transition-colors cursor-pointer"
                 >
                   <span>Details &amp; Specifications</span>
@@ -423,81 +453,80 @@ export function ProductDetailView() {
                     <ChevronDown className="w-4 h-4 text-[#7A5644]" />
                   )}
                 </button>
-                {openSection === 'specs' && (
-                  <div className="pb-5 text-xs text-[#4A2A1C]">
-                    <table className="w-full border-collapse">
-                      <tbody>
-                        <tr className="border-b border-[#F9EAE1]">
-                          <td className="py-2 text-[#7A5644] w-1/3">Product Name</td>
-                          <td className="py-2 font-medium">{product.title}</td>
+                <div className={openSection === 'specs' ? 'pb-5 text-xs text-[#4A2A1C]' : 'hidden'}>
+                  <table className="w-full border-collapse">
+                    <tbody>
+                      <tr className="border-b border-[#F2E4D6]">
+                        <td className="py-2 text-[#7A5644] w-1/3">Product Name</td>
+                        <td className="py-2 font-medium">{product.title}</td>
+                      </tr>
+                      {product.author && (
+                        <tr className="border-b border-[#F2E4D6]">
+                          <td className="py-2 text-[#7A5644]">Author / Brand</td>
+                          <td className="py-2 font-medium">{product.author}</td>
                         </tr>
-                        {product.author && (
-                          <tr className="border-b border-[#F9EAE1]">
-                            <td className="py-2 text-[#7A5644]">Author / Brand</td>
-                            <td className="py-2 font-medium">{product.author}</td>
-                          </tr>
-                        )}
-                        <tr className="border-b border-[#F9EAE1]">
-                          <td className="py-2 text-[#7A5644]">Category</td>
-                          <td className="py-2 font-medium">{product.category}</td>
+                      )}
+                      <tr className="border-b border-[#F2E4D6]">
+                        <td className="py-2 text-[#7A5644]">Category</td>
+                        <td className="py-2 font-medium">{product.category}</td>
+                      </tr>
+                      <tr className="border-b border-[#F2E4D6]">
+                        <td className="py-2 text-[#7A5644]">Age Group</td>
+                        <td className="py-2 font-medium">{ageBadge.label}</td>
+                      </tr>
+                      <tr className="border-b border-[#F2E4D6]">
+                        <td className="py-2 text-[#7A5644]">Weight</td>
+                        <td className="py-2 font-medium">{product.weightInGrams || 300} grams</td>
+                      </tr>
+                      {product.publisher && (
+                        <tr className="border-b border-[#F2E4D6]">
+                          <td className="py-2 text-[#7A5644]">Publisher</td>
+                          <td className="py-2 font-medium">{product.publisher}</td>
                         </tr>
-                        <tr className="border-b border-[#F9EAE1]">
-                          <td className="py-2 text-[#7A5644]">Age Group</td>
-                          <td className="py-2 font-medium">{ageBadge.label}</td>
+                      )}
+                      {product.publicationYear && (
+                        <tr className="border-b border-[#F2E4D6]">
+                          <td className="py-2 text-[#7A5644]">Publication Year</td>
+                          <td className="py-2 font-medium">{product.publicationYear}</td>
                         </tr>
-                        <tr className="border-b border-[#F9EAE1]">
-                          <td className="py-2 text-[#7A5644]">Weight</td>
-                          <td className="py-2 font-medium">{product.weightInGrams || 300} grams</td>
+                      )}
+                      {(product.format || product.pages) && (
+                        <tr className="border-b border-[#F2E4D6]">
+                          <td className="py-2 text-[#7A5644]">Format / Pages</td>
+                          <td className="py-2 font-medium">
+                            {[product.format, product.pages].filter(Boolean).join(' · ')}
+                          </td>
                         </tr>
-                        {product.publisher && (
-                          <tr className="border-b border-[#F9EAE1]">
-                            <td className="py-2 text-[#7A5644]">Publisher</td>
-                            <td className="py-2 font-medium">{product.publisher}</td>
-                          </tr>
-                        )}
-                        {product.publicationYear && (
-                          <tr className="border-b border-[#F9EAE1]">
-                            <td className="py-2 text-[#7A5644]">Publication Year</td>
-                            <td className="py-2 font-medium">{product.publicationYear}</td>
-                          </tr>
-                        )}
-                        {(product.format || product.pages) && (
-                          <tr className="border-b border-[#F9EAE1]">
-                            <td className="py-2 text-[#7A5644]">Format / Pages</td>
-                            <td className="py-2 font-medium">
-                              {[product.format, product.pages].filter(Boolean).join(' · ')}
-                            </td>
-                          </tr>
-                        )}
-                        {product.language && (
-                          <tr className="border-b border-[#F9EAE1]">
-                            <td className="py-2 text-[#7A5644]">Language</td>
-                            <td className="py-2 font-medium">{product.language}</td>
-                          </tr>
-                        )}
-                        {product.isbn && (
-                          <tr className="border-b border-[#F9EAE1]">
-                            <td className="py-2 text-[#7A5644]">ISBN</td>
-                            <td className="py-2 font-medium">{product.isbn}</td>
-                          </tr>
-                        )}
-                        {product.dimensions && (
-                          <tr>
-                            <td className="py-2 text-[#7A5644]">Dimensions</td>
-                            <td className="py-2 font-medium">{product.dimensions}</td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
+                      )}
+                      {product.language && (
+                        <tr className="border-b border-[#F2E4D6]">
+                          <td className="py-2 text-[#7A5644]">Language</td>
+                          <td className="py-2 font-medium">{product.language}</td>
+                        </tr>
+                      )}
+                      {product.isbn && (
+                        <tr className="border-b border-[#F2E4D6]">
+                          <td className="py-2 text-[#7A5644]">ISBN</td>
+                          <td className="py-2 font-medium">{product.isbn}</td>
+                        </tr>
+                      )}
+                      {product.dimensions && (
+                        <tr>
+                          <td className="py-2 text-[#7A5644]">Dimensions</td>
+                          <td className="py-2 font-medium">{product.dimensions}</td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
               </div>
 
               {/* Accordion 3: Shipping */}
               <div className="border-b border-[#F2E4D6]">
                 <button
                   type="button"
-                  onClick={() => setOpenSection(openSection === 'shipping' ? ('' as any) : 'shipping')}
+                  aria-expanded={openSection === 'shipping'}
+                  onClick={() => setOpenSection(openSection === 'shipping' ? null : 'shipping')}
                   className="w-full py-4 flex items-center justify-between text-left text-sm font-semibold text-[#4A2A1C] hover:text-[#B05A26] transition-colors cursor-pointer"
                 >
                   <span>Shipping &amp; Store Policies</span>
@@ -507,16 +536,14 @@ export function ProductDetailView() {
                     <ChevronDown className="w-4 h-4 text-[#7A5644]" />
                   )}
                 </button>
-                {openSection === 'shipping' && (
-                  <div className="pb-5 text-sm text-[#7A5644] leading-relaxed space-y-2">
-                    <p>
-                      Orders placed before 3:00 PM WIB are dispatched on the same day. We provide nationwide delivery across Indonesia via JNE, J&amp;T, SiCepat, and instant couriers (GoSend/Grab) for the Greater Malang area.
-                    </p>
-                    <p>
-                      <strong>BabyShalls Guarantee:</strong> If the item received has printing defects or arrives damaged, we provide a replacement or 100% refund with an unboxing video submitted within 48 hours.
-                    </p>
-                  </div>
-                )}
+                <div className={openSection === 'shipping' ? 'pb-5 text-sm text-[#7A5644] leading-relaxed space-y-2' : 'hidden'}>
+                  <p>
+                    Orders placed before 3:00 PM WIB are dispatched on the same day. We provide nationwide delivery across Indonesia via JNE, J&amp;T, SiCepat, and instant couriers (GoSend/Grab) for the Greater Malang area.
+                  </p>
+                  <p>
+                    <strong>BabyShalls Guarantee:</strong> If the item received has printing defects or arrives damaged, we provide a replacement or 100% refund with an unboxing video submitted within 48 hours.
+                  </p>
+                </div>
               </div>
             </div>
 
@@ -524,8 +551,8 @@ export function ProductDetailView() {
         </div>
       </section>
 
-      {/* Rekomendasi Section (Figma #135:1031) */}
-      <section className="bg-[#FFFBF7] py-14 border-t border-[#F2E4D6]">
+      {/* Rekomendasi Section (Figma Node 135:1031) */}
+      <section className="bg-[#FFFBF5] py-14 border-t border-[#F2E4D6]">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-8">
           <div className="flex items-center justify-between mb-8">
             <h2 className="text-2xl font-medium text-[#4A2A1C] tracking-tight">
@@ -547,7 +574,7 @@ export function ProductDetailView() {
         </div>
       </section>
 
-      {/* Banner Hampers (Figma #150:1337) */}
+      {/* Banner Hampers (Figma Node 150:1337) */}
       <BannerHampers />
     </div>
   );

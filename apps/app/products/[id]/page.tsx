@@ -1,4 +1,5 @@
-import { redirect } from 'next/navigation';
+import { permanentRedirect } from 'next/navigation';
+import { getServerProductBySlugOrId } from '@/server/lib/seo-data';
 
 export default async function LegacyProductRedirectPage({
   params,
@@ -6,5 +7,7 @@ export default async function LegacyProductRedirectPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  redirect(`/product/${encodeURIComponent(id)}`);
+  const product = await getServerProductBySlugOrId(id);
+  const targetSlug = product?.slug || id;
+  permanentRedirect(`/product/${encodeURIComponent(targetSlug)}`);
 }

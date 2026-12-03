@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
+import { verifyJwt } from '../lib/jwt';
 import { verifyTurnstileToken } from '@/src/lib/turnstile';
 import { runWithIdempotency } from '../middleware/idempotency';
 
@@ -59,8 +60,18 @@ bookRequestsRouter.post('/', async (c) => {
       return { status: 403, body: { success: false, error: turnstile.error, code: 'TURNSTILE_FAILED' } };
     }
 
+    let userId: string | null = null;
+    const authHeader = c.req.header('authorization');
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      const payload = await verifyJwt(authHeader.slice(7).trim());
+      if (payload?.id) {
+        userId = payload.id;
+      }
+    }
+
     const created = await prisma.bookRequest.create({
       data: {
+        userId,
         title: parsed.data.title,
         authorPublisher: parsed.data.authorPublisher ?? null,
         customerName: parsed.data.customerName ?? null,

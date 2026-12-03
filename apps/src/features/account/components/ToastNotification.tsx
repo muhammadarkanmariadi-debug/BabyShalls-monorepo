@@ -30,7 +30,7 @@ export const ToastNotification: React.FC<ToastNotificationProps> = ({ toast, onC
   return (
     <div className="fixed top-5 right-5 sm:right-8 z-50 max-w-sm w-full animate-in slide-in-from-top-4 fade-in duration-200">
       <div
-        className={`p-4 rounded-[2px] shadow-lg border flex items-start gap-3 text-xs ${
+        className={`p-4 rounded-md shadow-lg border flex items-start gap-3 text-xs ${
           isSuccess
             ? 'bg-[#F2FAF4] border-[#A7DBB8] text-[#1E562B]'
             : isError
@@ -52,7 +52,7 @@ export const ToastNotification: React.FC<ToastNotificationProps> = ({ toast, onC
           type="button"
           onClick={onClose}
           className="p-1 -mr-1 -mt-1 text-[#7A5644] hover:text-[#4A2A1C] transition-colors cursor-pointer"
-          aria-label="Tutup notifikasi"
+          aria-label="Dismiss notification"
         >
           <X className="w-3.5 h-3.5" />
         </button>

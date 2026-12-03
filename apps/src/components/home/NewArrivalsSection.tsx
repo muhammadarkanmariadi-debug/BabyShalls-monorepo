@@ -6,12 +6,15 @@ import { WireProductCard } from '@/components/common/WireProductCard';
 import { useStorefrontProducts } from '@/hooks/useProducts';
 import { ArrowRight } from 'lucide-react';
 
+import { Product } from '@/types';
+
 interface NewArrivalsSectionProps {
   initialCategory?: string;
+  initialProducts?: Product[];
 }
 
-export const NewArrivalsSection: React.FC<NewArrivalsSectionProps> = () => {
-  const { products } = useStorefrontProducts();
+export const NewArrivalsSection: React.FC<NewArrivalsSectionProps> = ({ initialProducts }) => {
+  const { products } = useStorefrontProducts(initialProducts);
   const newArrivals = products.filter((p) => p.isNewArrival);
   const displayProducts = (newArrivals.length > 0 ? newArrivals : products).slice(0, 8);
 

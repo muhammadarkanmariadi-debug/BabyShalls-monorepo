@@ -70,28 +70,29 @@ export const DEFAULT_CMS_VALUES: Record<string, string> = {
   hampers_description:
     'Ready-to-gift book and wooden toy sets, customized for each age milestone. Complimentary gift wrapping and handwritten card included.',
   hampers_image: '/images/hampers-gift.jpg',
-  about_banner_title: 'Children’s Bookstore & Educational Toys in Malang Since 2020',
+  about_banner_title: 'Welcome to BabyShalls!',
   about_intro_1:
-    'BabyShalls began from a mother’s search in Malang for quality, sensory-friendly children’s books and meaningful curation to support her child’s growth. Founded in 2020 at Citraland Puncak Tidar, BabyShalls stands as an independent boutique bookstore and cozy learning haven for families.',
+    'BabyShalls is an independent, family-run children’s bookshop and wooden toy boutique located in the heart of Citraland Puncak Tidar, Malang. We curate new, UV-C sanitized preloved, and imported picture books for all ages.',
   about_intro_2:
-    'BabyShalls is a curated boutique bookstore and educational toy shop in Malang. We are dedicated to bringing world-class illustrated picture books and non-toxic sensory toys for families to cherish together.',
+    'Looking for a meaningful gift for a little one? Building a home reading corner? Or wanting to indulge in timeless picturebook art? Stop by our boutique and find a treasure to take home.',
   about_block_1_title: 'The Shop:',
   about_block_1_p1:
-    'Located at Citraland Puncak Tidar Blok HH-26, Malang, our boutique is designed to be warm, bright, and child-friendly. While parents browse books and gift sets, children are welcome to draw, play with wooden blocks, and read in our cozy reading corner.',
-  about_block_1_p2: 'Families can relax together on our story rug and explore board books before taking them home.',
-  about_block_1_image: '/images/store-boutique.jpg',
+    'Nestled in the serene neighborhood of Citraland Puncak Tidar Blok HH-26, Malang, our boutique has a warm, cozy storybook feel while staying bright and playful. While parents browse books and wooden toys, children can draw, build, and read in our kids’ corner.',
+  about_block_1_p2:
+    'Families are always welcome to settle onto our reading rug and share a story together before choosing favorites to bring home.',
+  about_block_1_image: '/images/store/toko-tampak-depan.webp',
   about_block_2_title: 'The Books & Toys:',
   about_block_2_p1:
-    'Our curation team selects thick board books, classic picture books, sound & sensory titles, and SNI/EN71-certified Montessori wooden toys.',
+    'Our curation team brings together a thoughtful mix of timeless classics, sturdy newborn board books, newly published picture books, and SNI/EN71-certified Montessori wooden toys.',
   about_block_2_p2:
-    'Our collection covers nature themes, early STEM, emotional literacy, and preloved titles sanitized with UV-C light. Looking for a rare title? Use our Request a Book service.',
-  about_block_2_image: '/images/prod-boardbook.jpg',
+    'Our online catalog spans wellbeing, nature, early STEM, emotional literacy, and UV-C sanitized preloved finds — with an even wider selection waiting in our Malang shop. Searching for a specific title? Let us know!',
+  about_block_2_image: '/images/store/toko-interior-rak.webp',
   about_block_3_title: 'The Community:',
   about_block_3_p1:
-    'BabyShalls is more than a bookstore. We host regular weekend storytime sessions, nature craft workshops, and read-aloud circles for parents in Malang.',
-  about_block_3_p2: 'Interested in collaborations or school visits? Reach out to us at',
+    'BabyShalls is more than a bookstore. We are part of Malang’s family community and love hosting weekend storytime sessions, sensory playdates, nature crafts, and parent read-aloud circles.',
+  about_block_3_p2: 'Want to collaborate or arrange a school visit? We’d love to hear from you! Email us at',
   about_block_3_email: 'halo@babyshalls.com',
-  about_block_3_image: '/images/event-craft.jpg',
+  about_block_3_image: '/images/store/toko-area-bermain.webp',
   about_visit_title: 'Visit us at BabyShalls Malang',
   about_visit_address: 'Citraland Puncak Tidar Blok HH-26, Malang City, East Java 65146',
   about_hours_weekday: 'Daily 10:00 AM – 5:00 PM WIB',

@@ -1,5 +1,5 @@
-import { redirect } from 'next/navigation';
+import { permanentRedirect } from 'next/navigation';
 
 export default function RequestRedirect() {
-  redirect('/request-a-book');
+  permanentRedirect('/request-a-book');
 }

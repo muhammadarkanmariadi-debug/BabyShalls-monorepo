@@ -67,18 +67,41 @@ export interface AccountOrder {
 
 export interface AccountTicket {
   id: string;
-  ticketCode: string | null;
+  eventId: string;
+  participantName: string;
   childName: string;
   childAge: string;
+  whatsappNumber: string;
   ticketQuantity: number;
+  ticketCode: string | null;
   paymentStatus: string;
   status: string;
+  createdAt: string;
   event: {
+    id: string;
     title: string;
-    eventDate?: string;
+    slug: string;
+    eventDate: string;
     timeString: string;
     location: string;
-  };
+    price: number;
+    bannerImage?: string | null;
+    category?: string | null;
+  } | null;
+}
+
+export interface AccountBookRequest {
+  id: string;
+  customerName: string | null;
+  email: string | null;
+  title: string;
+  authorPublisher: string | null;
+  notes: string | null;
+  referenceImageUrl: string | null;
+  whatsappNumber: string;
+  status: string;
+  adminNotes: string | null;
+  createdAt: string;
 }
 
 export function useAccountProfile(enabled: boolean) {
@@ -267,6 +290,46 @@ export function useAccountTickets(enabled: boolean) {
     queryFn: async () => {
       const res = await apiClient.get<{ success: boolean; data: AccountTicket[] }>('/account/tickets');
       return res.data.data;
+    },
+  });
+}
+
+export function useAccountBookRequests(enabled: boolean) {
+  return useQuery<AccountBookRequest[]>({
+    queryKey: ['account-book-requests'],
+    enabled,
+    queryFn: async () => {
+      const res = await apiClient.get<{ success: boolean; data: AccountBookRequest[] }>(
+        '/account/book-requests'
+      );
+      return res.data.data;
+    },
+  });
+}
+
+export function useAccountWishlist(enabled: boolean) {
+  return useQuery<string[]>({
+    queryKey: ['account-wishlist'],
+    enabled,
+    queryFn: async () => {
+      const res = await apiClient.get<{ success: boolean; data: string[] }>('/account/wishlist');
+      return res.data.data;
+    },
+  });
+}
+
+export function useUpdateAccountWishlist() {
+  const qc = useQueryClient();
+  return useMutation<{ count: number }, unknown, string[]>({
+    mutationFn: async (productIds) => {
+      const res = await apiClient.put<{ success: boolean; data: { count: number } }>(
+        '/account/wishlist',
+        { productIds }
+      );
+      return res.data.data;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['account-wishlist'] });
     },
   });
 }

@@ -6,10 +6,17 @@ import { NewArrivalsSection } from '@/components/home/NewArrivalsSection';
 import { CampaignBanner } from '@/components/home/CampaignBanner';
 import { BannerHampers } from '@/components/home/BannerHampers';
 import { UpcomingEventsSection } from '@/components/home/UpcomingEventsSection';
+import { GoogleReviewsSection } from '@/components/common/GoogleReviewsSection';
 import { RequestAndVisitSection } from '@/components/home/RequestAndVisitSection';
-import { FloatingWhatsApp } from '@/components/common/FloatingWhatsApp';
+import { Product } from '@/types';
+import { PublicEventDto } from '@/lib/event-types';
 
-export function HomeView() {
+interface HomeViewProps {
+  initialProducts?: Product[];
+  initialEvents?: PublicEventDto[];
+}
+
+export function HomeView({ initialProducts, initialEvents }: HomeViewProps) {
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
 
   const handleCategorySelect = (category: string) => {
@@ -22,34 +29,15 @@ export function HomeView() {
 
   return (
     <div className="min-h-screen bg-white text-[#4A2A1C] flex flex-col justify-between selection:bg-[#B05A26]/15 selection:text-[#B05A26] w-full font-sans">
-      
-      {/* 01 · HEADER (Strip Info + Navbar + Mega Menu) */}
-
-      <main className="w-full flex-grow overflow-x-clip">
-        {/* 02 · HERO (Figma Node #130:109) */}
+      <div className="w-full flex-grow overflow-x-clip">
         <HeroSection />
-
-        {/* 03 · PRODUK TERBARU (Figma Node #130:115 - 4x2 grid) */}
-        <NewArrivalsSection initialCategory={selectedCategory} />
-
-        {/* 04 · BANNER KAMPANYE (Figma Node #150:1316 - Terracotta #B05A26) */}
+        <NewArrivalsSection initialCategory={selectedCategory} initialProducts={initialProducts} />
         <CampaignBanner onShopAllClick={() => handleCategorySelect('All')} />
-
-        {/* 05 · BANNER HAMPERS (Figma Node #131:38954) */}
         <BannerHampers />
-
-        {/* 06 · EVENT MENDATANG (Figma Node #130:263 - 3 Workshops) */}
-        <UpcomingEventsSection />
-
-        {/* 07 · REQUEST & KUNJUNGI (Figma Node #143:1238) */}
+        <UpcomingEventsSection initialEvents={initialEvents} />
+        <GoogleReviewsSection variant="home" />
         <RequestAndVisitSection />
-      </main>
-
-      {/* 08 · FOOTER (Figma Node #130:351) */}
-
-      {/* Floating Contacts */}
-      <FloatingWhatsApp />
+      </div>
     </div>
   );
 }
-

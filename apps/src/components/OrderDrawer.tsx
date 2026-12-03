@@ -14,7 +14,7 @@ import {
   Gift,
 } from "lucide-react";
 import { useCart } from "../context/CartContext";
-import { formatIDR } from "../data/mockProducts";
+import { formatIDR } from "@/lib/utils";
 
 export const OrderDrawer: React.FC = () => {
   const router = useRouter();

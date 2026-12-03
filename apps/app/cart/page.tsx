@@ -98,7 +98,7 @@ export default function CartPage() {
                     >
                       <div className="flex items-start sm:items-center gap-4 min-w-0 flex-1">
                         <Link
-                          href={`/product/${item.product.id}`}
+                          href={`/product/${encodeURIComponent(item.product.slug || item.product.id)}`}
                           className="relative w-20 h-20 bg-[#F0F0F0] rounded-[2px] overflow-hidden shrink-0 border border-[#E6D2C0]"
                         >
                           <Image
@@ -123,7 +123,7 @@ export default function CartPage() {
                           </div>
 
                           <Link
-                            href={`/product/${item.product.id}`}
+                            href={`/product/${encodeURIComponent(item.product.slug || item.product.id)}`}
                             className="font-medium text-sm text-[#4A2A1C] hover:text-[#B05A26] transition-colors line-clamp-2"
                           >
                             {item.product.title}

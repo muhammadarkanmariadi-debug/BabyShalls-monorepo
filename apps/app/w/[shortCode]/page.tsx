@@ -1,50 +1,43 @@
-'use client';
+import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
+import { prisma } from '@/server/lib/prisma';
 
-import React, { useEffect } from 'react';
-import { useParams, useRouter } from 'next/navigation';
-import { apiClient } from '@/lib/axios';
+export const metadata: Metadata = {
+  title: 'Redirecting to Workshop',
+  robots: { index: false, follow: false },
+};
 
-export default function WorkshopShortlinkRedirectPage() {
-  const params = useParams<{ shortCode: string }>();
-  const router = useRouter();
+export default async function WorkshopShortlinkRedirectPage({
+  params,
+}: {
+  params: Promise<{ shortCode: string }>;
+}) {
+  const { shortCode } = await params;
+  const normalized = (shortCode || '').trim();
 
-  useEffect(() => {
-    const shortCode = (params?.shortCode || '').trim().toLowerCase();
-    if (!shortCode) {
-      router.replace('/events');
-      return;
+  if (!normalized) {
+    redirect('/events');
+  }
+
+  let targetHref = '/events';
+  try {
+    const matched = await prisma.event.findFirst({
+      where: {
+        isActive: true,
+        OR: [
+          { shortCode: { equals: normalized, mode: 'insensitive' } },
+          { slug: { equals: normalized, mode: 'insensitive' } },
+        ],
+      },
+      select: { id: true, slug: true },
+    });
+
+    if (matched) {
+      targetHref = `/events/${encodeURIComponent(matched.slug || matched.id)}/register`;
     }
+  } catch {
+    targetHref = '/events';
+  }
 
-    let cancelled = false;
-    apiClient
-      .get<{ success: boolean; data: Array<{ id: string; slug: string; shortCode?: string | null }> }>('/events')
-      .then((res) => {
-        if (cancelled) return;
-        const events = res.data?.data || [];
-        const matched = events.find(
-          (ev) =>
-            (ev.shortCode || '').toLowerCase() === shortCode ||
-            ev.slug.toLowerCase() === shortCode
-        );
-        if (matched) {
-          router.replace(`/events/${matched.id}/register`);
-        } else {
-          router.replace('/events');
-        }
-      })
-      .catch(() => {
-        if (!cancelled) router.replace('/events');
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [params?.shortCode, router]);
-
-  return (
-    <div className="min-h-screen bg-[#FFF8EF] flex items-center justify-center p-6 text-sm font-bold text-[#6B3F2A]">
-      Opening workshop registration page...
-    </div>
-  );
+  redirect(targetHref);
 }
-

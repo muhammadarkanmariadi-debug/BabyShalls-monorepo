@@ -7,7 +7,7 @@ Selamat datang di repositori **BabyShalls**. Dokumen ini adalah panduan navigasi
 
 ## 1. Ringkasan Proyek & Identitas Brand
 - **Bisnis**: Butik Toko Buku Anak Kurasi & Mainan Kayu Edukasi (Single-Store D2C) berbasis di **Kota Malang, Jawa Timur**.
-- **Konsep Desain**: *Warm Cozy Living Storybook* (Warna latar `#FFF8EF`, font serif hangat *Playfair Display*, sans-serif bulat *Nunito*, tombol Terracotta `#D9744A`).
+- **Konsep Desain**: *Warm Cozy Editorial Boutique* — Single Source of Truth di [`apps/app/globals.css`](file:///e:/Project/OWN%20PROJECT/BabyShalls/apps/app/globals.css) & [`docs/DESIGN.md`](file:///e:/Project/OWN%20PROJECT/BabyShalls/docs/DESIGN.md) v5.0 (Latar `#FFF6EA` / `#FFFFFF`, font heading `Quicksand`, body `Poppins`, aksen Terracotta `#B05A26`, tinta Warm Brown `#4A2A1C`).
 - **Target Rilis**: Fase 1 (Toko & Pembayaran Midtrans, Cek Ongkir Otomatis KiriminAja Malang, Event/Workshop, Jastip Book Request, Admin Semi-CMS).
 
 ---
@@ -40,6 +40,7 @@ Setiap kali Anda menerima tugas atau instruksi baru, **baca dokumen acuan terkai
 4. **REDIS GRACEFUL FALLBACK**: Integrasi Redis di monolith API (`apps/server/lib/redis.ts`) wajib memiliki mode fallback jika Redis belum berjalan secara lokal.
 5. **CLEAN MODULAR CODE**: Komponen UI tidak boleh monolitik (pecah ke `components/`), tipe TypeScript harus lengkap tanpa `any` yang tidak perlu.
 6. **FULL ENGLISH LOCALIZATION (MoU Requirement)**: Seluruh antarmuka publik (UI, navigasi, form, toast, modal, email, error responses) dan dokumentasi wajib menggunakan Bahasa Inggris sesuai kesepakatan MoU klien.
+7. **UI/UX ANTI-SLOP DESIGN GUARDRAILS**: Setiap perubahan atau penambahan UI di `apps/app/` atau `apps/src/` **WAJIB** membaca dan mematuhi [`apps/.agents/skills/babyshalls-ui-guardrails/SKILL.md`](file:///e:/Project/OWN%20PROJECT/BabyShalls/apps/.agents/skills/babyshalls-ui-guardrails/SKILL.md) serta lulus `npm run check:ui` (dari `apps/`) pada file yang diubah sebelum selesai.
 
 ---
 

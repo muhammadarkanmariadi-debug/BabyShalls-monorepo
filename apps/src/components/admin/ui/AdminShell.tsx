@@ -121,7 +121,7 @@ export function AdminShell({
         <Link href="/admin" className="flex items-center gap-2.5">
           <div className="relative w-8 h-8 shrink-0">
             <Image
-              src="/BabyShallsLogo 1.PNG"
+              src="/images/brand/babyshalls-logo.webp"
               alt="BabyShalls"
               fill
               sizes="32px"

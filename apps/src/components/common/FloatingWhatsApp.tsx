@@ -13,7 +13,7 @@ export const FloatingWhatsApp: React.FC = () => {
 
   return (
     <div
-      className="fixed bottom-6 right-6 z-[90] flex items-center gap-2.5"
+      className="fixed bottom-24 right-4 lg:bottom-6 lg:right-6 z-[90] flex items-center gap-2.5"
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >

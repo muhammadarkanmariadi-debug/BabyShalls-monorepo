@@ -17,12 +17,13 @@ import {
   ArrowRight,
   AlertCircle,
   X,
+  Loader2,
 } from 'lucide-react';
 import { TombolKembali } from '@/components/common/TombolKembali';
-import { getEventById } from '@/data/eventsData';
 import { useRegisterEvent, usePublicEvent } from '@/hooks/useEvents';
 import { generateIdempotencyKey } from '@/lib/idempotency';
 import { openMidtransSnap } from '@/lib/midtrans-snap';
+import { formatIDR } from '@/lib/utils';
 
 interface ChildData {
   id: number;
@@ -33,23 +34,34 @@ interface ChildData {
 export default function EventRegistrationPage() {
   const params = useParams();
   const router = useRouter();
-  const rawId = typeof params?.id === 'string' ? params.id : 'nature-craft';
+  const rawId = typeof params?.id === 'string' ? params.id : '';
 
-  // Dynamic Event Data with DB priority & static fallback
-  const fallbackEvent = getEventById(rawId);
-  const { data: dbEvent } = usePublicEvent(rawId);
+  const { data: dbEvent, isLoading: isEventLoading } = usePublicEvent(rawId);
 
-  const eventData = dbEvent
-    ? {
-        ...fallbackEvent,
-        id: dbEvent.id,
-        title: dbEvent.title || fallbackEvent.title,
-        price: dbEvent.price !== undefined ? dbEvent.price : fallbackEvent.price,
-        isFree: dbEvent.price === 0,
-        quotaTotal: fallbackEvent.quotaTotal || 20,
-        seatsLeft: dbEvent.quota !== undefined ? dbEvent.quota : fallbackEvent.seatsLeft,
-      }
-    : fallbackEvent;
+  const parsedDate = dbEvent ? new Date(dbEvent.eventDate) : null;
+  const formattedDate =
+    dbEvent && parsedDate && !Number.isNaN(parsedDate.getTime())
+      ? parsedDate.toLocaleDateString('en-US', {
+          weekday: 'short',
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+        })
+      : dbEvent?.eventDate || '';
+
+  const eventPrice = Number(dbEvent?.price || 0);
+  const eventData = {
+    id: dbEvent?.id || rawId,
+    title: dbEvent?.title || '',
+    date: formattedDate,
+    time: dbEvent?.timeString || '',
+    location: dbEvent?.location || 'BabyShalls Boutique Malang',
+    price: eventPrice,
+    priceLabel: eventPrice === 0 ? 'FREE' : formatIDR(eventPrice),
+    isFree: eventPrice === 0,
+    quotaTotal: Math.max(Number(dbEvent?.quota ?? 0), 20),
+    seatsLeft: Number(dbEvent?.quota ?? 0),
+  };
 
   const isFree = eventData.isFree || eventData.price === 0;
 
@@ -192,6 +204,33 @@ export default function EventRegistrationPage() {
       completeRegistration();
     }
   };
+
+  if (isEventLoading) {
+    return (
+      <div className="min-h-screen bg-[#FDFBF7] flex flex-col items-center justify-center gap-3 font-sans">
+        <Loader2 className="w-7 h-7 animate-spin text-[#B05A26]" />
+        <p className="text-sm text-[#7A5644]">Loading event registration...</p>
+      </div>
+    );
+  }
+
+  if (!dbEvent) {
+    return (
+      <div className="min-h-screen bg-[#FDFBF7] flex flex-col items-center justify-center px-4 text-center font-sans">
+        <AlertCircle className="w-10 h-10 text-[#B05A26] mb-3" />
+        <h1 className="text-2xl font-medium text-[#4A2A1C] mb-2">Event Not Found</h1>
+        <p className="text-sm text-[#7A5644] mb-6 max-w-md">
+          This event is no longer available for registration.
+        </p>
+        <Link
+          href="/events"
+          className="px-6 py-2.5 bg-[#B05A26] hover:bg-[#8E431A] text-white text-sm font-medium rounded-[2px] transition-colors"
+        >
+          Back to Events &amp; Workshops
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#FDFBF7] flex flex-col font-sans">

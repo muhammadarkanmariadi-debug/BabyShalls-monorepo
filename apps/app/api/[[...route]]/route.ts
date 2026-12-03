@@ -5,6 +5,7 @@ import path from 'node:path';
 import { isRedisReady, redis } from '@/server/lib/redis';
 import productsRouter from '@/server/routes/products';
 import cmsRouter from '@/server/routes/cms';
+import reviewsRouter from '@/server/routes/reviews';
 import bookRequestsRouter from '@/server/routes/book-requests';
 import authRouter from '@/server/routes/auth';
 import ordersRouter from '@/server/routes/orders';
@@ -249,6 +250,7 @@ app.route('/admin/events', adminEventsRouter);
 app.route('/admin/analytics', adminAnalyticsRouter);
 app.route('/admin', adminDashboardRouter);
 app.route('/cms', cmsRouter);
+app.route('/reviews', reviewsRouter);
 app.route('/book-requests', bookRequestsRouter);
 
 export const GET = handle(app);

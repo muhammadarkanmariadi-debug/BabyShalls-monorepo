@@ -4,6 +4,7 @@ import React from 'react';
 import { usePathname } from 'next/navigation';
 import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
+import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 import { FloatingWhatsApp } from '@/components/common/FloatingWhatsApp';
 
 const SHELL_EXCLUDED_PREFIXES = ['/admin', '/login', '/checkout'];
@@ -19,10 +20,11 @@ export function StorefrontShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen flex flex-col relative">
+    <div className="min-h-screen flex flex-col relative pb-24 lg:pb-0">
       <Header />
-      <div className="flex-1 flex flex-col">{children}</div>
+      <main className="flex-1 flex flex-col">{children}</main>
       <Footer />
+      <MobileBottomNav />
       <FloatingWhatsApp />
     </div>
   );

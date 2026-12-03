@@ -1,37 +1,70 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import {
-  ArrowLeft,
-  Check,
-  ShoppingBag,
-  Truck,
-  Store,
-  CreditCard,
-  QrCode,
   Gift,
-  ShieldCheck,
-  MapPin,
   MessageCircle,
   Loader2,
   AlertCircle,
-  Search,
 } from 'lucide-react';
 import { TombolKembali } from '@/components/common/TombolKembali';
 import { useCart } from '@/context/CartContext';
-import { mockProducts } from '@/data/mockProducts';
 import { formatIDR } from '@/lib/utils';
 import { CheckoutSummaryCard } from '@/features/checkout/components/CheckoutSummaryCard';
+import {
+  CheckoutAddressSection,
+  type CheckoutAddressMode,
+} from '@/features/checkout/components/CheckoutAddressSection';
 import { RegionOption, useSearchRegions, useShippingRates } from '@/hooks/useShipping';
 import { useCreateOrder } from '@/hooks/useOrders';
 import { useValidateCoupon } from '@/hooks/useCoupons';
-import { useAccountProfile } from '@/hooks/useAccount';
+import {
+  useAccountProfile,
+  useAccountAddresses,
+  type AccountAddress,
+} from '@/hooks/useAccount';
 import { openMidtransSnap } from '@/lib/midtrans-snap';
 import { USER_TOKEN_STORAGE_KEY } from '@/lib/axios';
 import { generateIdempotencyKey } from '@/lib/idempotency';
+
+function normalizeCityKeyword(cityName: string): string {
+  return cityName.replace(/^(kota|kabupaten|kab\.?)\s+/i, '').trim();
+}
+
+function pickBestRegionMatch(options: RegionOption[], addr: AccountAddress): RegionOption {
+  const postal = (addr.postalCode || '').trim();
+  const sub = (addr.subdistrict || '').trim().toLowerCase();
+  const cityKey = normalizeCityKeyword(addr.city || '').toLowerCase();
+
+  if (postal) {
+    const byPostal = options.find((r) => (r.postalCode || '').trim() === postal);
+    if (byPostal) return byPostal;
+  }
+  if (sub && cityKey) {
+    const byBoth = options.find(
+      (r) =>
+        (r.districtName.toLowerCase().includes(sub) || r.searchLabel.toLowerCase().includes(sub)) &&
+        (r.cityName.toLowerCase().includes(cityKey) || r.searchLabel.toLowerCase().includes(cityKey))
+    );
+    if (byBoth) return byBoth;
+  }
+  if (sub) {
+    const bySub = options.find(
+      (r) => r.districtName.toLowerCase().includes(sub) || r.searchLabel.toLowerCase().includes(sub)
+    );
+    if (bySub) return bySub;
+  }
+  if (cityKey) {
+    const byCity = options.find(
+      (r) => r.cityName.toLowerCase().includes(cityKey) || r.searchLabel.toLowerCase().includes(cityKey)
+    );
+    if (byCity) return byCity;
+  }
+  return options[0];
+}
 
 export default function CheckoutPage() {
   const router = useRouter();
@@ -63,10 +96,20 @@ export default function CheckoutPage() {
   }, [router]);
 
   const { data: accountProfile } = useAccountProfile(hasUserToken);
+  const {
+    data: savedAddresses = [],
+    isLoading: isAddressesLoading,
+    isFetched: isAddressesFetched,
+  } = useAccountAddresses(hasUserToken);
   const createOrderMutation = useCreateOrder();
   const validateCouponMutation = useValidateCoupon();
 
-  // Form states (prefilled from real account when logged in)
+  // Saved address vs manual form mode
+  const [addressMode, setAddressMode] = useState<CheckoutAddressMode>('manual');
+  const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
+  const hasInitializedAddressesRef = useRef(false);
+
+  // Form states (prefilled from saved address or real account when logged in)
   const [recipientName, setRecipientName] = useState('');
   const [recipientPhone, setRecipientPhone] = useState('');
   const [recipientEmail, setRecipientEmail] = useState('');
@@ -74,24 +117,106 @@ export default function CheckoutPage() {
   const [city, setCity] = useState('Kota Malang');
   const [postalCode, setPostalCode] = useState('65146');
 
-  useEffect(() => {
-    if (accountProfile) {
-      setRecipientName((prev) => prev || accountProfile.name || '');
-      setRecipientPhone((prev) => prev || accountProfile.phone || '');
-      setRecipientEmail((prev) => prev || accountProfile.email || '');
-    }
-  }, [accountProfile]);
-
   // Shipping region & live rates (Malang Origin)
   const [regionQuery, setRegionQuery] = useState<string>('Malang');
   const [selectedRegion, setSelectedRegion] = useState<RegionOption | null>(null);
   const [isRegionDropdownOpen, setIsRegionDropdownOpen] = useState<boolean>(false);
+  const [pendingAddressMatch, setPendingAddressMatch] = useState<{
+    address: AccountAddress;
+    stage: 'subdistrict' | 'city';
+  } | null>(null);
   const [selectedCourier, setSelectedCourier] = useState<string>('pickup');
+
+  const applySavedAddress = useCallback((addr: AccountAddress) => {
+    setAddressMode('saved');
+    setSelectedAddressId(addr.id);
+    setRecipientName(addr.receiverName || '');
+    setRecipientPhone(addr.receiverPhone || '');
+    setAddressLine(
+      addr.subdistrict
+        ? `${addr.streetAddress}, ${addr.subdistrict}`
+        : addr.streetAddress || ''
+    );
+    setCity(addr.city || 'Kota Malang');
+    setPostalCode(addr.postalCode || '');
+
+    setSelectedRegion(null);
+    setIsRegionDropdownOpen(false);
+    const subQuery = (addr.subdistrict || '').trim();
+    const cityQuery = normalizeCityKeyword(addr.city || '') || 'Malang';
+    if (subQuery.length >= 2) {
+      setRegionQuery(subQuery);
+      setPendingAddressMatch({ address: addr, stage: 'subdistrict' });
+    } else {
+      setRegionQuery(cityQuery);
+      setPendingAddressMatch({ address: addr, stage: 'city' });
+    }
+  }, []);
+
+  useEffect(() => {
+    if (accountProfile) {
+      setRecipientEmail((prev) => prev || accountProfile.email || '');
+      if (addressMode === 'manual') {
+        setRecipientName((prev) => prev || accountProfile.name || '');
+        setRecipientPhone((prev) => prev || accountProfile.phone || '');
+      }
+    }
+  }, [accountProfile, addressMode]);
+
+  useEffect(() => {
+    if (!isAddressesFetched || hasInitializedAddressesRef.current) return;
+    hasInitializedAddressesRef.current = true;
+
+    if (savedAddresses.length > 0) {
+      const primary = savedAddresses.find((a) => a.isDefault) || savedAddresses[0];
+      applySavedAddress(primary);
+    } else {
+      setAddressMode('manual');
+    }
+  }, [isAddressesFetched, savedAddresses, applySavedAddress]);
+
+  const handleSwitchToManual = () => {
+    setAddressMode('manual');
+    setPendingAddressMatch(null);
+    setRecipientName(accountProfile?.name || '');
+    setRecipientPhone(accountProfile?.phone || '');
+    setAddressLine('');
+  };
+
+  const handleSwitchToSaved = () => {
+    if (savedAddresses.length === 0) return;
+    const target =
+      savedAddresses.find((a) => a.id === selectedAddressId) ||
+      savedAddresses.find((a) => a.isDefault) ||
+      savedAddresses[0];
+    applySavedAddress(target);
+  };
 
   const { data: regionOptions = [], isLoading: isRegionsLoading } = useSearchRegions(regionQuery);
 
   useEffect(() => {
-    if (!selectedRegion && regionOptions.length > 0) {
+    if (pendingAddressMatch) {
+      if (isRegionsLoading) return;
+      if (regionOptions.length > 0) {
+        const best = pickBestRegionMatch(regionOptions, pendingAddressMatch.address);
+        setSelectedRegion(best);
+        setRegionQuery(best.searchLabel);
+        setPendingAddressMatch(null);
+        return;
+      }
+      if (pendingAddressMatch.stage === 'subdistrict') {
+        const cityKeyword = normalizeCityKeyword(pendingAddressMatch.address.city || '');
+        if (cityKeyword && cityKeyword.toLowerCase() !== regionQuery.trim().toLowerCase()) {
+          setRegionQuery(cityKeyword);
+          setPendingAddressMatch({ ...pendingAddressMatch, stage: 'city' });
+          return;
+        }
+      }
+      setPendingAddressMatch(null);
+      return;
+    }
+
+    if (!selectedRegion && regionOptions.length > 0 && addressMode === 'manual') {
       const defaultRegion =
         regionOptions.find((r) => r.searchLabel.toLowerCase().includes('malang')) || regionOptions[0];
       setSelectedRegion(defaultRegion);
@@ -99,7 +224,7 @@ export default function CheckoutPage() {
       setCity(defaultRegion.cityName);
       if (defaultRegion.postalCode) setPostalCode(defaultRegion.postalCode);
     }
-  }, [regionOptions, selectedRegion]);
+  }, [regionOptions, isRegionsLoading, pendingAddressMatch, selectedRegion, addressMode, regionQuery]);
 
   const totalWeightGrams = useMemo(() => {
     const sum = items.reduce(
@@ -348,7 +473,7 @@ export default function CheckoutPage() {
           <Link href="/" className="inline-block relative py-0.5" aria-label="BabyShalls Home">
             <div className="relative w-[105px] sm:w-[125px] h-[38px] sm:h-[44px]">
               <Image
-                src="/BabyShallsLogo 1.PNG"
+                src="/images/brand/babyshalls-logo.webp"
                 alt="Baby Shall's"
                 fill
                 sizes="(max-width: 640px) 105px, 125px"
@@ -412,147 +537,47 @@ export default function CheckoutPage() {
             {/* Left Column (Forms) */}
             <div className="flex-1 w-full flex flex-col gap-6">
               
-              {/* 1. Alamat Pengiriman (Figma #167:4676) */}
-              <div className="bg-white p-6 sm:p-7 border border-[#F2E4D6] rounded-[2px]">
-                <div className="flex items-center justify-between mb-5">
-                  <h2 className="text-lg font-medium text-[#4A2A1C] flex items-center gap-2">
-                    <span className="w-6 h-6 rounded-full bg-[#FFF6EA] text-[#B05A26] text-xs font-bold flex items-center justify-center">
-                      1
-                    </span>
-                    <span>Shipping Address</span>
-                  </h2>
-                  <span className="text-xs text-[#2A6E37] bg-[#DDF1E5] px-2.5 py-0.5 rounded-[2px] font-medium">
-                    Primary Address
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
-                  <div>
-                    <label className="block text-xs text-[#7A5644] font-medium mb-1">
-                      Recipient Name *
-                    </label>
-                    <input
-                      type="text"
-                      value={recipientName}
-                      onChange={(e) => setRecipientName(e.target.value)}
-                      className="w-full text-xs px-3 py-2 border border-[#E6D2C0] rounded-[2px] text-[#4A2A1C] focus:outline-none focus:border-[#B05A26]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs text-[#7A5644] font-medium mb-1">
-                      WhatsApp Number *
-                    </label>
-                    <input
-                      type="text"
-                      value={recipientPhone}
-                      onChange={(e) => setRecipientPhone(e.target.value)}
-                      className="w-full text-xs px-3 py-2 border border-[#E6D2C0] rounded-[2px] text-[#4A2A1C] focus:outline-none focus:border-[#B05A26]"
-                    />
-                  </div>
-                </div>
-
-                <div className="mb-4">
-                  <label className="block text-xs text-[#7A5644] font-medium mb-1">
-                    Complete Street Address (Street, House No., Building, District) *
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={addressLine}
-                    onChange={(e) => setAddressLine(e.target.value)}
-                    className="w-full text-xs px-3 py-2 border border-[#E6D2C0] rounded-[2px] text-[#4A2A1C] focus:outline-none focus:border-[#B05A26]"
-                  />
-                </div>
-
-                <div className="mb-4">
-                  <label className="block text-xs text-[#7A5644] font-medium mb-1">
-                    Email (Optional, for tracking &amp; receipt notifications)
-                  </label>
-                  <input
-                    type="email"
-                    value={recipientEmail}
-                    onChange={(e) => setRecipientEmail(e.target.value)}
-                    placeholder="email@example.com"
-                    className="w-full text-xs px-3 py-2 border border-[#E6D2C0] rounded-[2px] text-[#4A2A1C] focus:outline-none focus:border-[#B05A26]"
-                  />
-                </div>
-
-                <div className="mb-4 relative">
-                  <label className="block text-xs text-[#7A5644] font-medium mb-1">
-                    Search Destination District / City (Shipping rates from Malang) *
-                  </label>
-                  <div className="relative">
-                    <Search className="w-3.5 h-3.5 text-[#7A5644] absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      value={regionQuery}
-                      onFocus={() => setIsRegionDropdownOpen(true)}
-                      onChange={(e) => {
-                        setRegionQuery(e.target.value);
-                        setIsRegionDropdownOpen(true);
-                      }}
-                      placeholder="Type district or city (e.g. Sukun, Surabaya, Jakarta)..."
-                      className="w-full text-xs pl-8 pr-3 py-2 border border-[#E6D2C0] rounded-[2px] text-[#4A2A1C] focus:outline-none focus:border-[#B05A26]"
-                    />
-                  </div>
-                  {isRegionDropdownOpen && (
-                    <div className="absolute z-20 left-0 right-0 mt-1 max-h-48 overflow-y-auto bg-white border border-[#E6D2C0] rounded-[2px] shadow-md">
-                      {isRegionsLoading ? (
-                        <div className="p-3 text-xs text-[#7A5644] flex items-center gap-2">
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          <span>Searching shipping destinations...</span>
-                        </div>
-                      ) : regionOptions.length === 0 ? (
-                        <div className="p-3 text-xs text-[#7A5644]">
-                          Destination not found. Try another district/city keyword.
-                        </div>
-                      ) : (
-                        regionOptions.map((reg) => (
-                          <button
-                            key={reg.id}
-                            type="button"
-                            onClick={() => {
-                              setSelectedRegion(reg);
-                              setRegionQuery(reg.searchLabel);
-                              setCity(reg.cityName);
-                              if (reg.postalCode) setPostalCode(reg.postalCode);
-                              setIsRegionDropdownOpen(false);
-                            }}
-                            className="w-full text-left px-3 py-2 text-xs text-[#4A2A1C] hover:bg-[#FFF6EA] border-b border-[#F9EAE1] last:border-b-0 cursor-pointer"
-                          >
-                            <span className="font-medium">{reg.districtName}, {reg.cityName}</span>
-                            <span className="text-[#7A5644]"> · {reg.provinceName}</span>
-                          </button>
-                        ))
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs text-[#7A5644] font-medium mb-1">
-                      City / Regency *
-                    </label>
-                    <input
-                      type="text"
-                      value={city}
-                      onChange={(e) => setCity(e.target.value)}
-                      className="w-full text-xs px-3 py-2 border border-[#E6D2C0] rounded-[2px] text-[#4A2A1C] focus:outline-none focus:border-[#B05A26]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs text-[#7A5644] font-medium mb-1">
-                      Postal Code
-                    </label>
-                    <input
-                      type="text"
-                      value={postalCode}
-                      onChange={(e) => setPostalCode(e.target.value)}
-                      className="w-full text-xs px-3 py-2 border border-[#E6D2C0] rounded-[2px] text-[#4A2A1C] focus:outline-none focus:border-[#B05A26]"
-                    />
-                  </div>
-                </div>
-              </div>
+              {/* 1. Shipping Address (Saved Profile Addresses + Manual Fallback) */}
+              <CheckoutAddressSection
+                savedAddresses={savedAddresses}
+                isAddressesLoading={isAddressesLoading}
+                addressMode={addressMode}
+                selectedAddressId={selectedAddressId}
+                onSelectSavedAddress={applySavedAddress}
+                onSwitchToManual={handleSwitchToManual}
+                onSwitchToSaved={handleSwitchToSaved}
+                recipientName={recipientName}
+                onRecipientNameChange={setRecipientName}
+                recipientPhone={recipientPhone}
+                onRecipientPhoneChange={setRecipientPhone}
+                recipientEmail={recipientEmail}
+                onRecipientEmailChange={setRecipientEmail}
+                addressLine={addressLine}
+                onAddressLineChange={setAddressLine}
+                city={city}
+                onCityChange={setCity}
+                postalCode={postalCode}
+                onPostalCodeChange={setPostalCode}
+                regionQuery={regionQuery}
+                onRegionQueryChange={(val) => {
+                  setPendingAddressMatch(null);
+                  setRegionQuery(val);
+                }}
+                selectedRegion={selectedRegion}
+                regionOptions={regionOptions}
+                isRegionsLoading={isRegionsLoading}
+                isRegionDropdownOpen={isRegionDropdownOpen}
+                onRegionDropdownOpenChange={setIsRegionDropdownOpen}
+                onSelectRegion={(reg) => {
+                  setPendingAddressMatch(null);
+                  setSelectedRegion(reg);
+                  setRegionQuery(reg.searchLabel);
+                  if (addressMode === 'manual') {
+                    setCity(reg.cityName);
+                    if (reg.postalCode) setPostalCode(reg.postalCode);
+                  }
+                }}
+              />
 
               {/* 2. Pilih Pengiriman (Malang Origin Multi-Courier) */}
               <div className="bg-white p-6 sm:p-7 border border-[#F2E4D6] rounded-[2px]">
@@ -702,10 +727,6 @@ export default function CheckoutPage() {
             {/* Right Column: Ringkasan Pesanan */}
             <CheckoutSummaryCard
               items={items}
-              demoProducts={mockProducts.slice(0, 2)}
-              onLoadDemoItems={(prods) => {
-                prods.forEach((p) => addToCart(p, 1));
-              }}
               couponInput={couponInput}
               onCouponInputChange={setCouponInput}
               onApplyCoupon={handleApplyCoupon}

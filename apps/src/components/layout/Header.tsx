@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useCart } from '@/context/CartContext';
 import { MegaMenu } from '@/components/common/MegaMenu';
+import { HeaderSearchPanel } from '@/components/layout/HeaderSearchPanel';
 import { USER_TOKEN_STORAGE_KEY } from '@/lib/axios';
 import { ChevronDown, Menu, X } from 'lucide-react';
 
@@ -121,7 +122,7 @@ export const Header: React.FC<HeaderProps> = ({ onCategorySelect }) => {
               <Link href="/" className="inline-block relative py-0.5" aria-label="BabyShalls Home">
                 <div className="relative w-[105px] sm:w-[125px] h-[40px] sm:h-[46px]">
                   <Image
-                    src="/BabyShallsLogo 1.PNG"
+                    src="/images/brand/babyshalls-logo.webp"
                     alt="Baby Shall's"
                     fill
                     sizes="(max-width: 640px) 105px, 125px"
@@ -221,10 +222,10 @@ export const Header: React.FC<HeaderProps> = ({ onCategorySelect }) => {
                 </span>
               </button>
 
-              {/* Masuk / Akun -> Sign In / Account */}
+              {/* Masuk / Akun -> Sign In / Account (Desktop only; Mobile uses Bottom Nav 'Me') */}
               <Link
                 href={mounted && isLoggedIn ? '/account' : '/login'}
-                className="flex flex-col items-center justify-center p-1.5 sm:p-0 text-[#4A2A1C] hover:text-[#B05A26] transition-colors group"
+                className="hidden lg:flex flex-col items-center justify-center p-1.5 sm:p-0 text-[#4A2A1C] hover:text-[#B05A26] transition-colors group"
                 aria-label={mounted && isLoggedIn ? 'My account' : 'Sign in'}
               >
                 <div className="w-[24px] h-[24px] sm:w-[20px] sm:h-[20px] flex items-center justify-center">
@@ -283,35 +284,15 @@ export const Header: React.FC<HeaderProps> = ({ onCategorySelect }) => {
           onSelectCategory={onCategorySelect}
         />
 
-        {/* Search Bar Dropdown */}
+        {/* Live Search Bar & Instant Preview Dropdown */}
         {isSearchOpen && (
-          <div className="border-t border-[#F2E4D6] bg-[#FFFBF5] px-6 py-4 animate-in fade-in duration-150">
-            <div className="max-w-[760px] mx-auto">
-              <form onSubmit={handleSearchSubmit} className="relative flex items-center">
-                <input
-                  ref={searchInputRef}
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search book titles, toys, or learning topics..."
-                  className="w-full bg-white border border-[#E6D2C0] rounded-[2px] py-3 pl-11 pr-24 text-[14px] text-[#4A2A1C] focus:outline-none focus:border-[#B05A26] shadow-xs"
-                />
-                <Image
-                  src="/images/icons/icon-search.svg"
-                  alt=""
-                  width={16}
-                  height={16}
-                  className="absolute left-3.5 opacity-60 pointer-events-none"
-                />
-                <button
-                  type="submit"
-                  className="absolute right-2 px-4 py-1.5 bg-[#B05A26] hover:bg-[#8E431A] text-white text-[13px] font-medium rounded-[2px] transition-colors"
-                >
-                  Search
-                </button>
-              </form>
-            </div>
-          </div>
+          <HeaderSearchPanel
+            searchQuery={searchQuery}
+            setSearchQuery={setSearchQuery}
+            onSubmit={handleSearchSubmit}
+            onClose={() => setIsSearchOpen(false)}
+            inputRef={searchInputRef}
+          />
         )}
 
         {/* Mobile Navigation Drawer */}

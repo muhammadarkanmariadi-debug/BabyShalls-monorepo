@@ -108,7 +108,7 @@ export default function AdminLoginPage() {
         <div className="w-full max-w-[440px] bg-white border border-[#E6D2C0] rounded-[4px] p-8 sm:p-10 shadow-sm flex flex-col gap-4">
           <div className="relative w-[62px] h-[56px] mb-1">
             <Image
-              src="/BabyShallsLogo 1.PNG"
+              src="/images/brand/babyshalls-logo.webp"
               alt="Baby Shall's"
               fill
               priority

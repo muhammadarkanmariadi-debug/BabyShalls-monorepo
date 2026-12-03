@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "check:ui": "node scripts/check-ui-guardrails.mjs",
     "test:idempotency": "tsx --test server/lib/__tests__/idempotency.test.ts",
     "test:sprint2": "tsx --test server/lib/__tests__/account-sprint2.test.ts",
     "test:sprint2:events": "tsx --test server/lib/__tests__/events-bookrequests-sprint2.test.ts",

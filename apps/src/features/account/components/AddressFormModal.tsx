@@ -21,7 +21,7 @@ export const AddressFormModal: React.FC<AddressFormModalProps> = ({
   defaultPhone = '',
   onSuccess,
 }) => {
-  const [label, setLabel] = useState('Rumah');
+  const [label, setLabel] = useState('Home');
   const [receiverName, setReceiverName] = useState('');
   const [receiverPhone, setReceiverPhone] = useState('');
   const [streetAddress, setStreetAddress] = useState('');
@@ -36,7 +36,9 @@ export const AddressFormModal: React.FC<AddressFormModalProps> = ({
 
   useEffect(() => {
     if (addressToEdit) {
-      setLabel(addressToEdit.label || 'Rumah');
+      const normalizedLabel =
+        addressToEdit.label === 'Rumah' ? 'Home' : addressToEdit.label || 'Home';
+      setLabel(normalizedLabel);
       setReceiverName(addressToEdit.receiverName || '');
       setReceiverPhone(addressToEdit.receiverPhone || '');
       setStreetAddress(addressToEdit.streetAddress || '');
@@ -45,7 +47,7 @@ export const AddressFormModal: React.FC<AddressFormModalProps> = ({
       setPostalCode(addressToEdit.postalCode || '65111');
       setIsDefault(Boolean(addressToEdit.isDefault));
     } else {
-      setLabel('Rumah');
+      setLabel('Home');
       setReceiverName(defaultReceiverName);
       setReceiverPhone(defaultPhone);
       setStreetAddress('');
@@ -121,7 +123,7 @@ export const AddressFormModal: React.FC<AddressFormModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-in fade-in duration-150">
-      <div className="bg-white border border-[#E6D2C0] rounded-[2px] p-6 sm:p-7 max-w-lg w-full shadow-2xl relative text-left">
+      <div className="bg-white border border-[#E6D2C0] rounded-md p-6 sm:p-7 max-w-lg w-full shadow-2xl relative text-left">
         <button
           type="button"
           onClick={onClose}

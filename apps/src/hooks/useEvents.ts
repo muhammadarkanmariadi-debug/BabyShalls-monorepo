@@ -2,24 +2,9 @@
 
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { apiClient } from '../lib/axios';
-import { ALL_EVENTS, getEventById } from '../data/eventsData';
+import type { PublicEventDto } from '../lib/event-types';
 
-export interface PublicEventDto {
-  id: string;
-  slug: string;
-  shortCode?: string | null;
-  title: string;
-  category: string;
-  speaker?: string | null;
-  ageRecommendation?: string | null;
-  description: string;
-  bannerImage: string;
-  eventDate: string;
-  timeString: string;
-  location: string;
-  price: number;
-  quota: number;
-}
+export type { PublicEventDto };
 
 export interface RegisterEventPayload {
   eventId: string;
@@ -48,75 +33,33 @@ export interface RegisterEventResult {
   status: string;
 }
 
-function mapStaticFallback(): PublicEventDto[] {
-  return ALL_EVENTS.map((ev) => ({
-    id: ev.id,
-    slug: ev.id,
-    shortCode: null,
-    title: ev.title,
-    category: ev.category || 'Workshop',
-    speaker: ev.companion || null,
-    ageRecommendation: ev.age,
-    description: ev.description || '',
-    bannerImage: ev.image || '/images/events/event-workshop-alam.png',
-    eventDate: ev.date,
-    timeString: ev.time,
-    location: ev.location,
-    price: ev.price,
-    quota: ev.seatsLeft ?? 20,
-  }));
-}
-
-export function usePublicEvents() {
+export function usePublicEvents(initialEvents?: PublicEventDto[]) {
+  const hasInitial = Boolean(initialEvents && initialEvents.length > 0);
   return useQuery<PublicEventDto[]>({
     queryKey: ['events'],
+    initialData: hasInitial ? initialEvents : undefined,
+    staleTime: 60_000,
     queryFn: async () => {
-      try {
-        const res = await apiClient.get<{ success: boolean; data: PublicEventDto[] }>('/events');
-        if (Array.isArray(res.data.data) && res.data.data.length > 0) {
-          return res.data.data;
-        }
-      } catch {
-        // fallback to static if API unreachable
-      }
-      return mapStaticFallback();
+      const res = await apiClient.get<{ success: boolean; data: PublicEventDto[] }>('/events');
+      return Array.isArray(res.data.data) ? res.data.data : [];
     },
   });
 }
 
-export function usePublicEvent(idOrSlug: string) {
-  return useQuery<PublicEventDto>({
+export function usePublicEvent(idOrSlug: string, initialEvent?: PublicEventDto | null) {
+  return useQuery<PublicEventDto | null>({
     queryKey: ['event', idOrSlug],
+    initialData: initialEvent ?? undefined,
+    staleTime: 60_000,
     queryFn: async () => {
       try {
         const res = await apiClient.get<{ success: boolean; data: PublicEventDto }>(
           `/events/${encodeURIComponent(idOrSlug)}`
         );
-        if (res.data?.data) {
-          return res.data.data;
-        }
+        return res.data?.data ?? null;
       } catch {
-        // fallback to static
+        return null;
       }
-      const staticEvent =
-        ALL_EVENTS.find((e) => e.id === idOrSlug || e.id === idOrSlug.toLowerCase()) ||
-        getEventById(idOrSlug);
-      return {
-        id: staticEvent.id,
-        slug: staticEvent.id,
-        shortCode: null,
-        title: staticEvent.title,
-        category: staticEvent.category || 'Workshop',
-        speaker: staticEvent.companion || null,
-        ageRecommendation: staticEvent.age,
-        description: staticEvent.description || '',
-        bannerImage: staticEvent.image || '/images/events/event-workshop-alam.png',
-        eventDate: staticEvent.date,
-        timeString: staticEvent.time,
-        location: staticEvent.location,
-        price: staticEvent.price,
-        quota: staticEvent.seatsLeft ?? 20,
-      };
     },
     enabled: Boolean(idOrSlug),
   });

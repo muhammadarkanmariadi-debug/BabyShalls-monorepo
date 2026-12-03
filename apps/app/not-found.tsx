@@ -5,9 +5,8 @@ import { Home, BookOpen } from 'lucide-react';
 
 export default function NotFound() {
   return (
-    <main className="w-full min-h-[calc(100vh-80px)] flex items-center justify-center px-4 py-12 sm:py-16 bg-[#FFFDF9]">
+    <div className="w-full min-h-[calc(100vh-80px)] flex items-center justify-center px-4 py-12 sm:py-16 bg-[#FFFBF5]">
       <div className="max-w-lg w-full text-center flex flex-col items-center">
-        {/* Mascot Holding Map (Figma Node #169:6497) */}
         <div className="relative w-64 h-64 sm:w-72 sm:h-72 mb-4">
           <Image
             src="/images/mascot/maskot-peta.png"
@@ -29,7 +28,7 @@ export default function NotFound() {
         <div className="flex items-center gap-3 w-full justify-center">
           <Link
             href="/"
-            className="px-6 py-3 bg-[#B05A26] hover:bg-[#964B1F] text-white font-medium text-xs sm:text-sm rounded-[2px] transition-colors shadow-xs flex items-center gap-2"
+            className="px-6 py-3 bg-[#B05A26] hover:bg-[#8E431A] text-white font-medium text-xs sm:text-sm rounded-[2px] transition-colors shadow-xs flex items-center gap-2"
           >
             <Home className="w-4 h-4" />
             <span>Back to Home</span>
@@ -44,6 +43,6 @@ export default function NotFound() {
           </Link>
         </div>
       </div>
-    </main>
+    </div>
   );
 }

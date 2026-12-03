@@ -1,14 +1,13 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 import Image from 'next/image';
-import { CartItem, Product } from '@/types';
+import { CartItem } from '@/types';
 import { formatIDR } from '@/lib/utils';
 
 interface CheckoutSummaryCardProps {
   items: CartItem[];
-  onLoadDemoItems: (products: Product[]) => void;
-  demoProducts: Product[];
   couponInput: string;
   onCouponInputChange: (val: string) => void;
   onApplyCoupon: () => void;
@@ -28,8 +27,6 @@ interface CheckoutSummaryCardProps {
 
 export const CheckoutSummaryCard: React.FC<CheckoutSummaryCardProps> = ({
   items,
-  onLoadDemoItems,
-  demoProducts,
   couponInput,
   onCouponInputChange,
   onApplyCoupon,
@@ -82,13 +79,12 @@ export const CheckoutSummaryCard: React.FC<CheckoutSummaryCardProps> = ({
           ) : (
             <div className="py-4 text-center space-y-2.5 bg-[#FFFBF7] rounded-[2px] p-3 border border-[#F2E4D6]">
               <p className="text-xs text-[#7A5644]">Your shopping bag is empty.</p>
-              <button
-                type="button"
-                onClick={() => onLoadDemoItems(demoProducts)}
-                className="w-full py-2 bg-[#FFF6EA] hover:bg-[#FBE6D8] border border-[#B05A26] text-[#B05A26] text-xs font-semibold rounded-[2px] transition-colors cursor-pointer"
+              <Link
+                href="/shop"
+                className="block w-full py-2 bg-[#FFF6EA] hover:bg-[#FBE6D8] border border-[#B05A26] text-[#B05A26] text-xs font-semibold rounded-[2px] transition-colors"
               >
-                + Load 2 Demo Books to Test Checkout
-              </button>
+                Browse Catalog
+              </Link>
             </div>
           )}
         </div>

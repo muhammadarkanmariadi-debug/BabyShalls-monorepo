@@ -1,0 +1,269 @@
+name: CD — Deploy BabyShalls to VPS
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - 'docs/**'
+      - '*.md'
+      - '.env.example'
+      - '.env.production.example'
+  workflow_dispatch:
+    inputs:
+      run_db_push:
+        description: 'Run Prisma db push on production database during deploy'
+        required: false
+        type: boolean
+        default: false
+      sync_env_from_github:
+        description: 'Sync apps/.env on VPS from GitHub Secrets & Variables before build'
+        required: false
+        type: boolean
+        default: true
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Pre-Deploy Typecheck & Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: apps/package-lock.json
+
+      - name: Install dependencies (apps)
+        run: npm ci --prefix apps
+
+      - name: Generate Prisma Client
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/babyshalls_ci?schema=public
+        run: npm run prisma:generate
+
+      - name: Run TypeScript typecheck
+        run: npx --prefix apps tsc --noEmit
+
+      - name: Run unit tests (idempotency)
+        run: npm run test:idempotency --prefix apps
+
+  deploy:
+    name: Deploy to Production VPS
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: production
+
+    steps:
+      - name: Validate required SSH deploy configuration
+        env:
+          SSH_HOST: ${{ vars.SSH_HOST }}
+          SSH_USER: ${{ vars.SSH_USER }}
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        run: |
+          missing=0
+          for k in SSH_HOST SSH_USER DEPLOY_PATH SSH_PRIVATE_KEY; do
+            if [ -z "${!k:-}" ]; then
+              echo "::error::Missing required GitHub variable or secret: $k"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            exit 1
+          fi
+
+      - name: Configure SSH client
+        env:
+          SSH_HOST: ${{ vars.SSH_HOST }}
+          SSH_PORT: ${{ vars.SSH_PORT }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          PORT="${SSH_PORT:-22}"
+          ssh-keyscan -p "$PORT" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+
+      - name: Build and upload apps/.env from GitHub Secrets & Variables
+        if: ${{ github.event_name == 'push' || inputs.sync_env_from_github == true }}
+        env:
+          SSH_HOST: ${{ vars.SSH_HOST }}
+          SSH_PORT: ${{ vars.SSH_PORT }}
+          SSH_USER: ${{ vars.SSH_USER }}
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+          NODE_ENV: ${{ vars.NODE_ENV }}
+          NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL }}
+          NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL }}
+          FRONTEND_URL: ${{ vars.FRONTEND_URL }}
+          NEXT_PUBLIC_WA_NUMBER: ${{ vars.NEXT_PUBLIC_WA_NUMBER }}
+          NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION: ${{ vars.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          REDIS_URL: ${{ secrets.REDIS_URL }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+          NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${{ vars.NEXT_PUBLIC_GOOGLE_CLIENT_ID }}
+          NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
+          TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
+          SEED_ADMIN_EMAIL: ${{ vars.SEED_ADMIN_EMAIL }}
+          SEED_ADMIN_PASSWORD: ${{ secrets.SEED_ADMIN_PASSWORD }}
+          MIDTRANS_IS_PRODUCTION: ${{ vars.MIDTRANS_IS_PRODUCTION }}
+          NEXT_PUBLIC_MIDTRANS_IS_PRODUCTION: ${{ vars.NEXT_PUBLIC_MIDTRANS_IS_PRODUCTION }}
+          MIDTRANS_SERVER_KEY: ${{ secrets.MIDTRANS_SERVER_KEY }}
+          MIDTRANS_CLIENT_KEY: ${{ secrets.MIDTRANS_CLIENT_KEY }}
+          NEXT_PUBLIC_MIDTRANS_CLIENT_KEY: ${{ vars.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY }}
+          MALANG_ORIGIN_RAJAONGKIR_ID: ${{ vars.MALANG_ORIGIN_RAJAONGKIR_ID }}
+          ORIGIN_SUBDISTRICT_ID: ${{ vars.ORIGIN_SUBDISTRICT_ID }}
+          RAJAONGKIR_V2_BASE_URL: ${{ vars.RAJAONGKIR_V2_BASE_URL }}
+          BINDERBYTE_BASE_URL: ${{ vars.BINDERBYTE_BASE_URL }}
+          RAJAONGKIR_V2_API_KEYS: ${{ secrets.RAJAONGKIR_V2_API_KEYS }}
+          RAJAONGKIR_API_KEY: ${{ secrets.RAJAONGKIR_API_KEY }}
+          BINDERBYTE_API_KEY: ${{ secrets.BINDERBYTE_API_KEY }}
+          KIRIMINAJA_API_KEY: ${{ secrets.KIRIMINAJA_API_KEY }}
+          SMTP_HOST: ${{ vars.SMTP_HOST }}
+          SMTP_PORT: ${{ vars.SMTP_PORT }}
+          SMTP_SECURE: ${{ vars.SMTP_SECURE }}
+          SMTP_FROM_NAME: ${{ vars.SMTP_FROM_NAME }}
+          SMTP_FROM_EMAIL: ${{ vars.SMTP_FROM_EMAIL }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          GOOGLE_PLACES_API_KEY: ${{ secrets.GOOGLE_PLACES_API_KEY }}
+          GOOGLE_PLACE_ID: ${{ vars.GOOGLE_PLACE_ID }}
+          NEXT_PUBLIC_GOOGLE_API_KEY: ${{ vars.NEXT_PUBLIC_GOOGLE_API_KEY }}
+          NEXT_PUBLIC_DROPBOX_APP_KEY: ${{ vars.NEXT_PUBLIC_DROPBOX_APP_KEY }}
+        run: |
+          ENV_KEYS=(
+            NODE_ENV
+            NEXT_PUBLIC_SITE_URL
+            NEXT_PUBLIC_API_URL
+            FRONTEND_URL
+            NEXT_PUBLIC_WA_NUMBER
+            NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
+            DATABASE_URL
+            REDIS_URL
+            JWT_SECRET
+            CRON_SECRET
+            GOOGLE_CLIENT_ID
+            NEXT_PUBLIC_GOOGLE_CLIENT_ID
+            NEXT_PUBLIC_TURNSTILE_SITE_KEY
+            TURNSTILE_SECRET_KEY
+            SEED_ADMIN_EMAIL
+            SEED_ADMIN_PASSWORD
+            MIDTRANS_IS_PRODUCTION
+            NEXT_PUBLIC_MIDTRANS_IS_PRODUCTION
+            MIDTRANS_SERVER_KEY
+            MIDTRANS_CLIENT_KEY
+            NEXT_PUBLIC_MIDTRANS_CLIENT_KEY
+            MALANG_ORIGIN_RAJAONGKIR_ID
+            ORIGIN_SUBDISTRICT_ID
+            RAJAONGKIR_V2_BASE_URL
+            BINDERBYTE_BASE_URL
+            RAJAONGKIR_V2_API_KEYS
+            RAJAONGKIR_API_KEY
+            BINDERBYTE_API_KEY
+            KIRIMINAJA_API_KEY
+            SMTP_HOST
+            SMTP_PORT
+            SMTP_SECURE
+            SMTP_FROM_NAME
+            SMTP_FROM_EMAIL
+            SMTP_USER
+            SMTP_PASS
+            GOOGLE_PLACES_API_KEY
+            GOOGLE_PLACE_ID
+            NEXT_PUBLIC_GOOGLE_API_KEY
+            NEXT_PUBLIC_DROPBOX_APP_KEY
+          )
+
+          : > .env.deploy
+          count=0
+          for k in "${ENV_KEYS[@]}"; do
+            val="${!k:-}"
+            if [ -n "$val" ]; then
+              printf '%s=%s\n' "$k" "$val" >> .env.deploy
+              count=$((count + 1))
+            fi
+          done
+
+          if [ "$count" -eq 0 ]; then
+            echo "::warning::No non-empty GitHub Secrets/Variables found; keeping existing apps/.env on VPS."
+          else
+            PORT="${SSH_PORT:-22}"
+            ssh -i ~/.ssh/deploy_key -p "$PORT" -o StrictHostKeyChecking=accept-new "${SSH_USER}@${SSH_HOST}" "mkdir -p '${DEPLOY_PATH}/apps'"
+            scp -i ~/.ssh/deploy_key -P "$PORT" -o StrictHostKeyChecking=accept-new .env.deploy "${SSH_USER}@${SSH_HOST}:${DEPLOY_PATH}/apps/.env"
+            ssh -i ~/.ssh/deploy_key -p "$PORT" -o StrictHostKeyChecking=accept-new "${SSH_USER}@${SSH_HOST}" "chmod 600 '${DEPLOY_PATH}/apps/.env'"
+            echo "Synced $count environment entries to ${DEPLOY_PATH}/apps/.env"
+          fi
+
+      - name: Pull, build, reload PM2, and verify health on VPS
+        env:
+          SSH_HOST: ${{ vars.SSH_HOST }}
+          SSH_PORT: ${{ vars.SSH_PORT }}
+          SSH_USER: ${{ vars.SSH_USER }}
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+          RUN_DB_PUSH: ${{ inputs.run_db_push == true }}
+        run: |
+          PORT="${SSH_PORT:-22}"
+          ssh -i ~/.ssh/deploy_key -p "$PORT" -o StrictHostKeyChecking=accept-new "${SSH_USER}@${SSH_HOST}" \
+            "DEPLOY_PATH='$DEPLOY_PATH' RUN_DB_PUSH='$RUN_DB_PUSH' bash -s" <<'EOF'
+          set -euo pipefail
+
+          cd "$DEPLOY_PATH"
+          mkdir -p apps/public/uploads
+
+          echo "==> Pulling latest main branch"
+          git fetch origin main
+          git reset --hard origin/main
+
+          echo "==> Installing dependencies & generating Prisma Client"
+          npm ci --prefix apps
+          npm run prisma:generate
+
+          if [ "${RUN_DB_PUSH:-false}" = "true" ]; then
+            echo "==> Pushing Prisma schema to production database"
+            npm run prisma:push
+          fi
+
+          echo "==> Building BabyShalls production bundle"
+          npm run build
+
+          echo "==> Reloading PM2 process"
+          pm2 startOrReload ecosystem.config.cjs --update-env
+          pm2 save
+
+          echo "==> Waiting for health checks on 127.0.0.1:3000"
+          healthy=0
+          for i in $(seq 1 15); do
+            if curl -fsS http://127.0.0.1:3000/api/health >/dev/null && curl -fsS http://127.0.0.1:3000/robots.txt >/dev/null; then
+              healthy=1
+              break
+            fi
+            sleep 2
+          done
+
+          if [ "$healthy" -ne 1 ]; then
+            echo "Health check failed after 30s. Recent PM2 logs:"
+            pm2 logs babyshalls-web --lines 40 --nostream || true
+            exit 1
+          fi
+
+          echo "==> Deploy verified successfully!"
+          curl -fsS http://127.0.0.1:3000/api/health
+          echo ""
+          EOF
+
+      - name: Cleanup ephemeral SSH key and env file
+        if: always()
+        run: |
+          rm -f ~/.ssh/deploy_key .env.deploy
+

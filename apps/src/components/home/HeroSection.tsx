@@ -197,9 +197,15 @@ export const HeroSection: React.FC = () => {
                       hasBgBanner ? '' : 'lg:col-span-7'
                     } flex flex-col justify-center space-y-6 lg:space-y-7`}
                   >
-                    <h1 className="text-[34px] sm:text-[48px] lg:text-[58px] xl:text-[63px] font-medium text-[#4A2A1C] leading-[1.18] tracking-[-0.015em] whitespace-pre-line">
-                      {slide.title || 'Curated books & toys\nfor your little ones'}
-                    </h1>
+                    {slideIdx === 0 ? (
+                      <h1 className="text-[34px] sm:text-[48px] lg:text-[58px] xl:text-[63px] font-medium text-[#4A2A1C] leading-[1.18] tracking-[-0.015em] whitespace-pre-line">
+                        {slide.title || 'Curated books & toys\nfor your little ones'}
+                      </h1>
+                    ) : (
+                      <h2 className="text-[34px] sm:text-[48px] lg:text-[58px] xl:text-[63px] font-medium text-[#4A2A1C] leading-[1.18] tracking-[-0.015em] whitespace-pre-line">
+                        {slide.title || 'Curated books & toys\nfor your little ones'}
+                      </h2>
+                    )}
 
                     <p className="text-[16px] sm:text-[18px] lg:text-[20px] text-[#7A5644] font-normal leading-[1.5] max-w-[540px]">
                       {slide.subtitle ||
@@ -249,7 +255,7 @@ export const HeroSection: React.FC = () => {
                     <div className="lg:col-span-5 flex flex-col justify-center items-center lg:items-end">
                       <div className="relative w-full max-w-[340px] sm:max-w-[460px] lg:max-w-[530px] h-[340px] sm:h-[460px] lg:h-[560px]">
                         <Image
-                          src="/images/products/hero-mascot.png"
+                          src="/images/products/hero-mascot.webp"
                           alt="Curated books & toys for your little ones"
                           fill
                           priority={slideIdx === 0}
@@ -273,7 +279,7 @@ export const HeroSection: React.FC = () => {
           <button
             type="button"
             onClick={goToPrev}
-            aria-label="Slide sebelumnya"
+            aria-label="Previous slide"
             className="absolute left-3 sm:left-5 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-white/85 hover:bg-white text-[#4A2A1C] hover:text-[#B05A26] border border-[#C9B3A5]/80 shadow-sm backdrop-blur-xs flex items-center justify-center cursor-pointer transition-all duration-200 opacity-80 sm:opacity-0 sm:pointer-events-none sm:group-hover:opacity-100 sm:group-hover:pointer-events-auto focus-visible:opacity-100 focus-visible:pointer-events-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B05A26]"
           >
             <ChevronLeft className="w-5 h-5" />
@@ -282,7 +288,7 @@ export const HeroSection: React.FC = () => {
           <button
             type="button"
             onClick={goToNext}
-            aria-label="Slide berikutnya"
+            aria-label="Next slide"
             className="absolute right-3 sm:right-5 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-white/85 hover:bg-white text-[#4A2A1C] hover:text-[#B05A26] border border-[#C9B3A5]/80 shadow-sm backdrop-blur-xs flex items-center justify-center cursor-pointer transition-all duration-200 opacity-80 sm:opacity-0 sm:pointer-events-none sm:group-hover:opacity-100 sm:group-hover:pointer-events-auto focus-visible:opacity-100 focus-visible:pointer-events-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B05A26]"
           >
             <ChevronRight className="w-5 h-5" />

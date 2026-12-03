@@ -160,7 +160,7 @@ export default function LoginPage() {
           <Link href="/" className="inline-block relative md:hidden">
             <div className="relative w-28 h-9">
               <Image
-                src="/BabyShallsLogo 1.PNG"
+                src="/images/brand/babyshalls-logo.webp"
                 alt="Baby Shall's"
                 fill
                 sizes="112px"
@@ -205,7 +205,7 @@ export default function LoginPage() {
             <Link href="/" className="inline-block relative">
               <div className="relative w-32 h-10">
                 <Image
-                  src="/BabyShallsLogo 1.PNG"
+                  src="/images/brand/babyshalls-logo.webp"
                   alt="Baby Shall's"
                   fill
                   sizes="128px"

@@ -496,6 +496,33 @@ accountRouter.get('/tickets', async (c) => {
   });
 });
 
+accountRouter.get('/book-requests', async (c) => {
+  try {
+    const currentUser = c.get('user');
+    const user = await prisma.user.findUnique({
+      where: { id: currentUser.id },
+      select: { email: true },
+    });
+
+    const requests = await prisma.bookRequest.findMany({
+      where: {
+        OR: [
+          { userId: currentUser.id },
+          ...(user?.email
+            ? [{ email: { equals: user.email, mode: 'insensitive' as const } }]
+            : []),
+        ],
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    return c.json({ success: true, data: requests });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Failed to load book requests.';
+    return c.json({ success: false, error: message }, 500);
+  }
+});
+
 accountRouter.get('/cart', async (c) => {
   try {
     const currentUser = c.get('user');
