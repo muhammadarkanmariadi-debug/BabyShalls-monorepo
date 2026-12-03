@@ -2288,6 +2288,7 @@ export const OrderScalarFieldEnum = {
   id: 'id',
   orderNumber: 'orderNumber',
   userId: 'userId',
+  idempotencyKey: 'idempotencyKey',
   totalAmount: 'totalAmount',
   discountAmount: 'discountAmount',
   couponCode: 'couponCode',

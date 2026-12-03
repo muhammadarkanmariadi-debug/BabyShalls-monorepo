@@ -16,8 +16,14 @@ export type AcquireResult =
   | { acquired: false; record: IdempotencyRecord };
 
 export interface IdempotencyStore {
-  acquire(key: string, requestHash: string, ttlSeconds: number): Promise<AcquireResult>;
-  complete(key: string, statusCode: number, body: unknown, ttlSeconds: number): Promise<void>;
+  acquire(key: string, requestHash: string, inFlightTtlSeconds: number): Promise<AcquireResult>;
+  complete(
+    key: string,
+    requestHash: string,
+    statusCode: number,
+    body: unknown,
+    ttlSeconds: number
+  ): Promise<void>;
   release(key: string): Promise<void>;
 }
 
@@ -48,7 +54,11 @@ export function createIdempotencyStore(options?: {
     }
   }
 
-  function acquireInMemory(key: string, requestHash: string, ttlSeconds: number): AcquireResult {
+  function acquireInMemory(
+    key: string,
+    requestHash: string,
+    inFlightTtlSeconds: number
+  ): AcquireResult {
     const now = Date.now();
     const existing = memoryStore.get(key);
     if (existing && existing.expiresAt > now) {
@@ -59,40 +69,52 @@ export function createIdempotencyStore(options?: {
     memoryStore.set(key, {
       status: 'IN_PROGRESS',
       requestHash,
-      expiresAt: now + ttlSeconds * 1000,
+      expiresAt: now + inFlightTtlSeconds * 1000,
     });
     return { acquired: true };
   }
 
   return {
-    async acquire(key: string, requestHash: string, ttlSeconds: number): Promise<AcquireResult> {
+    async acquire(
+      key: string,
+      requestHash: string,
+      inFlightTtlSeconds: number
+    ): Promise<AcquireResult> {
       if (useRedis() && client) {
         try {
           const initialRecord: IdempotencyRecord = {
             status: 'IN_PROGRESS',
             requestHash,
-            expiresAt: Date.now() + ttlSeconds * 1000,
+            expiresAt: Date.now() + inFlightTtlSeconds * 1000,
           };
           const serialized = JSON.stringify(initialRecord);
-          const result = await client.set(key, serialized, 'EX', ttlSeconds, 'NX');
+          const result = await client.set(key, serialized, 'EX', inFlightTtlSeconds, 'NX');
           if (result === 'OK') return { acquired: true };
+
           const existing = await client.get(key);
           if (existing) {
             return { acquired: false, record: JSON.parse(existing) as IdempotencyRecord };
           }
-          const retryResult = await client.set(key, serialized, 'EX', ttlSeconds, 'NX');
+
+          const retryResult = await client.set(key, serialized, 'EX', inFlightTtlSeconds, 'NX');
           if (retryResult === 'OK') return { acquired: true };
         } catch (err) {
-          console.warn('⚠️ Redis idempotency acquire gagal, fallback ke memory store:', err);
+          console.warn('⚠️ Redis idempotency acquire failed, falling back to memory store:', err);
         }
       }
-      return acquireInMemory(key, requestHash, ttlSeconds);
+      return acquireInMemory(key, requestHash, inFlightTtlSeconds);
     },
 
-    async complete(key: string, statusCode: number, body: unknown, ttlSeconds: number): Promise<void> {
+    async complete(
+      key: string,
+      requestHash: string,
+      statusCode: number,
+      body: unknown,
+      ttlSeconds: number
+    ): Promise<void> {
       const completedRecord: IdempotencyRecord = {
         status: 'COMPLETED',
-        requestHash: '',
+        requestHash,
         statusCode,
         body,
         expiresAt: Date.now() + ttlSeconds * 1000,
@@ -100,18 +122,14 @@ export function createIdempotencyStore(options?: {
 
       if (useRedis() && client) {
         try {
-          const existing = await client.get(key);
-          const existingHash = existing ? (JSON.parse(existing) as IdempotencyRecord).requestHash : '';
-          completedRecord.requestHash = existingHash;
           await client.set(key, JSON.stringify(completedRecord), 'EX', ttlSeconds);
           return;
         } catch (err) {
-          console.warn('⚠️ Redis idempotency complete gagal, fallback ke memory store:', err);
+          console.warn('⚠️ Redis idempotency complete failed, falling back to memory store:', err);
         }
       }
 
-      const memExisting = memoryStore.get(key);
-      completedRecord.requestHash = memExisting?.requestHash || '';
+      pruneExpired(Date.now());
       memoryStore.set(key, completedRecord);
     },
 
@@ -120,7 +138,7 @@ export function createIdempotencyStore(options?: {
         try {
           await client.del(key);
         } catch {
-          // ignore
+          // ignore Redis release errors
         }
       }
       memoryStore.delete(key);

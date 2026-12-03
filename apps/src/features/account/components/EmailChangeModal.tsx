@@ -80,8 +80,9 @@ export const EmailChangeModal: React.FC<EmailChangeModalProps> = ({
       if (res.previewOtp) {
         setOtpCode(res.previewOtp);
       }
-    } catch (err: any) {
-      const msg = err?.response?.data?.error || err?.message || 'Failed to send OTP code.';
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { error?: string } }; message?: string };
+      const msg = apiErr?.response?.data?.error || apiErr?.message || 'Failed to send OTP code.';
       setErrorMsg(msg);
     }
   };
@@ -103,8 +104,9 @@ export const EmailChangeModal: React.FC<EmailChangeModalProps> = ({
       });
       onSuccess(res.user.email);
       handleClose();
-    } catch (err: any) {
-      const msg = err?.response?.data?.error || err?.message || 'Invalid or expired OTP code.';
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { error?: string } }; message?: string };
+      const msg = apiErr?.response?.data?.error || apiErr?.message || 'Invalid or expired OTP code.';
       setErrorMsg(msg);
     }
   };

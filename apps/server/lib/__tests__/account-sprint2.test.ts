@@ -157,9 +157,10 @@ test('Sprint 2 AC-2: CRUD Multi-Alamat & Ownership Guard', async () => {
   const listResA = await app.request('/account/addresses', {
     headers: { Authorization: `Bearer ${tokenA}` },
   });
-  const listA = (await listResA.json()).data;
+  const listA = (await listResA.json()).data as Array<{ id: string; isDefault: boolean }>;
   assert.equal(listA.length, 2);
-  const updatedAddr1 = listA.find((a: any) => a.id === addr1.id);
+  const updatedAddr1 = listA.find((a) => a.id === addr1.id);
+  assert.ok(updatedAddr1);
   assert.equal(updatedAddr1.isDefault, false);
 
   // 3. User B attempts to edit User A's address -> 403 Forbidden
@@ -228,8 +229,8 @@ test('Sprint 2 AC-3: Riwayat Order & Lacak Resi (WaybillTrackingCache)', async (
     headers: { Authorization: `Bearer ${token}` },
   });
   assert.equal(ordersRes.status, 200);
-  const ordersList = (await ordersRes.json()).data;
-  assert.ok(ordersList.some((o: any) => o.orderNumber === orderNumber));
+  const ordersList = (await ordersRes.json()).data as Array<{ orderNumber: string }>;
+  assert.ok(ordersList.some((o) => o.orderNumber === orderNumber));
 
   // 2. Track order resi
   const trackRes = await app.request(`/account/orders/${orderNumber}/tracking`, {

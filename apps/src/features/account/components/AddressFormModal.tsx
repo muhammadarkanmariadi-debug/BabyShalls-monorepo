@@ -113,8 +113,9 @@ export const AddressFormModal: React.FC<AddressFormModalProps> = ({
         onSuccess?.('New shipping address added successfully!');
       }
       onClose();
-    } catch (err: any) {
-      const msg = err?.response?.data?.error || err?.message || 'Failed to save address.';
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { error?: string } }; message?: string };
+      const msg = apiErr?.response?.data?.error || apiErr?.message || 'Failed to save address.';
       setErrorMsg(msg);
     }
   };

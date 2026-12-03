@@ -1,14 +1,108 @@
 import { Hono } from 'hono';
-import { DiscountType, OrderStatus, Role } from '@/server/generated/prisma/client';
+import { DiscountType, OrderStatus, Prisma, Role } from '@/server/generated/prisma/client';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
-import { verifyJwt } from '../lib/jwt';
 import { createMidtransSnapTransaction, verifyMidtransSignature } from '../lib/midtrans';
 import { sendOrderReceiptEmail } from '../lib/mailer';
+import { defaultIdempotencyStore } from '../lib/idempotency-store';
+import {
+  resolveAuthoritativeShippingCost,
+  ShippingResolutionError,
+} from '../lib/shipping-calculator';
 import { runWithIdempotency } from '../middleware/idempotency';
 import { requireAuth, type AuthVariables } from '../middleware/auth';
 
 const ordersRouter = new Hono<{ Variables: AuthVariables }>();
+
+const ORDER_EXPIRY_MS = 24 * 60 * 60 * 1000;
+
+export class OrderDomainError extends Error {
+  public readonly status: number;
+  public readonly code: string;
+
+  constructor(status: number, code: string, message: string) {
+    super(message);
+    this.status = status;
+    this.code = code;
+    this.name = 'OrderDomainError';
+  }
+}
+
+function isPrismaUniqueError(err: unknown): err is { code: string; meta?: { target?: unknown } } {
+  return (
+    typeof err === 'object' &&
+    err !== null &&
+    'code' in err &&
+    (err as { code?: unknown }).code === 'P2002'
+  );
+}
+
+function generateOrderNumber(): string {
+  const datePart = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  const bytes = crypto.getRandomValues(new Uint8Array(3));
+  const hexPart = Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('')
+    .toUpperCase();
+  return `BS-${datePart}-${hexPart}`;
+}
+
+/**
+ * Atomically transitions an order to CANCELLED and restores product stock & coupon usage at most once.
+ */
+export async function cancelOrderAndRestoreInventory(
+  tx: Prisma.TransactionClient,
+  orderId: string,
+  allowedStatuses: OrderStatus[] = [OrderStatus.PENDING_PAYMENT]
+): Promise<boolean> {
+  const updated = await tx.order.updateMany({
+    where: {
+      id: orderId,
+      status: { in: allowedStatuses },
+    },
+    data: {
+      status: OrderStatus.CANCELLED,
+    },
+  });
+
+  if (updated.count !== 1) {
+    return false;
+  }
+
+  const order = await tx.order.findUnique({
+    where: { id: orderId },
+    select: {
+      couponCode: true,
+      items: {
+        orderBy: { productId: 'asc' },
+        select: { productId: true, quantity: true },
+      },
+    },
+  });
+
+  if (!order) {
+    return true;
+  }
+
+  for (const item of order.items) {
+    await tx.product.update({
+      where: { id: item.productId },
+      data: { stock: { increment: item.quantity } },
+    });
+  }
+
+  if (order.couponCode) {
+    await tx.coupon.updateMany({
+      where: {
+        code: order.couponCode,
+        usedCount: { gt: 0 },
+      },
+      data: { usedCount: { decrement: 1 } },
+    });
+  }
+
+  return true;
+}
 
 const createOrderSchema = z.object({
   items: z
@@ -18,7 +112,7 @@ const createOrderSchema = z.object({
         quantity: z.coerce.number().int().min(1).max(999),
       })
     )
-    .min(1, 'Keranjang belanja tidak boleh kosong.'),
+    .min(1, 'Your shopping bag cannot be empty.'),
   shippingAddress: z.object({
     recipientName: z.string().trim().min(2).max(100),
     phone: z.string().trim().min(8).max(20),
@@ -26,226 +120,646 @@ const createOrderSchema = z.object({
     address: z.string().trim().min(5).max(500),
     city: z.string().trim().min(2).max(100),
     postalCode: z.string().trim().max(10).optional().default(''),
+    destinationId: z.string().trim().max(100).optional(),
+    isGift: z.boolean().optional(),
+    giftNote: z.string().trim().max(500).optional(),
+    orderNotes: z.string().trim().max(500).optional(),
   }),
+  destinationId: z.string().trim().max(100).optional().nullable(),
   courierCode: z.string().trim().min(1).max(50),
   courierService: z.string().trim().min(1).max(100),
-  shippingCost: z.coerce.number().min(0),
+  shippingCost: z.coerce.number().min(0).optional(),
   couponCode: z.string().trim().max(50).optional().nullable(),
+  isGift: z.boolean().optional(),
+  giftNote: z.string().trim().max(500).optional(),
+  orderNotes: z.string().trim().max(500).optional(),
 });
+
+function formatCreatedOrderResponse(order: {
+  id: string;
+  orderNumber: string;
+  status: OrderStatus;
+  totalAmount: unknown;
+  discountAmount: unknown;
+  shippingCost: unknown;
+  grandTotal: unknown;
+  snapToken: string | null;
+  createdAt: Date;
+}, redirectUrl: string | null = null) {
+  return {
+    orderId: order.id,
+    orderNumber: order.orderNumber,
+    status: order.status,
+    totalAmount: Number(order.totalAmount),
+    discountAmount: Number(order.discountAmount),
+    shippingCost: Number(order.shippingCost),
+    grandTotal: Number(order.grandTotal),
+    snapToken: order.snapToken,
+    redirectUrl,
+    paymentExpiresAt: new Date(order.createdAt.getTime() + ORDER_EXPIRY_MS).toISOString(),
+  };
+}
 
 ordersRouter.post('/', requireAuth, async (c) => {
   const rawBody = await c.req.text();
-  return runWithIdempotency(c, rawBody, async () => {
-    let jsonBody: unknown;
-    try {
-      jsonBody = JSON.parse(rawBody);
-    } catch {
-      return { status: 400, body: { success: false, error: 'Payload JSON tidak valid.' } };
-    }
-
-    const parsed = createOrderSchema.safeParse(jsonBody);
-    if (!parsed.success) {
-      return {
-        status: 400,
-        body: {
-          success: false,
-          error: parsed.error.issues[0]?.message || 'Data pesanan tidak valid.',
-          code: 'VALIDATION_ERROR',
-        },
-      };
-    }
-
-    const authUser = c.get('user');
-
-    const { items, shippingAddress, courierCode, courierService, shippingCost, couponCode } = parsed.data;
-    const randomSuffix = (crypto.getRandomValues(new Uint32Array(1))[0] % 900) + 100;
-    const orderNumber = `BS-${Date.now().toString().slice(-6)}-${randomSuffix}`;
-
-    const dbProducts = await prisma.product.findMany({
-      where: {
-        OR: [
-          { id: { in: items.map((i) => i.productId) } },
-          { slug: { in: items.map((i) => i.productId) } },
-        ],
-      },
-    });
-
-    const resolvedItems = items
-      .map((item) => {
-        const dbProd = dbProducts.find((p) => p.id === item.productId || p.slug === item.productId);
-        if (!dbProd) return null;
+  return runWithIdempotency(
+    c,
+    rawBody,
+    async ({ idempotencyKey }) => {
+      let jsonBody: unknown;
+      try {
+        jsonBody = JSON.parse(rawBody);
+      } catch {
         return {
+          status: 400,
+          body: { success: false, error: 'Invalid JSON request payload.', code: 'VALIDATION_ERROR' },
+        };
+      }
+
+      const parsed = createOrderSchema.safeParse(jsonBody);
+      if (!parsed.success) {
+        return {
+          status: 400,
+          body: {
+            success: false,
+            error: parsed.error.issues[0]?.message || 'Invalid order data.',
+            code: 'VALIDATION_ERROR',
+          },
+        };
+      }
+
+      const authUser = c.get('user');
+      const { items, shippingAddress, courierCode, courierService, couponCode } = parsed.data;
+
+      // Merge duplicate productIds prior to DB lookup
+      const requestedQtyMap = new Map<string, number>();
+      for (const item of items) {
+        requestedQtyMap.set(item.productId, (requestedQtyMap.get(item.productId) || 0) + item.quantity);
+      }
+      const uniqueRequestedIds = Array.from(requestedQtyMap.keys());
+
+      const dbProducts = await prisma.product.findMany({
+        where: {
+          OR: [{ id: { in: uniqueRequestedIds } }, { slug: { in: uniqueRequestedIds } }],
+        },
+      });
+
+      const canonicalItemsMap = new Map<
+        string,
+        { productId: string; name: string; price: number; weight: number; quantity: number }
+      >();
+
+      for (const [reqId, qty] of requestedQtyMap.entries()) {
+        const dbProd = dbProducts.find((p) => p.id === reqId || p.slug === reqId);
+        if (!dbProd) {
+          return {
+            status: 400,
+            body: {
+              success: false,
+              error: `Product "${reqId}" was not found in our catalog.`,
+              code: 'PRODUCT_NOT_FOUND',
+            },
+          };
+        }
+
+        const existing = canonicalItemsMap.get(dbProd.id);
+        const mergedQty = (existing?.quantity || 0) + qty;
+        if (mergedQty > 999) {
+          return {
+            status: 400,
+            body: {
+              success: false,
+              error: `Quantity for "${dbProd.name}" exceeds the maximum limit of 999 per order.`,
+              code: 'VALIDATION_ERROR',
+            },
+          };
+        }
+
+        canonicalItemsMap.set(dbProd.id, {
           productId: dbProd.id,
           name: dbProd.name,
           price: Number(dbProd.price),
-          quantity: item.quantity,
-        };
-      })
-      .filter((x): x is NonNullable<typeof x> => x !== null);
+          weight: Math.max(1, dbProd.weight || 300),
+          quantity: mergedQty,
+        });
+      }
 
-    if (resolvedItems.length === 0) {
+      // Deterministic sort order by productId prevents lock-ordering deadlocks under concurrency
+      const sortedItems = Array.from(canonicalItemsMap.values()).sort((a, b) =>
+        a.productId.localeCompare(b.productId)
+      );
+
+      const totalAmount = sortedItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
+      const totalWeightGrams = sortedItems.reduce(
+        (sum, item) => sum + item.weight * item.quantity,
+        0
+      );
+
+      const effectiveDestinationId =
+        parsed.data.destinationId || shippingAddress.destinationId || null;
+
+      let authoritativeShipping: {
+        courierCode: string;
+        courierService: string;
+        shippingCost: number;
+      };
+      try {
+        authoritativeShipping = await resolveAuthoritativeShippingCost({
+          courierCode,
+          courierService,
+          destinationId: effectiveDestinationId,
+          totalWeightGrams,
+        });
+      } catch (shipErr: unknown) {
+        if (shipErr instanceof ShippingResolutionError) {
+          return {
+            status: shipErr.status,
+            body: { success: false, error: shipErr.message, code: shipErr.code },
+          };
+        }
+        throw shipErr;
+      }
+
+      const normalizedCouponCode = couponCode ? couponCode.trim().toUpperCase() : null;
+      const isGift = parsed.data.isGift ?? shippingAddress.isGift ?? false;
+      const giftNote = (parsed.data.giftNote ?? shippingAddress.giftNote ?? '').trim();
+      const orderNotes = (parsed.data.orderNotes ?? shippingAddress.orderNotes ?? '').trim();
+
+      const shippingAddressSnapshot = {
+        recipientName: shippingAddress.recipientName,
+        phone: shippingAddress.phone,
+        email: shippingAddress.email || undefined,
+        address: shippingAddress.address,
+        city: shippingAddress.city,
+        postalCode: shippingAddress.postalCode || '',
+        destinationId: effectiveDestinationId || undefined,
+        isGift,
+        giftNote: isGift && giftNote ? giftNote : undefined,
+        orderNotes: orderNotes || undefined,
+      };
+
+      let txResult: {
+        replayed: boolean;
+        order: Awaited<ReturnType<typeof prisma.order.create>>;
+        discountAmount: number;
+        grandTotal: number;
+      } | null = null;
+
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const candidateOrderNumber = generateOrderNumber();
+        try {
+          txResult = await prisma.$transaction(async (tx) => {
+            // 1. DB-level idempotency safety net (handles Redis OFF / multi-worker failover)
+            if (idempotencyKey) {
+              const existing = await tx.order.findUnique({
+                where: {
+                  userId_idempotencyKey: {
+                    userId: authUser.id,
+                    idempotencyKey,
+                  },
+                },
+              });
+              if (existing) {
+                return {
+                  replayed: true,
+                  order: existing,
+                  discountAmount: Number(existing.discountAmount),
+                  grandTotal: Number(existing.grandTotal),
+                };
+              }
+            }
+
+            // 2. Atomic stock reservation in sorted productId order
+            for (const item of sortedItems) {
+              const reserved = await tx.product.updateMany({
+                where: {
+                  id: item.productId,
+                  stock: { gte: item.quantity },
+                },
+                data: {
+                  stock: { decrement: item.quantity },
+                },
+              });
+
+              if (reserved.count === 0) {
+                const latestProd = await tx.product.findUnique({
+                  where: { id: item.productId },
+                  select: { name: true, stock: true },
+                });
+                const avail = latestProd?.stock ?? 0;
+                throw new OrderDomainError(
+                  409,
+                  'INSUFFICIENT_STOCK',
+                  avail > 0
+                    ? `Insufficient stock for "${item.name}". Only ${avail} left in stock.`
+                    : `"${item.name}" is currently out of stock.`
+                );
+              }
+            }
+
+            // 3. Atomic coupon validation & quota reservation
+            let discountAmount = 0;
+            let appliedCode: string | null = null;
+
+            if (normalizedCouponCode) {
+              const coupon = await tx.coupon.findUnique({
+                where: { code: normalizedCouponCode },
+              });
+              if (!coupon || !coupon.isActive) {
+                throw new OrderDomainError(
+                  400,
+                  'VALIDATION_ERROR',
+                  `Coupon code "${normalizedCouponCode}" is invalid or inactive.`
+                );
+              }
+              if (coupon.expiresAt && coupon.expiresAt <= new Date()) {
+                throw new OrderDomainError(
+                  400,
+                  'VALIDATION_ERROR',
+                  `Coupon code "${normalizedCouponCode}" has expired.`
+                );
+              }
+
+              const minOrder = Number(coupon.minOrder);
+              if (totalAmount < minOrder) {
+                throw new OrderDomainError(
+                  400,
+                  'VALIDATION_ERROR',
+                  `Minimum subtotal for coupon "${normalizedCouponCode}" is IDR ${minOrder.toLocaleString('en-US')}.`
+                );
+              }
+
+              if (coupon.maxUsage !== null) {
+                const reservedCoupon = await tx.coupon.updateMany({
+                  where: {
+                    id: coupon.id,
+                    isActive: true,
+                    usedCount: { lt: coupon.maxUsage },
+                  },
+                  data: { usedCount: { increment: 1 } },
+                });
+                if (reservedCoupon.count === 0) {
+                  throw new OrderDomainError(
+                    409,
+                    'COUPON_EXHAUSTED',
+                    `Coupon "${normalizedCouponCode}" has reached its maximum usage limit.`
+                  );
+                }
+              } else {
+                await tx.coupon.update({
+                  where: { id: coupon.id },
+                  data: { usedCount: { increment: 1 } },
+                });
+              }
+
+              const val = Number(coupon.discountValue);
+              const maxDiscount = coupon.maxDiscount !== null ? Number(coupon.maxDiscount) : null;
+
+              if (coupon.discountType === DiscountType.PERCENTAGE) {
+                const raw = Math.round((totalAmount * val) / 100);
+                const capped = maxDiscount !== null ? Math.min(raw, maxDiscount) : raw;
+                discountAmount = Math.min(capped, totalAmount);
+              } else if (coupon.discountType === DiscountType.SHIPPING_SUBSIDY) {
+                discountAmount = Math.min(val, authoritativeShipping.shippingCost);
+              } else {
+                discountAmount = Math.min(val, totalAmount);
+              }
+              appliedCode = coupon.code;
+            }
+
+            const grandTotal = Math.max(
+              0,
+              totalAmount + authoritativeShipping.shippingCost - discountAmount
+            );
+            const isFreeOrder = grandTotal === 0;
+
+            const created = await tx.order.create({
+              data: {
+                orderNumber: candidateOrderNumber,
+                userId: authUser.id,
+                idempotencyKey,
+                totalAmount,
+                discountAmount,
+                couponCode: appliedCode,
+                shippingCost: authoritativeShipping.shippingCost,
+                grandTotal,
+                status: isFreeOrder ? OrderStatus.PAID : OrderStatus.PENDING_PAYMENT,
+                paidAt: isFreeOrder ? new Date() : null,
+                paymentMethod: isFreeOrder ? 'FREE_COUPON' : null,
+                courierCode: authoritativeShipping.courierCode,
+                courierService: authoritativeShipping.courierService,
+                shippingAddress: shippingAddressSnapshot,
+                items: {
+                  create: sortedItems.map((it) => ({
+                    productId: it.productId,
+                    price: it.price,
+                    quantity: it.quantity,
+                  })),
+                },
+              },
+            });
+
+            // 4. Clear synced DB cart items once order is committed
+            await tx.cartItem.deleteMany({
+              where: { userId: authUser.id },
+            });
+
+            return {
+              replayed: false,
+              order: created,
+              discountAmount,
+              grandTotal,
+            };
+          });
+          break;
+        } catch (txErr: unknown) {
+          if (txErr instanceof OrderDomainError) {
+            return {
+              status: txErr.status,
+              body: { success: false, error: txErr.message, code: txErr.code },
+            };
+          }
+
+          if (isPrismaUniqueError(txErr)) {
+            if (idempotencyKey) {
+              const existing = await prisma.order.findUnique({
+                where: {
+                  userId_idempotencyKey: {
+                    userId: authUser.id,
+                    idempotencyKey,
+                  },
+                },
+              });
+              if (existing) {
+                txResult = {
+                  replayed: true,
+                  order: existing,
+                  discountAmount: Number(existing.discountAmount),
+                  grandTotal: Number(existing.grandTotal),
+                };
+                break;
+              }
+            }
+            if (attempt < 2) {
+              continue;
+            }
+          }
+
+          throw txErr;
+        }
+      }
+
+      if (!txResult) {
+        return {
+          status: 500,
+          body: { success: false, error: 'Failed to create order after retries.' },
+        };
+      }
+
+      const { replayed, order: createdOrder, discountAmount, grandTotal } = txResult;
+
+      if (replayed) {
+        return {
+          status: 201,
+          replayed: true,
+          body: {
+            success: true,
+            data: formatCreatedOrderResponse(createdOrder, null),
+          },
+        };
+      }
+
+      const resolvedEmail = authUser.email;
+      const serverKey = process.env.MIDTRANS_SERVER_KEY || '';
+      const isRealKey =
+        Boolean(serverKey) && !serverKey.includes('xxxx') && !serverKey.includes('sample');
+
+      let snapToken: string | null = createdOrder.snapToken;
+      let redirectUrl: string | null = null;
+
+      if (grandTotal > 0) {
+        if (!isRealKey) {
+          snapToken = `snap-dev-${createdOrder.orderNumber}`;
+          redirectUrl = `https://app.sandbox.midtrans.com/snap/v2/vtweb/dev-${createdOrder.orderNumber}`;
+          await prisma.order.update({
+            where: { id: createdOrder.id },
+            data: { snapToken },
+          });
+        } else {
+          try {
+            const roundedGrandTotal = Math.round(grandTotal);
+            const itemDetails: Array<{
+              id: string;
+              price: number;
+              quantity: number;
+              name: string;
+            }> = sortedItems.map((it) => ({
+              id: it.productId.slice(0, 50),
+              price: Math.round(it.price),
+              quantity: it.quantity,
+              name: it.name.slice(0, 50),
+            }));
+
+            if (authoritativeShipping.shippingCost > 0) {
+              itemDetails.push({
+                id: 'SHIPPING_FEE',
+                price: Math.round(authoritativeShipping.shippingCost),
+                quantity: 1,
+                name: `${authoritativeShipping.courierCode.toUpperCase()} (${authoritativeShipping.courierService})`.slice(
+                  0,
+                  50
+                ),
+              });
+            }
+
+            if (discountAmount > 0) {
+              itemDetails.push({
+                id: 'COUPON_DISCOUNT',
+                price: -Math.round(discountAmount),
+                quantity: 1,
+                name: `Promo ${createdOrder.couponCode || 'Discount'}`.slice(0, 50),
+              });
+            }
+
+            const itemSum = itemDetails.reduce((s, d) => s + d.price * d.quantity, 0);
+
+            const txSnap = await createMidtransSnapTransaction({
+              transaction_details: {
+                order_id: createdOrder.orderNumber,
+                gross_amount: roundedGrandTotal,
+              },
+              ...(itemSum === roundedGrandTotal ? { item_details: itemDetails } : {}),
+              customer_details: {
+                first_name: shippingAddress.recipientName,
+                email: resolvedEmail.endsWith('@guest.babyshalls.local') ? undefined : resolvedEmail,
+                phone: shippingAddress.phone,
+              },
+              expiry: { unit: 'hours', duration: 24 },
+            });
+            snapToken = txSnap.token;
+            redirectUrl = txSnap.redirect_url;
+            await prisma.order.update({
+              where: { id: createdOrder.id },
+              data: { snapToken },
+            });
+          } catch (snapErr: unknown) {
+            console.warn('⚠️ Midtrans Snap creation failed during order checkout:', snapErr);
+          }
+        }
+      }
+
+      const customerEmail = resolvedEmail.endsWith('@guest.babyshalls.local')
+        ? undefined
+        : resolvedEmail;
+      if (customerEmail && (grandTotal === 0 || !snapToken)) {
+        await sendOrderReceiptEmail({
+          to: customerEmail,
+          customerName: shippingAddress.recipientName,
+          orderNumber: createdOrder.orderNumber,
+          statusLabel: grandTotal === 0 ? 'Payment Confirmed' : 'Awaiting Payment',
+          items: sortedItems.map((it) => ({
+            name: it.name,
+            quantity: it.quantity,
+            price: it.price,
+          })),
+          subtotal: totalAmount,
+          discountAmount,
+          shippingCost: authoritativeShipping.shippingCost,
+          totalAmount: grandTotal,
+          shippingCourier: authoritativeShipping.courierCode,
+          shippingService: authoritativeShipping.courierService,
+          shippingAddress: `${shippingAddress.address}, ${shippingAddress.city} ${shippingAddress.postalCode || ''}`.trim(),
+        });
+      }
+
       return {
-        status: 400,
+        status: 201,
         body: {
-          success: false,
-          error: 'Produk dalam keranjang tidak ditemukan di database.',
-          code: 'VALIDATION_ERROR',
+          success: true,
+          data: formatCreatedOrderResponse({ ...createdOrder, snapToken }, redirectUrl),
         },
       };
-    }
-
-    const totalAmount = resolvedItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
-    let discountAmount = 0;
-    let appliedCode: string | null = null;
-
-    if (couponCode) {
-      const coupon = await prisma.coupon.findUnique({ where: { code: couponCode.toUpperCase() } });
-      if (coupon && coupon.isActive && totalAmount >= Number(coupon.minOrder)) {
-        const val = Number(coupon.discountValue);
-        if (coupon.discountType === DiscountType.PERCENTAGE) {
-          const raw = Math.round((totalAmount * val) / 100);
-          discountAmount = coupon.maxDiscount ? Math.min(raw, Number(coupon.maxDiscount)) : raw;
-        } else if (coupon.discountType === DiscountType.SHIPPING_SUBSIDY) {
-          discountAmount = Math.min(val, shippingCost);
-        } else {
-          discountAmount = Math.min(val, totalAmount);
-        }
-        appliedCode = coupon.code;
-      }
-    }
-
-    const resolvedEmail = authUser.email;
-    const orderUserId = authUser.id;
-
-    const grandTotal = Math.max(0, totalAmount + shippingCost - discountAmount);
-    let snapToken: string | null = null;
-    let redirectUrl: string | null = null;
-
-    const serverKey = process.env.MIDTRANS_SERVER_KEY || '';
-    const isRealKey = Boolean(serverKey) && !serverKey.includes('xxxx') && !serverKey.includes('sample');
-
-    if (grandTotal > 0) {
-      if (!isRealKey) {
-        snapToken = `snap-dev-${orderNumber}`;
-        redirectUrl = `https://app.sandbox.midtrans.com/snap/v2/vtweb/dev-${orderNumber}`;
-      } else {
-        try {
-          const txSnap = await createMidtransSnapTransaction({
-            transaction_details: { order_id: orderNumber, gross_amount: Math.round(grandTotal) },
-            customer_details: {
-              first_name: shippingAddress.recipientName,
-              email: resolvedEmail.endsWith('@guest.babyshalls.local') ? undefined : resolvedEmail,
-              phone: shippingAddress.phone,
-            },
-            expiry: { unit: 'hours', duration: 24 },
-          });
-          snapToken = txSnap.token;
-          redirectUrl = txSnap.redirect_url;
-        } catch (snapErr: unknown) {
-          console.warn('⚠️ Midtrans Snap gagal saat buat pesanan:', snapErr);
-        }
-      }
-    }
-
-    const createdOrder = await prisma.order.create({
-      data: {
-        orderNumber,
-        userId: orderUserId,
-        totalAmount,
-        discountAmount,
-        couponCode: appliedCode,
-        shippingCost,
-        grandTotal,
-        status: OrderStatus.PENDING_PAYMENT,
-        snapToken,
-        courierCode,
-        courierService,
-        shippingAddress,
-        items: {
-          create: resolvedItems.map((it) => ({
-            productId: it.productId,
-            price: it.price,
-            quantity: it.quantity,
-          })),
-        },
-      },
-      include: { items: true },
-    });
-
-    const customerEmail = resolvedEmail.endsWith('@guest.babyshalls.local') ? undefined : resolvedEmail;
-    if (customerEmail && !snapToken) {
-      await sendOrderReceiptEmail({
-        to: customerEmail,
-        customerName: shippingAddress.recipientName,
-        orderNumber: createdOrder.orderNumber,
-        statusLabel: 'Menunggu Pembayaran',
-        items: resolvedItems.map((it) => ({ name: it.name, quantity: it.quantity, price: it.price })),
-        subtotal: totalAmount,
-        discountAmount,
-        shippingCost,
-        totalAmount: grandTotal,
-        shippingCourier: courierCode,
-        shippingService: courierService,
-        shippingAddress: `${shippingAddress.address}, ${shippingAddress.city} ${shippingAddress.postalCode || ''}`.trim(),
-      });
-    }
-
-    const paymentExpiresAt = new Date(createdOrder.createdAt.getTime() + 24 * 60 * 60 * 1000).toISOString();
-
-    return {
-      status: 201,
-      body: {
-        success: true,
-        data: {
-          orderId: createdOrder.id,
-          orderNumber: createdOrder.orderNumber,
-          status: createdOrder.status,
-          totalAmount: Number(createdOrder.totalAmount),
-          discountAmount: Number(createdOrder.discountAmount),
-          shippingCost: Number(createdOrder.shippingCost),
-          grandTotal: Number(createdOrder.grandTotal),
-          snapToken,
-          redirectUrl,
-          paymentExpiresAt,
-        },
-      },
-    };
-  });
+    },
+    { required: true, inFlightTtlSeconds: 60, ttlSeconds: 86400 }
+  );
 });
 
-ordersRouter.post('/:orderNumber/snap-token', requireAuth, async (c) => {
+ordersRouter.get('/:orderNumber', requireAuth, async (c) => {
   try {
     const orderNumber = c.req.param('orderNumber');
     const user = c.get('user');
 
     const order = await prisma.order.findUnique({
       where: { orderNumber },
+      include: {
+        items: {
+          include: {
+            product: {
+              select: { id: true, name: true, slug: true, images: true },
+            },
+          },
+        },
+      },
+    });
+
+    if (!order || (order.userId !== user.id && user.role !== Role.ADMIN)) {
+      return c.json({ success: false, error: 'Order not found.', code: 'NOT_FOUND' }, 404);
+    }
+
+    return c.json({
+      success: true,
+      data: {
+        ...order,
+        totalAmount: Number(order.totalAmount),
+        discountAmount: Number(order.discountAmount),
+        shippingCost: Number(order.shippingCost),
+        grandTotal: Number(order.grandTotal),
+        paymentExpiresAt: new Date(order.createdAt.getTime() + ORDER_EXPIRY_MS).toISOString(),
+        items: order.items.map((it) => ({
+          ...it,
+          price: Number(it.price),
+        })),
+      },
+    });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Failed to load order details.';
+    return c.json({ success: false, error: message }, 500);
+  }
+});
+
+ordersRouter.post('/:orderNumber/snap-token', requireAuth, async (c) => {
+  const orderNumber = c.req.param('orderNumber');
+  const user = c.get('user');
+  const lockKey = `snap:lock:${orderNumber}`;
+
+  const acquired = await defaultIdempotencyStore.acquire(lockKey, `${user.id}:${orderNumber}`, 30);
+  if (!acquired.acquired) {
+    return c.json(
+      {
+        success: false,
+        error: 'Payment token generation is already in progress. Please wait a moment.',
+        code: 'PAYMENT_IN_PROGRESS',
+      },
+      409
+    );
+  }
+
+  try {
+    const order = await prisma.order.findUnique({
+      where: { orderNumber },
       include: { user: { select: { email: true, name: true } } },
     });
 
-    if (!order || (order.userId !== user.id && user.role !== 'ADMIN')) {
-      return c.json({ success: false, error: 'Pesanan tidak ditemukan.' }, 404);
+    if (!order || (order.userId !== user.id && user.role !== Role.ADMIN)) {
+      return c.json({ success: false, error: 'Order not found.' }, 404);
     }
 
     if (order.status !== OrderStatus.PENDING_PAYMENT) {
-      return c.json({ success: false, error: 'Pesanan sudah dibayar atau dibatalkan.' }, 400);
+      return c.json(
+        { success: false, error: 'Order has already been paid or cancelled.' },
+        400
+      );
+    }
+
+    if (Date.now() - order.createdAt.getTime() > ORDER_EXPIRY_MS) {
+      await prisma.$transaction((tx) =>
+        cancelOrderAndRestoreInventory(tx, order.id, [OrderStatus.PENDING_PAYMENT])
+      );
+      return c.json(
+        {
+          success: false,
+          error: 'Order payment window (24 hours) has expired and the order has been cancelled.',
+          code: 'ORDER_EXPIRED',
+        },
+        410
+      );
     }
 
     const serverKey = process.env.MIDTRANS_SERVER_KEY || '';
-    const isRealKey = Boolean(serverKey) && !serverKey.includes('xxxx') && !serverKey.includes('sample');
+    const isRealKey =
+      Boolean(serverKey) && !serverKey.includes('xxxx') && !serverKey.includes('sample');
 
     if (!isRealKey) {
+      const devToken = order.snapToken || `snap-dev-${order.orderNumber}`;
       return c.json({
         success: true,
         data: {
-          snapToken: order.snapToken || `snap-dev-${order.orderNumber}`,
+          orderNumber: order.orderNumber,
+          snapToken: devToken,
           redirectUrl: `https://app.sandbox.midtrans.com/snap/v2/vtweb/dev-${order.orderNumber}`,
         },
       });
     }
 
     if (order.snapToken) {
-      return c.json({ success: true, data: { snapToken: order.snapToken } });
+      return c.json({
+        success: true,
+        data: {
+          orderNumber: order.orderNumber,
+          snapToken: order.snapToken,
+          redirectUrl: '',
+        },
+      });
     }
 
     const addr = (order.shippingAddress || {}) as Record<string, string>;
@@ -269,11 +783,17 @@ ordersRouter.post('/:orderNumber/snap-token', requireAuth, async (c) => {
 
     return c.json({
       success: true,
-      data: { snapToken: txSnap.token, redirectUrl: txSnap.redirect_url },
+      data: {
+        orderNumber: order.orderNumber,
+        snapToken: txSnap.token,
+        redirectUrl: txSnap.redirect_url,
+      },
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Gagal membuat Snap token.';
+    const message = err instanceof Error ? err.message : 'Failed to create Snap payment token.';
     return c.json({ success: false, error: message }, 500);
+  } finally {
+    await defaultIdempotencyStore.release(lockKey);
   }
 });
 
@@ -291,15 +811,22 @@ ordersRouter.post('/midtrans-webhook', async (c) => {
     } = body;
 
     if (!orderId || !transactionStatus) {
-      return c.json({ success: false, error: 'Payload webhook Midtrans tidak lengkap.' }, 400);
+      return c.json(
+        { success: false, error: 'Incomplete Midtrans webhook payload.' },
+        400
+      );
     }
 
     const serverKey = process.env.MIDTRANS_SERVER_KEY || '';
-    const isRealKey = Boolean(serverKey) && !serverKey.includes('xxxx') && !serverKey.includes('sample');
+    const isRealKey =
+      Boolean(serverKey) && !serverKey.includes('xxxx') && !serverKey.includes('sample');
 
     if (isRealKey) {
       if (!signatureKey || !statusCode || !grossAmount) {
-        return c.json({ success: false, error: 'Signature key Midtrans tidak ditemukan.' }, 403);
+        return c.json(
+          { success: false, error: 'Missing Midtrans signature fields.' },
+          403
+        );
       }
       const validSig = await verifyMidtransSignature({
         orderId,
@@ -308,7 +835,10 @@ ordersRouter.post('/midtrans-webhook', async (c) => {
         signatureKey,
       });
       if (!validSig) {
-        return c.json({ success: false, error: 'Signature key Midtrans tidak valid.' }, 403);
+        return c.json(
+          { success: false, error: 'Invalid Midtrans signature key.' },
+          403
+        );
       }
     }
 
@@ -321,21 +851,32 @@ ordersRouter.post('/midtrans-webhook', async (c) => {
       transactionStatus === 'deny';
 
     let paidOrderNumberForEmail: string | null = null;
+    let amountMismatch = false;
 
     await prisma.$transaction(async (tx) => {
       if (orderId.startsWith('BS-EVT-PAY-')) {
-        const evtReg = await tx.eventRegistration.findFirst({ where: { midtransOrderId: orderId } });
-        if (evtReg) {
-          if (isPaid && evtReg.paymentStatus !== 'PAID') {
-            await tx.eventRegistration.update({
-              where: { id: evtReg.id },
-              data: { paymentStatus: 'PAID', status: 'CONFIRMED' },
-            });
-          } else if (isCancelledOrExpired && evtReg.status === 'PENDING_PAYMENT') {
-            await tx.eventRegistration.update({
-              where: { id: evtReg.id },
-              data: { paymentStatus: 'FAILED', status: 'CANCELLED' },
-            });
+        const evtReg = await tx.eventRegistration.findFirst({
+          where: { midtransOrderId: orderId },
+        });
+        if (!evtReg) return;
+
+        if (isPaid) {
+          await tx.eventRegistration.updateMany({
+            where: {
+              id: evtReg.id,
+              status: 'PENDING_PAYMENT',
+            },
+            data: { paymentStatus: 'PAID', status: 'CONFIRMED' },
+          });
+        } else if (isCancelledOrExpired) {
+          const cancelledEvt = await tx.eventRegistration.updateMany({
+            where: {
+              id: evtReg.id,
+              status: 'PENDING_PAYMENT',
+            },
+            data: { paymentStatus: 'FAILED', status: 'CANCELLED' },
+          });
+          if (cancelledEvt.count === 1) {
             await tx.event.update({
               where: { id: evtReg.eventId },
               data: { quota: { increment: evtReg.ticketQuantity } },
@@ -347,11 +888,39 @@ ordersRouter.post('/midtrans-webhook', async (c) => {
 
       const order = await tx.order.findUnique({
         where: { orderNumber: orderId },
-        include: { items: true },
+        select: {
+          id: true,
+          orderNumber: true,
+          status: true,
+          grandTotal: true,
+          paymentMethod: true,
+          paidAt: true,
+        },
       });
       if (!order) return;
 
-      if (isPaid && order.status !== OrderStatus.PAID && order.status !== OrderStatus.COMPLETED) {
+      if (grossAmount !== undefined) {
+        const parsedGross = Number(grossAmount);
+        if (
+          !Number.isFinite(parsedGross) ||
+          Math.round(parsedGross) !== Math.round(Number(order.grandTotal))
+        ) {
+          console.warn(
+            `⚠️ Midtrans webhook amount mismatch for ${order.orderNumber}: webhook=${grossAmount}, order=${String(order.grandTotal)}`
+          );
+          amountMismatch = true;
+          return;
+        }
+      }
+
+      if (isPaid) {
+        if (order.status === OrderStatus.CANCELLED) {
+          console.error(
+            `[CRITICAL] LATE_PAYMENT_ON_CANCELLED_ORDER: order=${order.orderNumber}, status=${transactionStatus}, gross=${grossAmount || ''}`
+          );
+          return;
+        }
+
         const updated = await tx.order.updateMany({
           where: { id: order.id, status: OrderStatus.PENDING_PAYMENT },
           data: {
@@ -363,26 +932,22 @@ ordersRouter.post('/midtrans-webhook', async (c) => {
 
         if (updated.count === 1) {
           paidOrderNumberForEmail = order.orderNumber;
-          for (const item of order.items) {
-            await tx.product.update({
-              where: { id: item.productId },
-              data: { stock: { decrement: item.quantity } },
-            });
-          }
-          if (order.couponCode) {
-            await tx.coupon.updateMany({
-              where: { code: order.couponCode },
-              data: { usedCount: { increment: 1 } },
-            });
-          }
         }
-      } else if (isCancelledOrExpired && order.status === OrderStatus.PENDING_PAYMENT) {
-        await tx.order.update({
-          where: { id: order.id },
-          data: { status: OrderStatus.CANCELLED },
-        });
+      } else if (isCancelledOrExpired) {
+        await cancelOrderAndRestoreInventory(tx, order.id, [OrderStatus.PENDING_PAYMENT]);
       }
     });
+
+    if (amountMismatch) {
+      return c.json(
+        {
+          success: false,
+          error: 'Webhook gross amount does not match order total.',
+          code: 'AMOUNT_MISMATCH',
+        },
+        400
+      );
+    }
 
     if (paidOrderNumberForEmail) {
       const paidOrder = await prisma.order.findUnique({
@@ -398,7 +963,7 @@ ordersRouter.post('/midtrans-webhook', async (c) => {
           to: paidOrder.user.email,
           customerName: addr.recipientName || paidOrder.user.name,
           orderNumber: paidOrder.orderNumber,
-          statusLabel: 'Pembayaran Lunas',
+          statusLabel: 'Payment Confirmed',
           items: paidOrder.items.map((it) => ({
             name: it.product.name,
             quantity: it.quantity,
@@ -417,31 +982,42 @@ ordersRouter.post('/midtrans-webhook', async (c) => {
 
     return c.json({ success: true, message: 'OK' });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Gagal memproses webhook Midtrans.';
+    const message = err instanceof Error ? err.message : 'Failed to process Midtrans webhook.';
     return c.json({ success: false, error: message }, 500);
   }
 });
 
 /**
- * Cron helper endpoint: auto-cancel PENDING_PAYMENT orders older than 24 hours.
+ * Cron helper endpoint: auto-cancel PENDING_PAYMENT orders older than 24 hours and restore inventory.
  */
 ordersRouter.post('/cron-cleanup', async (c) => {
   const cronSecret = process.env.CRON_SECRET?.trim();
+  if (process.env.NODE_ENV === 'production' && !cronSecret) {
+    return c.json({ success: false, error: 'CRON_SECRET is not configured.' }, 503);
+  }
   if (cronSecret && c.req.header('x-cron-secret') !== cronSecret) {
     return c.json({ success: false, error: 'Unauthorized' }, 401);
   }
 
-  const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
-  const res = await prisma.order.updateMany({
+  const cutoff = new Date(Date.now() - ORDER_EXPIRY_MS);
+  const expiredOrders = await prisma.order.findMany({
     where: {
       status: OrderStatus.PENDING_PAYMENT,
       createdAt: { lt: cutoff },
     },
-    data: { status: OrderStatus.CANCELLED },
+    select: { id: true },
+    take: 100,
   });
 
-  return c.json({ success: true, cancelledCount: res.count });
+  let cancelledCount = 0;
+  for (const ord of expiredOrders) {
+    const cancelled = await prisma.$transaction((tx) =>
+      cancelOrderAndRestoreInventory(tx, ord.id, [OrderStatus.PENDING_PAYMENT])
+    );
+    if (cancelled) cancelledCount += 1;
+  }
+
+  return c.json({ success: true, cancelledCount });
 });
 
 export default ordersRouter;
-

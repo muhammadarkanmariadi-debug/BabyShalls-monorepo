@@ -416,14 +416,26 @@ accountRouter.get('/orders/:orderNumber/tracking', async (c) => {
 
     if (!trackingRecord && order.waybillNumber) {
       const isDelivered = order.status === 'COMPLETED';
-      const history = (order.trackingHistory as any[]) || [
-        {
-          timestamp: order.createdAt.toISOString(),
-          status: 'PICKUP_REQUESTED',
-          message: 'Paket siap diambil oleh kurir di Toko BabyShalls Malang.',
-          location: 'Kota Malang',
-        },
-      ];
+      const history: Array<{
+        timestamp: string;
+        status: string;
+        message: string;
+        location?: string;
+      }> = Array.isArray(order.trackingHistory)
+        ? ([...order.trackingHistory] as Array<{
+            timestamp: string;
+            status: string;
+            message: string;
+            location?: string;
+          }>)
+        : [
+            {
+              timestamp: order.createdAt.toISOString(),
+              status: 'PICKUP_REQUESTED',
+              message: 'Paket siap diambil oleh kurir di Toko BabyShalls Malang.',
+              location: 'Kota Malang',
+            },
+          ];
       if (order.status === 'SHIPPED' || order.status === 'COMPLETED') {
         history.push({
           timestamp: new Date().toISOString(),

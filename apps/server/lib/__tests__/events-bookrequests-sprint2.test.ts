@@ -41,7 +41,9 @@ test('Sprint 2 [S2-02] AC-1: Katalog & Detail Event (GET /events, GET /events/:i
     const listJson = await listRes.json();
     assert.equal(listJson.success, true);
     assert.ok(Array.isArray(listJson.data));
-    const foundInList = listJson.data.find((e: any) => e.id === event.id);
+    const foundInList = (listJson.data as Array<{ id: string; price: number }>).find(
+      (e) => e.id === event.id
+    );
     assert.ok(foundInList, 'Created event must be in public events list');
     assert.equal(foundInList.price, 65000);
 

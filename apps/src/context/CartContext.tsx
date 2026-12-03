@@ -100,18 +100,48 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
   }, [items, isHydrated]);
 
   const addToCart = (product: Product, quantity = 1) => {
+    const maxStock =
+      typeof product.stock === 'number' && Number.isFinite(product.stock)
+        ? Math.max(0, product.stock)
+        : null;
+
+    if (maxStock !== null && maxStock <= 0) {
+      showToast(`${product.title} is currently out of stock.`);
+      return;
+    }
+
+    let cappedReached = false;
     setItems((prev) => {
       const existing = prev.find((item) => item.product.id === product.id);
       if (existing) {
+        const nextQty = existing.quantity + quantity;
+        if (maxStock !== null && nextQty > maxStock) {
+          cappedReached = true;
+          return prev.map((item) =>
+            item.product.id === product.id
+              ? { ...item, product, quantity: maxStock }
+              : item
+          );
+        }
         return prev.map((item) =>
           item.product.id === product.id
-            ? { ...item, quantity: item.quantity + quantity }
+            ? { ...item, product, quantity: nextQty }
             : item
         );
       }
-      return [...prev, { product, quantity }];
+
+      const initialQty = maxStock !== null ? Math.min(quantity, maxStock) : quantity;
+      if (maxStock !== null && quantity > maxStock) {
+        cappedReached = true;
+      }
+      return [...prev, { product, quantity: initialQty }];
     });
-    showToast(`${product.title} added to shopping bag.`);
+
+    if (cappedReached && maxStock !== null) {
+      showToast(`Only ${maxStock} left in stock for ${product.title}.`);
+    } else {
+      showToast(`${product.title} added to shopping bag.`);
+    }
   };
 
   const removeFromCart = (productId: string) => {
@@ -119,17 +149,31 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const updateQuantity = (productId: string, delta: number) => {
+    let stockLimitHit: { title: string; maxStock: number } | null = null;
     setItems((prev) =>
       prev
         .map((item) => {
           if (item.product.id === productId) {
-            const newQty = item.quantity + delta;
-            return newQty > 0 ? { ...item, quantity: newQty } : null;
+            const maxStock =
+              typeof item.product.stock === 'number' && Number.isFinite(item.product.stock)
+                ? Math.max(0, item.product.stock)
+                : null;
+            const rawNext = item.quantity + delta;
+            if (rawNext <= 0) return null;
+            if (delta > 0 && maxStock !== null && rawNext > maxStock) {
+              stockLimitHit = { title: item.product.title, maxStock };
+              return { ...item, quantity: Math.max(1, maxStock) };
+            }
+            return { ...item, quantity: rawNext };
           }
           return item;
         })
         .filter(Boolean) as CartItem[]
     );
+    if (stockLimitHit) {
+      const hit = stockLimitHit as { title: string; maxStock: number };
+      showToast(`Maximum available stock for ${hit.title} is ${hit.maxStock}.`);
+    }
   };
 
   const clearCart = () => {

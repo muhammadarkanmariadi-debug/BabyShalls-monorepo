@@ -1,36 +1,11 @@
 'use client';
 
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { apiClient } from '../lib/axios';
-
-export interface CreateSnapTokenPayload {
-  orderNumber?: string;
-  grossAmount: number;
-  customerDetails?: {
-    first_name?: string;
-    email?: string;
-    phone?: string;
-  };
-  itemDetails?: Array<{
-    id: string;
-    price: number;
-    quantity: number;
-    name: string;
-  }>;
-}
-
-export interface CreateSnapTokenResult {
-  orderNumber: string;
-  token: string;
-  redirect_url: string;
-  isSandboxFallback?: boolean;
-}
 
 export interface CreateOrderPayload {
   items: Array<{
     productId: string;
-    title?: string;
-    price: number;
     quantity: number;
   }>;
   shippingAddress: {
@@ -40,20 +15,77 @@ export interface CreateOrderPayload {
     address: string;
     city: string;
     postalCode?: string;
+    destinationId?: string;
+    isGift?: boolean;
+    giftNote?: string;
+    orderNotes?: string;
   };
+  destinationId?: string;
   courierCode: string;
   courierService: string;
-  shippingCost: number;
+  shippingCost?: number;
   couponCode?: string | null;
+  isGift?: boolean;
+  giftNote?: string;
+  orderNotes?: string;
 }
 
 export interface CreateOrderResult {
   orderId: string;
   orderNumber: string;
+  status: 'PENDING_PAYMENT' | 'PAID' | 'PROCESSING' | 'SHIPPED' | 'COMPLETED' | 'CANCELLED';
+  totalAmount: number;
+  discountAmount: number;
+  shippingCost: number;
   grandTotal: number;
-  snapToken: string;
-  redirectUrl: string;
+  snapToken: string | null;
+  redirectUrl: string | null;
   paymentExpiresAt?: string;
+}
+
+export interface OrderDetailItem {
+  id: string;
+  productId: string;
+  price: number;
+  quantity: number;
+  product?: {
+    id: string;
+    name: string;
+    slug: string;
+    images: unknown;
+  };
+}
+
+export interface OrderDetailResult {
+  id: string;
+  orderNumber: string;
+  totalAmount: number;
+  discountAmount: number;
+  couponCode: string | null;
+  shippingCost: number;
+  grandTotal: number;
+  status: 'PENDING_PAYMENT' | 'PAID' | 'PROCESSING' | 'SHIPPED' | 'COMPLETED' | 'CANCELLED';
+  snapToken: string | null;
+  paymentMethod: string | null;
+  paidAt: string | null;
+  courierCode: string | null;
+  courierService: string | null;
+  waybillNumber: string | null;
+  paymentExpiresAt?: string;
+  shippingAddress: {
+    recipientName?: string;
+    phone?: string;
+    email?: string;
+    address?: string;
+    city?: string;
+    postalCode?: string;
+    destinationId?: string;
+    isGift?: boolean;
+    giftNote?: string;
+    orderNotes?: string;
+  };
+  items: OrderDetailItem[];
+  createdAt: string;
 }
 
 export function useCreateOrder() {
@@ -69,16 +101,16 @@ export function useCreateOrder() {
   });
 }
 
-export function useCreateSnapToken() {
-  return useMutation<CreateSnapTokenResult, unknown, CreateSnapTokenPayload & { idempotencyKey?: string }>({
-    mutationFn: async ({ idempotencyKey, ...payload }) => {
-      const response = await apiClient.post<{ success: boolean; data: CreateSnapTokenResult }>(
-        '/orders/create-snap-token',
-        payload,
-        idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : undefined
+export function useOrderDetail(orderNumber: string, enabled: boolean, shouldPoll = false) {
+  return useQuery<OrderDetailResult>({
+    queryKey: ['order-detail', orderNumber],
+    enabled: Boolean(orderNumber) && enabled,
+    refetchInterval: shouldPoll ? 3000 : false,
+    queryFn: async () => {
+      const response = await apiClient.get<{ success: boolean; data: OrderDetailResult }>(
+        `/orders/${encodeURIComponent(orderNumber)}`
       );
       return response.data.data;
     },
   });
 }
-

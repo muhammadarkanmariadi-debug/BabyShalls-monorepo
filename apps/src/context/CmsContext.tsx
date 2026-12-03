@@ -252,7 +252,10 @@ export const initialCmsData: CmsData = {
 
 interface CmsContextType {
   cms: CmsData;
-  updateCms: (sectionOrFull: keyof CmsData | Partial<CmsData>, data?: any) => void;
+  updateCms: <K extends keyof CmsData>(
+    sectionOrFull: K | Partial<CmsData>,
+    data?: Partial<CmsData[K]> | CmsData[K]
+  ) => void;
   resetCmsToDefault: () => void;
   addFaqItem: (item: Omit<CmsFaqItem, 'id'>) => void;
   updateFaqItem: (id: string, updated: Partial<CmsFaqItem>) => void;
@@ -360,15 +363,31 @@ export const CmsProvider = ({ children }: { children: ReactNode }) => {
     }
   }, [cms, isHydrated]);
 
-  const updateCms = (sectionOrFull: keyof CmsData | Partial<CmsData>, data?: any) => {
+  const updateCms = <K extends keyof CmsData>(
+    sectionOrFull: K | Partial<CmsData>,
+    data?: Partial<CmsData[K]> | CmsData[K]
+  ) => {
     if (typeof sectionOrFull === 'string') {
-      setCms((prev) => ({
-        ...prev,
-        [sectionOrFull]: {
-          ...(prev[sectionOrFull] as any),
-          ...data,
-        },
-      }));
+      setCms((prev) => {
+        const currentSection = prev[sectionOrFull];
+        if (
+          Array.isArray(currentSection) ||
+          typeof currentSection !== 'object' ||
+          currentSection === null
+        ) {
+          return {
+            ...prev,
+            [sectionOrFull]: (data ?? currentSection) as CmsData[K],
+          };
+        }
+        return {
+          ...prev,
+          [sectionOrFull]: {
+            ...currentSection,
+            ...(data && typeof data === 'object' ? (data as Partial<CmsData[K]>) : {}),
+          },
+        };
+      });
     } else {
       setCms((prev) => ({
         ...prev,

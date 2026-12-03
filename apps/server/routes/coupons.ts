@@ -6,7 +6,7 @@ import { prisma } from '../lib/prisma';
 const couponsRouter = new Hono();
 
 const validateCouponSchema = z.object({
-  code: z.string().trim().min(1, 'Kode kupon wajib diisi.'),
+  code: z.string().trim().min(1, 'Coupon code is required.'),
   subtotal: z.coerce.number().min(0),
   shippingCost: z.coerce.number().min(0).optional().default(0),
 });
@@ -60,7 +60,7 @@ couponsRouter.get('/active', async (c) => {
       { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600' }
     );
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Gagal memuat daftar kupon aktif.';
+    const message = err instanceof Error ? err.message : 'Failed to load active coupons.';
     return c.json({ success: false, error: message }, 500);
   }
 });
@@ -73,7 +73,7 @@ couponsRouter.post('/validate', async (c) => {
       return c.json(
         {
           success: false,
-          error: parsed.error.issues[0]?.message || 'Payload validasi kupon tidak valid.',
+          error: parsed.error.issues[0]?.message || 'Invalid coupon validation payload.',
           code: 'VALIDATION_ERROR',
         },
         400
@@ -86,18 +86,18 @@ couponsRouter.post('/validate', async (c) => {
     const coupon = await prisma.coupon.findUnique({ where: { code: normalizedCode } });
     if (!coupon || !coupon.isActive) {
       return c.json(
-        { success: false, error: 'Kode kupon tidak ditemukan atau sedang nonaktif.', code: 'NOT_FOUND' },
+        { success: false, error: 'Coupon code was not found or is currently inactive.', code: 'NOT_FOUND' },
         404
       );
     }
 
     if (coupon.expiresAt && coupon.expiresAt <= new Date()) {
-      return c.json({ success: false, error: 'Kode kupon sudah kedaluwarsa.', code: 'VALIDATION_ERROR' }, 400);
+      return c.json({ success: false, error: 'Coupon code has expired.', code: 'VALIDATION_ERROR' }, 400);
     }
 
     if (coupon.maxUsage !== null && coupon.usedCount >= coupon.maxUsage) {
       return c.json(
-        { success: false, error: 'Kuota penggunaan kupon ini sudah habis.', code: 'VALIDATION_ERROR' },
+        { success: false, error: 'Coupon usage quota has been reached.', code: 'VALIDATION_ERROR' },
         400
       );
     }
@@ -107,7 +107,7 @@ couponsRouter.post('/validate', async (c) => {
       return c.json(
         {
           success: false,
-          error: `Minimal belanja untuk kupon ini adalah Rp ${minOrder.toLocaleString('id-ID')}.`,
+          error: `Minimum subtotal for this coupon is IDR ${minOrder.toLocaleString('en-US')}.`,
           code: 'VALIDATION_ERROR',
         },
         400
@@ -135,13 +135,12 @@ couponsRouter.post('/validate', async (c) => {
         coupon: formatCouponDto(coupon),
         discountAmount,
       },
-      message: `Kupon ${coupon.code} berhasil diterapkan.`,
+      message: `Coupon ${coupon.code} applied successfully.`,
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Gagal memvalidasi kupon.';
+    const message = err instanceof Error ? err.message : 'Failed to validate coupon.';
     return c.json({ success: false, error: message }, 500);
   }
 });
 
 export default couponsRouter;
-

@@ -5,6 +5,7 @@ import { prisma } from '../lib/prisma';
 import { delCacheByPattern } from '../lib/redis';
 import { sendEmail } from '../lib/mailer';
 import { requireAdmin, requireAuth, type AuthVariables } from '../middleware/auth';
+import { cancelOrderAndRestoreInventory } from './orders';
 
 const adminDashboardRouter = new Hono<{ Variables: AuthVariables }>();
 adminDashboardRouter.use('*', requireAuth, requireAdmin);
@@ -109,7 +110,45 @@ adminDashboardRouter.patch('/orders/:id/status', async (c) => {
   const id = c.req.param('id');
   const body = (await c.req.json()) as { status?: OrderStatus };
   if (!body.status || !Object.values(OrderStatus).includes(body.status)) {
-    return c.json({ success: false, error: 'Status pesanan tidak valid.' }, 400);
+    return c.json({ success: false, error: 'Invalid order status.' }, 400);
+  }
+
+  const existing = await prisma.order.findUnique({
+    where: { id },
+    select: { id: true, status: true },
+  });
+  if (!existing) {
+    return c.json({ success: false, error: 'Order not found.' }, 404);
+  }
+
+  if (body.status === OrderStatus.CANCELLED) {
+    if (existing.status === OrderStatus.CANCELLED) {
+      const current = await prisma.order.findUnique({ where: { id } });
+      return c.json({ success: true, data: current });
+    }
+
+    const cancellableStatuses: OrderStatus[] = [
+      OrderStatus.PENDING_PAYMENT,
+      OrderStatus.PAID,
+      OrderStatus.PROCESSING,
+      OrderStatus.SHIPPED,
+      OrderStatus.COMPLETED,
+    ];
+    await prisma.$transaction((tx) =>
+      cancelOrderAndRestoreInventory(tx, id, cancellableStatuses)
+    );
+    const updated = await prisma.order.findUnique({ where: { id } });
+    return c.json({ success: true, data: updated });
+  }
+
+  if (existing.status === OrderStatus.CANCELLED) {
+    return c.json(
+      {
+        success: false,
+        error: 'Cancelled orders cannot be transitioned back to an active status.',
+      },
+      400
+    );
   }
 
   const updated = await prisma.order.update({

@@ -179,7 +179,7 @@ export const UpcomingEventsSection: React.FC<UpcomingEventsSectionProps> = ({ in
 
                   <div>
                     <label className="block text-[12px] font-medium text-[#4A2A1C] mb-1">
-                      Child's Age
+                      Child&apos;s Age
                     </label>
                     <input
                       type="text"

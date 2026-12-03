@@ -1,5 +1,7 @@
+import { timingSafeEqual } from 'node:crypto';
+
 /**
- * Native fetch Midtrans Snap & Core API client for Cloudflare Workers.
+ * Native fetch Midtrans Snap & Core API client.
  */
 
 function getMidtransConfig() {
@@ -64,12 +66,20 @@ export async function verifyMidtransSignature(params: {
   grossAmount: string;
   signatureKey: string;
 }): Promise<boolean> {
+  const normalizedSig = params.signatureKey.trim().toLowerCase();
+  if (!/^[0-9a-f]{128}$/.test(normalizedSig)) {
+    return false;
+  }
+
   const { serverKey } = getMidtransConfig();
   const raw = `${params.orderId}${params.statusCode}${params.grossAmount}${serverKey}`;
   const digest = await crypto.subtle.digest('SHA-512', new TextEncoder().encode(raw));
-  const expectedHex = Array.from(new Uint8Array(digest))
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
-  return expectedHex === params.signatureKey;
-}
+  const expectedBuf = Buffer.from(digest);
+  const actualBuf = Buffer.from(normalizedSig, 'hex');
 
+  if (expectedBuf.length !== actualBuf.length) {
+    return false;
+  }
+
+  return timingSafeEqual(expectedBuf, actualBuf);
+}

@@ -64,6 +64,32 @@ export function ProductDetailView({
   // Accordions open/close state
   const [openSection, setOpenSection] = useState<'desc' | 'specs' | 'shipping' | null>('desc');
 
+  const productId = product?.id;
+  const productCategory = product?.category;
+  const productAgeGroup = product?.ageGroup;
+
+  const relatedProducts = useMemo(() => {
+    if (!productId) return [];
+    if (initialRelatedProducts.length > 0 && storefrontProducts.length <= initialRelatedProducts.length) {
+      return initialRelatedProducts.filter((p) => p.id !== productId).slice(0, 4);
+    }
+    const pool = storefrontProducts.length > 0 ? storefrontProducts : initialRelatedProducts;
+    const catLower = (productCategory || '').toLowerCase();
+    const ageLower = (productAgeGroup || '').toLowerCase();
+    return pool
+      .filter((p) => p.id !== productId)
+      .map((p) => {
+        let score = 0;
+        if ((p.category || '').toLowerCase() === catLower) score += 4;
+        if ((p.ageGroup || '').toLowerCase() === ageLower) score += 2;
+        if (p.featured || p.isNewArrival) score += 1;
+        return { p, score };
+      })
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 4)
+      .map((entry) => entry.p);
+  }, [initialRelatedProducts, storefrontProducts, productId, productCategory, productAgeGroup]);
+
   useEffect(() => {
     if (!isImageZoomOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -150,27 +176,6 @@ export function ProductDetailView({
     addToCart(product, quantity);
     router.push('/checkout');
   };
-
-  const relatedProducts = useMemo(() => {
-    if (initialRelatedProducts.length > 0 && storefrontProducts.length <= initialRelatedProducts.length) {
-      return initialRelatedProducts.filter((p) => p.id !== product.id).slice(0, 4);
-    }
-    const pool = storefrontProducts.length > 0 ? storefrontProducts : initialRelatedProducts;
-    const catLower = (product.category || '').toLowerCase();
-    const ageLower = (product.ageGroup || '').toLowerCase();
-    return pool
-      .filter((p) => p.id !== product.id)
-      .map((p) => {
-        let score = 0;
-        if ((p.category || '').toLowerCase() === catLower) score += 4;
-        if ((p.ageGroup || '').toLowerCase() === ageLower) score += 2;
-        if (p.featured || p.isNewArrival) score += 1;
-        return { p, score };
-      })
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 4)
-      .map((entry) => entry.p);
-  }, [initialRelatedProducts, storefrontProducts, product.id, product.category, product.ageGroup]);
 
   return (
     <div className="min-h-screen bg-white flex flex-col font-sans">

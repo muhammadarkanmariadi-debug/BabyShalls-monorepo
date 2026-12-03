@@ -168,7 +168,7 @@ export const MegaMenu: React.FC<MegaMenuProps> = ({
                 Join Community Group
               </h4>
               <p className="text-xs text-[#7A5644] leading-relaxed">
-                Get early updates on curated children's books, UV-sterilized preloved items, and educational workshop schedules in Malang.
+                Get early updates on curated children&apos;s books, UV-sterilized preloved items, and educational workshop schedules in Malang.
               </p>
             </div>
 

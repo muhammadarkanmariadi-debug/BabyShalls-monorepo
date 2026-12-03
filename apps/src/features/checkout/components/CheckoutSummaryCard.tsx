@@ -3,6 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { X } from 'lucide-react';
 import { CartItem } from '@/types';
 import { formatIDR } from '@/lib/utils';
 
@@ -11,6 +12,7 @@ interface CheckoutSummaryCardProps {
   couponInput: string;
   onCouponInputChange: (val: string) => void;
   onApplyCoupon: () => void;
+  onRemoveCoupon?: () => void;
   isCouponPending: boolean;
   couponStatusMsg: string;
   couponErrorMsg: string;
@@ -21,6 +23,7 @@ interface CheckoutSummaryCardProps {
   appliedCouponCode: string | null;
   isGift: boolean;
   calculatedGrandTotal: number;
+  isRatesLoading?: boolean;
   isSubmitting: boolean;
   onPayOrder: (e: React.FormEvent) => void;
 }
@@ -30,6 +33,7 @@ export const CheckoutSummaryCard: React.FC<CheckoutSummaryCardProps> = ({
   couponInput,
   onCouponInputChange,
   onApplyCoupon,
+  onRemoveCoupon,
   isCouponPending,
   couponStatusMsg,
   couponErrorMsg,
@@ -40,6 +44,7 @@ export const CheckoutSummaryCard: React.FC<CheckoutSummaryCardProps> = ({
   appliedCouponCode,
   isGift,
   calculatedGrandTotal,
+  isRatesLoading = false,
   isSubmitting,
   onPayOrder,
 }) => {
@@ -77,7 +82,7 @@ export const CheckoutSummaryCard: React.FC<CheckoutSummaryCardProps> = ({
               </div>
             ))
           ) : (
-            <div className="py-4 text-center space-y-2.5 bg-[#FFFBF7] rounded-[2px] p-3 border border-[#F2E4D6]">
+            <div className="py-4 text-center space-y-2.5 bg-[#FFFBF5] rounded-[2px] p-3 border border-[#F2E4D6]">
               <p className="text-xs text-[#7A5644]">Your shopping bag is empty.</p>
               <Link
                 href="/shop"
@@ -105,13 +110,30 @@ export const CheckoutSummaryCard: React.FC<CheckoutSummaryCardProps> = ({
             <button
               type="button"
               onClick={onApplyCoupon}
-              disabled={isCouponPending}
+              disabled={isCouponPending || isSubmitting}
               className="px-3.5 py-2 bg-[#FFF6EA] border border-[#B05A26] text-[#B05A26] hover:bg-[#B05A26] hover:text-white text-xs font-semibold rounded-[2px] transition-colors cursor-pointer disabled:opacity-50"
             >
               {isCouponPending ? '...' : 'Apply'}
             </button>
           </div>
-          {couponStatusMsg && (
+          {appliedCouponCode && (
+            <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-[#2A6E37]">
+              <span>{couponStatusMsg || `Coupon ${appliedCouponCode} applied.`}</span>
+              {onRemoveCoupon && (
+                <button
+                  type="button"
+                  onClick={onRemoveCoupon}
+                  disabled={isSubmitting}
+                  className="inline-flex items-center gap-0.5 text-[#C0392B] hover:underline font-medium shrink-0 cursor-pointer disabled:opacity-50"
+                  aria-label="Remove coupon"
+                >
+                  <X className="w-3 h-3" />
+                  <span>Remove</span>
+                </button>
+              )}
+            </div>
+          )}
+          {!appliedCouponCode && couponStatusMsg && (
             <p className="text-[11px] text-[#2A6E37] mt-1">{couponStatusMsg}</p>
           )}
           {couponErrorMsg && (
@@ -160,10 +182,12 @@ export const CheckoutSummaryCard: React.FC<CheckoutSummaryCardProps> = ({
         <button
           type="button"
           onClick={onPayOrder}
-          disabled={isSubmitting || items.length === 0}
-          className="w-full py-3.5 bg-[#B05A26] hover:bg-[#964B1F] disabled:bg-gray-300 text-white font-semibold text-sm rounded-[2px] transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-sm"
+          disabled={isSubmitting || items.length === 0 || isRatesLoading}
+          className="w-full py-3.5 bg-[#B05A26] hover:bg-[#8E431A] disabled:bg-gray-300 text-white font-semibold text-sm rounded-[2px] transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-sm disabled:cursor-not-allowed"
         >
-          {isSubmitting ? (
+          {isRatesLoading ? (
+            <span>Calculating Shipping...</span>
+          ) : isSubmitting ? (
             <span>Processing Order...</span>
           ) : (
             <span>Pay Now ({formatIDR(calculatedGrandTotal)})</span>
@@ -177,4 +201,3 @@ export const CheckoutSummaryCard: React.FC<CheckoutSummaryCardProps> = ({
     </aside>
   );
 };
-

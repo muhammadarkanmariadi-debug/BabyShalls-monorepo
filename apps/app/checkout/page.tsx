@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   Gift,
   MessageCircle,
@@ -19,16 +20,22 @@ import {
   type CheckoutAddressMode,
 } from '@/features/checkout/components/CheckoutAddressSection';
 import { RegionOption, useSearchRegions, useShippingRates } from '@/hooks/useShipping';
-import { useCreateOrder } from '@/hooks/useOrders';
-import { useValidateCoupon } from '@/hooks/useCoupons';
+import { useCreateOrder, type CreateOrderPayload } from '@/hooks/useOrders';
+import { useValidateCoupon, type ValidateCouponResult } from '@/hooks/useCoupons';
 import {
   useAccountProfile,
   useAccountAddresses,
   type AccountAddress,
 } from '@/hooks/useAccount';
 import { openMidtransSnap } from '@/lib/midtrans-snap';
-import { USER_TOKEN_STORAGE_KEY } from '@/lib/axios';
-import { generateIdempotencyKey } from '@/lib/idempotency';
+import { apiClient, extractApiError, USER_TOKEN_STORAGE_KEY } from '@/lib/axios';
+import {
+  CHECKOUT_IDEM_STORAGE_KEY,
+  canonicalFingerprint,
+  clearScopedIdempotencyKey,
+  getOrCreateScopedIdempotencyKey,
+  rotateScopedIdempotencyKey,
+} from '@/lib/idempotency';
 
 function normalizeCityKeyword(cityName: string): string {
   return cityName.replace(/^(kota|kabupaten|kab\.?)\s+/i, '').trim();
@@ -66,18 +73,25 @@ function pickBestRegionMatch(options: RegionOption[], addr: AccountAddress): Reg
   return options[0];
 }
 
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function extractErrorMeta(err: unknown): { status?: number; code?: string; message: string } {
+  const anyErr = err as {
+    response?: { status?: number; data?: { code?: string; error?: string; message?: string } };
+  };
+  return {
+    status: anyErr?.response?.status,
+    code: anyErr?.response?.data?.code,
+    message: extractApiError(err, 'Failed to create order. Please check your details.'),
+  };
+}
+
 export default function CheckoutPage() {
   const router = useRouter();
-  const {
-    items,
-    addToCart,
-    subtotal,
-    giftWrapping,
-    updateGiftWrapping,
-    giftWrappingCost,
-    grandTotal,
-    clearCart,
-  } = useCart();
+  const queryClient = useQueryClient();
+  const { items, subtotal, clearCart } = useCart();
 
   const [hasUserToken, setHasUserToken] = useState(false);
   const [isAuthChecked, setIsAuthChecked] = useState(false);
@@ -109,7 +123,7 @@ export default function CheckoutPage() {
   const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
   const hasInitializedAddressesRef = useRef(false);
 
-  // Form states (prefilled from saved address or real account when logged in)
+  // Form states (prefilled from saved address or account profile when logged in)
   const [recipientName, setRecipientName] = useState('');
   const [recipientPhone, setRecipientPhone] = useState('');
   const [recipientEmail, setRecipientEmail] = useState('');
@@ -245,12 +259,10 @@ export default function CheckoutPage() {
     Boolean(selectedRegion?.rajaongkirId)
   );
 
-  // Gift options
-  const [isGift, setIsGift] = useState<boolean>(true);
-  const [giftNote, setGiftNote] = useState<string>(
-    'Selamat ulang tahun yang ke-3 adik Kenzo! Semoga tumbuh jadi anak yang sholeh, cerdas, dan gemar membaca. Peluk hangat dari Tante Dina.'
-  );
-  const [orderNotes, setOrderNotes] = useState<string>('Please include a BabyShalls bookmark.');
+  // Gift options (clean opt-in defaults)
+  const [isGift, setIsGift] = useState<boolean>(false);
+  const [giftNote, setGiftNote] = useState<string>('');
+  const [orderNotes, setOrderNotes] = useState<string>('');
 
   // Coupon & Payment states
   const [couponInput, setCouponInput] = useState('');
@@ -261,6 +273,7 @@ export default function CheckoutPage() {
 
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string>('');
+  const submitLockRef = useRef<boolean>(false);
 
   const courierOptions = useMemo(() => {
     const apiRates = (shippingRatesData?.rates || []).map((r) => ({
@@ -268,10 +281,10 @@ export default function CheckoutPage() {
       courierCode: r.courierCode,
       courierService: r.service,
       name: `${r.courierName} (${r.service})`,
-      etd: r.etd || '1–3 hari kerja',
+      etd: r.etd || '1-3 business days',
       price: r.cost,
       description:
-        r.description || `Dikirim dari ${shippingRatesData?.origin || 'Kota Malang'}`,
+        r.description || `Shipped from ${shippingRatesData?.origin || 'Malang City'}`,
     }));
 
     return [
@@ -289,15 +302,52 @@ export default function CheckoutPage() {
   }, [shippingRatesData]);
 
   useEffect(() => {
+    if (isRatesLoading) return;
     if (courierOptions.length > 0 && !courierOptions.some((c) => c.id === selectedCourier)) {
       setSelectedCourier(courierOptions[0].id);
     }
-  }, [courierOptions, selectedCourier]);
+  }, [courierOptions, selectedCourier, isRatesLoading]);
 
   const currentCourier = courierOptions.find((c) => c.id === selectedCourier) || courierOptions[0];
   const shippingFee = currentCourier ? currentCourier.price : 0;
-  const giftFee = isGift ? 0 : 0; // Gratis kado
   const calculatedGrandTotal = Math.max(0, subtotal + shippingFee - discountAmount);
+
+  // Re-validate applied coupon whenever subtotal or shippingFee changes
+  useEffect(() => {
+    if (!appliedCouponCode) return;
+    let cancelled = false;
+
+    const revalidate = async () => {
+      try {
+        const res = await apiClient.post<{ success: boolean; data: ValidateCouponResult }>(
+          '/coupons/validate',
+          {
+            code: appliedCouponCode,
+            subtotal,
+            shippingCost: shippingFee,
+          }
+        );
+        if (cancelled) return;
+        const result = res.data.data;
+        setDiscountAmount(result.discountAmount);
+        setCouponStatusMsg(
+          `Coupon ${result.coupon.code} applied (-${formatIDR(result.discountAmount)}).`
+        );
+        setCouponErrorMsg('');
+      } catch (err: unknown) {
+        if (cancelled) return;
+        setAppliedCouponCode(null);
+        setDiscountAmount(0);
+        setCouponStatusMsg('');
+        setCouponErrorMsg(extractApiError(err, 'Coupon is no longer valid for this order.'));
+      }
+    };
+
+    void revalidate();
+    return () => {
+      cancelled = true;
+    };
+  }, [appliedCouponCode, subtotal, shippingFee]);
 
   const handleApplyCoupon = async () => {
     setCouponErrorMsg('');
@@ -317,22 +367,34 @@ export default function CheckoutPage() {
       setDiscountAmount(res.discountAmount);
       setCouponStatusMsg(`Coupon ${res.coupon.code} applied (-${formatIDR(res.discountAmount)}).`);
     } catch (err: unknown) {
-      const anyErr = err as { response?: { data?: { error?: string } } };
       setAppliedCouponCode(null);
       setDiscountAmount(0);
-      setCouponErrorMsg(anyErr?.response?.data?.error || 'Invalid coupon code.');
+      setCouponErrorMsg(extractApiError(err, 'Invalid coupon code.'));
     }
   };
 
-  const orderIdemKeyRef = useRef<{ fingerprint: string; key: string } | null>(null);
+  const handleRemoveCoupon = () => {
+    setAppliedCouponCode(null);
+    setDiscountAmount(0);
+    setCouponStatusMsg('');
+    setCouponErrorMsg('');
+    setCouponInput('');
+  };
 
   const handlePayOrder = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!isAuthChecked || isSubmitting || createOrderMutation.isPending) return;
+    if (!isAuthChecked || submitLockRef.current || isSubmitting || createOrderMutation.isPending) {
+      return;
+    }
     setErrorMsg('');
 
     if (items.length === 0) {
       setErrorMsg('Your shopping bag is empty.');
+      return;
+    }
+
+    if (isRatesLoading) {
+      setErrorMsg('Please wait while we finish calculating shipping rates.');
       return;
     }
 
@@ -341,23 +403,34 @@ export default function CheckoutPage() {
       return;
     }
 
-    if (selectedCourier !== 'pickup' && addressLine.trim().length < 5) {
-      setErrorMsg('Please provide a complete shipping address (at least 5 characters).');
-      return;
+    if (currentCourier.courierCode !== 'pickup') {
+      if (addressLine.trim().length < 5) {
+        setErrorMsg('Please provide a complete shipping address (at least 5 characters).');
+        return;
+      }
+      if (!selectedRegion?.rajaongkirId) {
+        setErrorMsg('Please select a shipping destination district from the dropdown.');
+        return;
+      }
     }
 
+    submitLockRef.current = true;
     setIsSubmitting(true);
+
     try {
       const deliveryAddress =
-        selectedCourier === 'pickup'
+        currentCourier.courierCode === 'pickup'
           ? 'BabyShalls Boutique Citraland Puncak Tidar Blok HH-26 Malang'
           : `${addressLine.trim()}, ${city.trim()} ${postalCode.trim()}`.trim();
 
-      const orderPayload = {
+      const destinationId =
+        currentCourier.courierCode === 'pickup'
+          ? undefined
+          : selectedRegion?.rajaongkirId || undefined;
+
+      const orderPayload: CreateOrderPayload = {
         items: items.map((i) => ({
           productId: i.product.id,
-          title: i.product.title,
-          price: i.product.price,
           quantity: i.quantity,
         })),
         shippingAddress: {
@@ -367,23 +440,63 @@ export default function CheckoutPage() {
           address: deliveryAddress,
           city: city.trim() || 'Kota Malang',
           postalCode: postalCode.trim() || undefined,
+          destinationId,
+          isGift,
+          giftNote: isGift && giftNote.trim() ? giftNote.trim() : undefined,
+          orderNotes: orderNotes.trim() || undefined,
         },
+        destinationId,
         courierCode: currentCourier.courierCode,
         courierService: currentCourier.courierService,
         shippingCost: shippingFee,
         couponCode: appliedCouponCode,
+        isGift,
+        giftNote: isGift && giftNote.trim() ? giftNote.trim() : undefined,
+        orderNotes: orderNotes.trim() || undefined,
       };
-      const fingerprint = JSON.stringify(orderPayload);
-      if (!orderIdemKeyRef.current || orderIdemKeyRef.current.fingerprint !== fingerprint) {
-        orderIdemKeyRef.current = { fingerprint, key: generateIdempotencyKey('order') };
-      }
-      const idempotencyKey = orderIdemKeyRef.current.key;
 
-      const created = await createOrderMutation.mutateAsync({
-        ...orderPayload,
-        idempotencyKey,
-      });
-      orderIdemKeyRef.current = null;
+      const fingerprint = canonicalFingerprint(orderPayload);
+      let idempotencyKey = getOrCreateScopedIdempotencyKey(
+        CHECKOUT_IDEM_STORAGE_KEY,
+        'order',
+        fingerprint
+      );
+
+      let created: Awaited<ReturnType<typeof createOrderMutation.mutateAsync>> | null = null;
+      const retryDelays = [1200, 2500];
+
+      for (let attempt = 0; attempt <= retryDelays.length; attempt++) {
+        try {
+          created = await createOrderMutation.mutateAsync({
+            ...orderPayload,
+            idempotencyKey,
+          });
+          break;
+        } catch (err: unknown) {
+          const meta = extractErrorMeta(err);
+          if (meta.status === 409 && meta.code === 'IDEMPOTENCY_IN_PROGRESS' && attempt < retryDelays.length) {
+            await sleep(retryDelays[attempt]);
+            continue;
+          }
+          if (meta.status === 422 && meta.code === 'IDEMPOTENCY_CONFLICT') {
+            idempotencyKey = rotateScopedIdempotencyKey(
+              CHECKOUT_IDEM_STORAGE_KEY,
+              'order',
+              fingerprint
+            );
+          }
+          throw err;
+        }
+      }
+
+      if (!created) {
+        throw new Error('Failed to create order. Please try again.');
+      }
+
+      clearScopedIdempotencyKey(CHECKOUT_IDEM_STORAGE_KEY);
+      void queryClient.invalidateQueries({ queryKey: ['account-orders'] });
+
+      const isAlreadyPaid = created.grandTotal === 0 || created.status === 'PAID';
 
       const snapshotOrder = {
         orderId: created.orderNumber,
@@ -392,8 +505,8 @@ export default function CheckoutPage() {
         customerEmail: recipientEmail.trim(),
         deliveryMethod: currentCourier.name,
         deliveryAddress,
-        paymentMethod: 'Midtrans Snap',
-        status: 'PENDING',
+        paymentMethod: created.grandTotal === 0 ? 'Free Promo' : 'Midtrans Snap',
+        status: isAlreadyPaid ? 'PAID' : 'PENDING',
         courier: currentCourier.name,
         items: items.map((i) => ({
           productId: i.product.id,
@@ -403,8 +516,8 @@ export default function CheckoutPage() {
           coverImage: i.product.coverImage,
         })),
         subtotal,
-        shippingFee,
-        discountAmount,
+        shippingFee: created.shippingCost,
+        discountAmount: created.discountAmount,
         totalAmount: created.grandTotal,
         createdAt: new Date().toISOString(),
       };
@@ -416,11 +529,16 @@ export default function CheckoutPage() {
           parsed.unshift(snapshotOrder);
           localStorage.setItem('babyshalls_orders', JSON.stringify(parsed));
         } catch {
-          // pass
+          // ignore local snapshot write error
         }
       }
 
       clearCart();
+
+      if (isAlreadyPaid) {
+        router.push(`/order-success/${encodeURIComponent(created.orderNumber)}?status=paid`);
+        return;
+      }
 
       const snapMode = openMidtransSnap(created.snapToken, created.redirectUrl, {
         onSuccess: () => {
@@ -433,29 +551,26 @@ export default function CheckoutPage() {
           router.push(`/order-success/${encodeURIComponent(created.orderNumber)}?status=pending`);
         },
         onError: () => {
-          setErrorMsg('Midtrans payment processing failed. The order has been saved with status PENDING in your Order History.');
+          setErrorMsg(
+            'Midtrans payment processing failed. Your order has been saved as PENDING in Order History.'
+          );
         },
       });
 
-      if (snapMode === 'dev' || snapMode === 'redirect' || snapMode === 'unavailable') {
+      if (snapMode === 'redirect' || snapMode === 'unavailable') {
         router.push(`/order-success/${encodeURIComponent(created.orderNumber)}?status=pending`);
       }
     } catch (err: unknown) {
-      const anyErr = err as { response?: { data?: { error?: string; message?: string } }; message?: string };
-      setErrorMsg(
-        anyErr?.response?.data?.error ||
-          anyErr?.response?.data?.message ||
-          anyErr?.message ||
-          'Failed to create order. Please check your data.'
-      );
+      setErrorMsg(extractErrorMeta(err).message);
     } finally {
+      submitLockRef.current = false;
       setIsSubmitting(false);
     }
   };
 
   if (!isAuthChecked) {
     return (
-      <div className="min-h-screen bg-[#FFFDF9] flex items-center justify-center font-sans">
+      <div className="min-h-screen bg-[#FFF6EA] flex items-center justify-center font-sans">
         <div className="flex items-center gap-2 text-xs text-[#7A5644]">
           <Loader2 className="w-4 h-4 animate-spin text-[#B05A26]" />
           <span>Verifying account session...</span>
@@ -465,11 +580,11 @@ export default function CheckoutPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FFFDF9] flex flex-col font-sans">
-      {/* Header Checkout (Figma Node #167:4652) */}
+    <div className="min-h-screen bg-[#FFF6EA] flex flex-col font-sans">
+      {/* Checkout Header */}
       <header className="bg-white border-b border-[#F2E4D6] py-4 px-6 sm:px-12 sticky top-0 z-40">
         <div className="max-w-[1200px] mx-auto flex items-center justify-between">
-          {/* Brand Logo (Consistent with Navbar) */}
+          {/* Brand Logo */}
           <Link href="/" className="inline-block relative py-0.5" aria-label="BabyShalls Home">
             <div className="relative w-[105px] sm:w-[125px] h-[38px] sm:h-[44px]">
               <Image
@@ -522,21 +637,21 @@ export default function CheckoutPage() {
 
       <TombolKembali fallbackUrl="/shop" label="Back to Shopping" />
 
-      {/* Main Content (Figma Node #167:4674) */}
+      {/* Main Content */}
       <main className="py-8 sm:py-12 flex-1">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-8">
-          
+
           {errorMsg && (
-            <div className="mb-6 p-4 bg-[#FEECE8] border border-[#C0392B] rounded-[2px] text-xs text-[#C0392B] font-medium">
+            <div className="mb-6 p-4 bg-[#FDF0ED] border border-[#C0392B] rounded-[2px] text-xs text-[#C0392B] font-medium">
               {errorMsg}
             </div>
           )}
 
           <div className="flex flex-col lg:flex-row gap-8 lg:gap-10 items-start">
-            
+
             {/* Left Column (Forms) */}
             <div className="flex-1 w-full flex flex-col gap-6">
-              
+
               {/* 1. Shipping Address (Saved Profile Addresses + Manual Fallback) */}
               <CheckoutAddressSection
                 savedAddresses={savedAddresses}
@@ -579,7 +694,7 @@ export default function CheckoutPage() {
                 }}
               />
 
-              {/* 2. Pilih Pengiriman (Malang Origin Multi-Courier) */}
+              {/* 2. Shipping Option (Malang Origin Multi-Courier) */}
               <div className="bg-white p-6 sm:p-7 border border-[#F2E4D6] rounded-[2px]">
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
                   <h2 className="text-lg font-medium text-[#4A2A1C] flex items-center gap-2">
@@ -594,14 +709,14 @@ export default function CheckoutPage() {
                 </div>
 
                 {isRatesLoading && (
-                  <div className="mb-3 p-3 bg-[#FFFBF7] border border-[#E6D2C0] rounded-[2px] text-xs text-[#7A5644] flex items-center gap-2">
+                  <div className="mb-3 p-3 bg-[#FFFBF5] border border-[#E6D2C0] rounded-[2px] text-xs text-[#7A5644] flex items-center gap-2">
                     <Loader2 className="w-4 h-4 animate-spin text-[#B05A26]" />
                     <span>Calculating shipping rates from Malang...</span>
                   </div>
                 )}
 
                 {isRatesError && (
-                  <div className="mb-3 p-3 bg-[#FEECE8] border border-[#F5C2B8] rounded-[2px] text-xs text-[#C0392B] flex items-center justify-between gap-3">
+                  <div className="mb-3 p-3 bg-[#FDF0ED] border border-[#F5C2B8] rounded-[2px] text-xs text-[#C0392B] flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2">
                       <AlertCircle className="w-4 h-4 shrink-0" />
                       <span>Could not load automated courier rates. You can still choose Self Pick-up or retry.</span>
@@ -624,7 +739,7 @@ export default function CheckoutPage() {
                         key={courier.id}
                         className={`p-4 border rounded-[2px] flex items-start justify-between gap-4 cursor-pointer transition-all ${
                           isSelected
-                            ? 'border-[#B05A26] bg-[#FFFBF7]'
+                            ? 'border-[#B05A26] bg-[#FFFBF5]'
                             : 'border-[#E6D2C0] bg-white hover:border-[#B05A26]'
                         }`}
                       >
@@ -660,7 +775,7 @@ export default function CheckoutPage() {
                 </div>
               </div>
 
-              {/* 3. Kado & Catatan (Figma #167:4733) */}
+              {/* 3. Gift Wrapping & Order Notes */}
               <div className="bg-white p-6 sm:p-7 border border-[#F2E4D6] rounded-[2px]">
                 <h2 className="text-lg font-medium text-[#4A2A1C] flex items-center gap-2 mb-5">
                   <span className="w-6 h-6 rounded-full bg-[#FFF6EA] text-[#B05A26] text-xs font-bold flex items-center justify-center">
@@ -689,7 +804,7 @@ export default function CheckoutPage() {
                       onChange={(e) => setIsGift(e.target.checked)}
                       className="sr-only peer"
                     />
-                    <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#B05A26]"></div>
+                    <div className="w-9 h-5 bg-[#E6D2C0] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-[#E6D2C0] after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#B05A26]"></div>
                   </label>
                 </div>
 
@@ -716,7 +831,7 @@ export default function CheckoutPage() {
                     type="text"
                     value={orderNotes}
                     onChange={(e) => setOrderNotes(e.target.value)}
-                    placeholder="e.g. Please deliver before 4:00 PM"
+                    placeholder="e.g. Please include a BabyShalls bookmark or deliver before 4:00 PM"
                     className="w-full text-xs px-3 py-2 border border-[#E6D2C0] rounded-[2px] text-[#4A2A1C] focus:outline-none focus:border-[#B05A26]"
                   />
                 </div>
@@ -724,12 +839,13 @@ export default function CheckoutPage() {
 
             </div>
 
-            {/* Right Column: Ringkasan Pesanan */}
+            {/* Right Column: Order Summary */}
             <CheckoutSummaryCard
               items={items}
               couponInput={couponInput}
               onCouponInputChange={setCouponInput}
               onApplyCoupon={handleApplyCoupon}
+              onRemoveCoupon={handleRemoveCoupon}
               isCouponPending={validateCouponMutation.isPending}
               couponStatusMsg={couponStatusMsg}
               couponErrorMsg={couponErrorMsg}
@@ -740,6 +856,7 @@ export default function CheckoutPage() {
               appliedCouponCode={appliedCouponCode}
               isGift={isGift}
               calculatedGrandTotal={calculatedGrandTotal}
+              isRatesLoading={isRatesLoading}
               isSubmitting={isSubmitting || createOrderMutation.isPending}
               onPayOrder={handlePayOrder}
             />

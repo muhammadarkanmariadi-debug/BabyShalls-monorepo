@@ -39,10 +39,13 @@ jobs:
         run: npm run prisma:generate
 
       - name: Run TypeScript typecheck
-        run: npx --prefix apps tsc --noEmit
+        run: npm run typecheck --prefix apps
 
-      - name: Run unit tests (idempotency)
-        run: npm run test:idempotency --prefix apps
+      - name: Run ESLint
+        run: npm run lint --prefix apps
+
+      - name: Run unit tests (idempotency & checkout hardening)
+        run: npm run test:idempotency --prefix apps && npm run test:checkout --prefix apps
 
       - name: Build monolith production bundle
         env:

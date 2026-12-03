@@ -49,7 +49,10 @@ export const OrderTrackingModal: React.FC<OrderTrackingModalProps> = ({
         ) : isError ? (
           <div className="p-4 bg-[#FDF0ED] border border-[#F5C2B8] text-[#C0392B] text-xs rounded-[2px] flex items-start gap-2">
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-            <span>{(error as any)?.response?.data?.error || 'Failed to load tracking status.'}</span>
+            <span>
+              {(error as { response?: { data?: { error?: string } } })?.response?.data?.error ||
+                'Failed to load tracking status.'}
+            </span>
           </div>
         ) : data ? (
           <div className="flex-1 overflow-y-auto pr-1 space-y-4 text-xs">

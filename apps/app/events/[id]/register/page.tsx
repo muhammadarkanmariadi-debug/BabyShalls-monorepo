@@ -140,8 +140,9 @@ export default function EventRegistrationPage() {
       snapToken = result.snapToken || null;
       redirectUrl = result.redirectUrl || null;
       eventIdemKeyRef.current = null;
-    } catch (err: any) {
-      const msg = err?.response?.data?.error || err?.message || 'Gagal mendaftar workshop.';
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { error?: string } }; message?: string };
+      const msg = apiErr?.response?.data?.error || apiErr?.message || 'Failed to register for workshop.';
       setErrorMessage(msg);
       setIsSubmitting(false);
       window.scrollTo({ top: 0, behavior: 'smooth' });

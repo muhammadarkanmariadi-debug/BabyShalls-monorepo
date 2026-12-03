@@ -13,9 +13,19 @@ export const apiClient = axios.create({
 
 apiClient.interceptors.request.use((config) => {
   if (typeof window !== 'undefined') {
-    const token =
-      window.localStorage.getItem(ADMIN_TOKEN_STORAGE_KEY) ||
-      window.localStorage.getItem(USER_TOKEN_STORAGE_KEY);
+    const reqUrl = (config.url || '').toLowerCase();
+    const isAdminEndpoint = reqUrl === '/admin' || reqUrl.startsWith('/admin/');
+    const isAdminPage = window.location.pathname.startsWith('/admin');
+
+    const adminToken = window.localStorage.getItem(ADMIN_TOKEN_STORAGE_KEY);
+    const userToken = window.localStorage.getItem(USER_TOKEN_STORAGE_KEY);
+
+    const token = isAdminEndpoint
+      ? adminToken || userToken
+      : isAdminPage
+        ? adminToken || userToken
+        : userToken || adminToken;
+
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -49,13 +59,13 @@ export function extractApiFieldErrors(error: unknown): Record<string, string> {
   return {};
 }
 
-export function extractApiError(error: unknown, fallback = 'Terjadi kesalahan pada server.'): string {
+export function extractApiError(error: unknown, fallback = 'An unexpected server error occurred.'): string {
   if (axios.isAxiosError(error)) {
     if (!error.response) {
       if (error.code === 'ECONNABORTED') {
-        return 'Koneksi ke server melebihi batas waktu. Silakan coba lagi.';
+        return 'Server request timed out. Please try again.';
       }
-      return 'Tidak dapat terhubung ke server. Periksa koneksi internet Anda.';
+      return 'Unable to connect to the server. Please check your internet connection.';
     }
 
     const data = error.response.data as ApiErrorPayload | undefined;
@@ -70,13 +80,13 @@ export function extractApiError(error: unknown, fallback = 'Terjadi kesalahan pa
     }
 
     const status = error.response.status;
-    if (status === 401) return 'Sesi Anda telah berakhir. Silakan login kembali.';
-    if (status === 403) return 'Anda tidak memiliki izin untuk melakukan aksi ini.';
-    if (status === 404) return 'Data yang diminta tidak ditemukan.';
-    if (status === 409) return 'Data sudah ada atau terjadi konflik data.';
-    if (status === 413) return 'Ukuran file atau data yang dikirim terlalu besar.';
-    if (status === 429) return 'Terlalu banyak permintaan. Silakan tunggu beberapa saat.';
-    if (status >= 500) return 'Terjadi gangguan pada server. Silakan coba lagi beberapa saat.';
+    if (status === 401) return 'Your session has expired. Please sign in again.';
+    if (status === 403) return 'You do not have permission to perform this action.';
+    if (status === 404) return 'The requested resource was not found.';
+    if (status === 409) return 'A conflict occurred with an existing or in-progress request.';
+    if (status === 413) return 'The submitted payload or file exceeds the maximum allowed size.';
+    if (status === 429) return 'Too many requests. Please wait a moment and try again.';
+    if (status >= 500) return 'A server error occurred. Please try again shortly.';
 
     return error.message || fallback;
   }
@@ -85,4 +95,3 @@ export function extractApiError(error: unknown, fallback = 'Terjadi kesalahan pa
   }
   return fallback;
 }
-

@@ -25,6 +25,31 @@ interface RichTextEditorProps {
   placeholder?: string;
 }
 
+function ToolbarBtn({
+  active,
+  onClick,
+  title,
+  children,
+}: {
+  active?: boolean;
+  onClick: () => void;
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={title}
+      className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
+        active ? 'bg-[#D9744A] text-white' : 'text-[#502E1E] hover:bg-[#F5E9D9]'
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
 export function RichTextEditor({ value, onChange }: RichTextEditorProps) {
   const editor = useEditor({
     extensions: [
@@ -49,7 +74,7 @@ export function RichTextEditor({ value, onChange }: RichTextEditorProps) {
           'min-h-[180px] max-h-[360px] overflow-y-auto px-4 py-3 text-xs text-[#1A1A1A] focus:outline-none prose prose-sm max-w-none',
       },
     },
-    onUpdate: ({ editor: ed }: { editor: any }) => {
+    onUpdate: ({ editor: ed }) => {
       onChange(ed.getHTML());
     },
   });
@@ -76,30 +101,6 @@ export function RichTextEditor({ value, onChange }: RichTextEditorProps) {
     }
     editor.chain().focus().extendMarkRange('link').setLink({ href: url.trim() }).run();
   };
-
-  const ToolbarBtn = ({
-    active,
-    onClick,
-    title,
-    children,
-  }: {
-    active?: boolean;
-    onClick: () => void;
-    title: string;
-    children: React.ReactNode;
-  }) => (
-    <button
-      type="button"
-      onClick={onClick}
-      title={title}
-      className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${active
-          ? 'bg-[#D9744A] text-white'
-          : 'text-[#502E1E] hover:bg-[#F5E9D9]'
-        }`}
-    >
-      {children}
-    </button>
-  );
 
   return (
     <div className="border border-[#EBDCCB] rounded-2xl overflow-hidden bg-white">

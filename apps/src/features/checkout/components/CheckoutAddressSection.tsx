@@ -157,7 +157,7 @@ export const CheckoutAddressSection: React.FC<CheckoutAddressSectionProps> = ({
                   onSelectRegion(reg);
                   onRegionDropdownOpenChange(false);
                 }}
-                className="w-full text-left px-3 py-2 text-xs text-[#4A2A1C] hover:bg-[#FFF6EA] border-b border-[#F9EAE1] last:border-b-0 cursor-pointer"
+                className="w-full text-left px-3 py-2 text-xs text-[#4A2A1C] hover:bg-[#FFF6EA] border-b border-[#F2E4D6] last:border-b-0 cursor-pointer"
               >
                 <span className="font-medium">
                   {reg.districtName}, {reg.cityName}
@@ -213,7 +213,7 @@ export const CheckoutAddressSection: React.FC<CheckoutAddressSectionProps> = ({
                   key={addr.id}
                   className={`p-4 border rounded-[2px] flex items-start gap-3 cursor-pointer transition-all ${
                     isSelected
-                      ? 'border-[#B05A26] bg-[#FFFBF7]'
+                      ? 'border-[#B05A26] bg-[#FFFBF5]'
                       : 'border-[#E6D2C0] bg-white hover:border-[#B05A26]'
                   }`}
                 >
@@ -255,7 +255,7 @@ export const CheckoutAddressSection: React.FC<CheckoutAddressSectionProps> = ({
           <button
             type="button"
             onClick={onSwitchToManual}
-            className="mt-3 w-full py-2.5 px-4 border border-dashed border-[#D9A789] bg-[#FFFBF7] hover:bg-[#FFF6EA] text-[#B05A26] text-xs font-semibold rounded-[2px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+            className="mt-3 w-full py-2.5 px-4 border border-dashed border-[#EFA27A] bg-[#FFFBF5] hover:bg-[#FFF6EA] text-[#B05A26] text-xs font-semibold rounded-[2px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Use a Different Address</span>
