@@ -51,7 +51,7 @@ jobs:
         run: npm run prisma:generate
 
       - name: Run TypeScript typecheck
-        run: npx --prefix apps tsc --noEmit
+        run: npm run typecheck --prefix apps
 
       - name: Run unit tests (idempotency)
         run: npm run test:idempotency --prefix apps
