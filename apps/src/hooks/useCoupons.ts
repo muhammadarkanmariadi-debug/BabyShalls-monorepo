@@ -2,7 +2,17 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
-import { apiClient } from '../lib/axios';
+import { queryKeys } from '../lib/query-keys';
+import {
+  type DiscountType,
+  type CouponDto,
+  type ValidateCouponPayload,
+  type ValidateCouponResult,
+  fetchActiveCoupons,
+  validateCoupon,
+} from '../services/coupons.service';
+
+export type { DiscountType, CouponDto, ValidateCouponPayload, ValidateCouponResult };
 
 export const CLAIMED_VOUCHERS_STORAGE_KEY = 'babyshalls_claimed_vouchers_v1';
 const VOUCHERS_CHANGED_EVENT = 'babyshalls-vouchers-changed';
@@ -28,12 +38,17 @@ export function useClaimedVouchers() {
   }, []);
 
   useEffect(() => {
-    readFromStorage();
-    isHydratedRef.current = true;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      readFromStorage();
+      isHydratedRef.current = true;
+    });
     const onSync = () => readFromStorage();
     window.addEventListener('storage', onSync);
     window.addEventListener(VOUCHERS_CHANGED_EVENT, onSync);
     return () => {
+      cancelled = true;
       window.removeEventListener('storage', onSync);
       window.removeEventListener(VOUCHERS_CHANGED_EVENT, onSync);
     };
@@ -65,53 +80,42 @@ export function useClaimedVouchers() {
   return { claimedCodes, claimVoucher, isClaimed };
 }
 
-export type DiscountType = 'PERCENTAGE' | 'FIXED_AMOUNT' | 'SHIPPING_SUBSIDY';
-
-export interface CouponDto {
-  id: string;
-  code: string;
-  description: string | null;
-  discountType: DiscountType;
-  discountValue: number;
-  maxDiscount: number | null;
-  minOrder: number;
-  maxUsage: number | null;
-  usedCount: number;
-  expiresAt: string | null;
-  isActive: boolean;
-}
-
-export interface ValidateCouponPayload {
-  code: string;
-  subtotal: number;
-  shippingCost?: number;
-}
-
-export interface ValidateCouponResult {
-  valid: boolean;
-  coupon: CouponDto;
-  discountAmount: number;
-}
-
 export function useActiveCoupons() {
   return useQuery<CouponDto[]>({
-    queryKey: ['active-coupons'],
-    queryFn: async () => {
-      const response = await apiClient.get<{ success: boolean; data: CouponDto[] }>('/coupons/active');
-      return response.data.data;
-    },
+    queryKey: queryKeys.coupons.active,
+    queryFn: fetchActiveCoupons,
   });
 }
 
 export function useValidateCoupon() {
   return useMutation<ValidateCouponResult, unknown, ValidateCouponPayload>({
-    mutationFn: async (payload) => {
-      const response = await apiClient.post<{ success: boolean; data: ValidateCouponResult }>(
-        '/coupons/validate',
-        payload
-      );
-      return response.data.data;
-    },
+    mutationFn: validateCoupon,
   });
 }
 
+export function useCouponValidationQuery(
+  payload: ValidateCouponPayload | null,
+  enabled: boolean
+) {
+  const itemsKey = payload?.items
+    ? payload.items.map((item) => `${item.productId}:${item.quantity}`).join(',')
+    : '';
+
+  return useQuery<ValidateCouponResult>({
+    queryKey: queryKeys.coupons.validate({
+      code: payload?.code ?? '',
+      subtotal: payload?.subtotal ?? 0,
+      shippingCost: payload?.shippingCost ?? 0,
+      itemsKey,
+    }),
+    enabled: Boolean(enabled && payload?.code),
+    retry: false,
+    staleTime: 10_000,
+    queryFn: () => {
+      if (!payload) {
+        throw new Error('Missing coupon validation payload');
+      }
+      return validateCoupon(payload);
+    },
+  });
+}

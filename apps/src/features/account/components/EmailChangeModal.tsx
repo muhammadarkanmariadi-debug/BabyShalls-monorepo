@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
-import { X, Mail, KeyRound, CheckCircle, AlertCircle, Loader2 } from 'lucide-react';
+import { AlertCircle, CheckCircle, Mail, X } from 'lucide-react';
 import { useRequestEmailChange, useVerifyEmailChange } from '@/hooks/useAccount';
+import { EmailChangeStepForms } from './EmailChangeStepForms';
 
 interface EmailChangeModalProps {
   isOpen: boolean;
@@ -27,7 +28,6 @@ export const EmailChangeModal: React.FC<EmailChangeModalProps> = ({
   const requestMutation = useRequestEmailChange();
   const verifyMutation = useVerifyEmailChange();
 
-  // Dynamic progress calculation based on user input
   const progressPercent = (() => {
     if (step === 'verify') {
       return otpCode.trim().length >= 6 ? 100 : otpCode.trim().length > 0 ? 75 : 50;
@@ -77,13 +77,10 @@ export const EmailChangeModal: React.FC<EmailChangeModalProps> = ({
       setStep('verify');
       const devHint = res.previewOtp ? ` (Dev Testing Code: ${res.previewOtp})` : '';
       setInfoMsg(`A 6-digit OTP code has been issued for ${newEmail.trim()}.${devHint}`);
-      if (res.previewOtp) {
-        setOtpCode(res.previewOtp);
-      }
+      if (res.previewOtp) setOtpCode(res.previewOtp);
     } catch (err: unknown) {
       const apiErr = err as { response?: { data?: { error?: string } }; message?: string };
-      const msg = apiErr?.response?.data?.error || apiErr?.message || 'Failed to send OTP code.';
-      setErrorMsg(msg);
+      setErrorMsg(apiErr?.response?.data?.error || apiErr?.message || 'Failed to send OTP code.');
     }
   };
 
@@ -106,13 +103,14 @@ export const EmailChangeModal: React.FC<EmailChangeModalProps> = ({
       handleClose();
     } catch (err: unknown) {
       const apiErr = err as { response?: { data?: { error?: string } }; message?: string };
-      const msg = apiErr?.response?.data?.error || apiErr?.message || 'Invalid or expired OTP code.';
-      setErrorMsg(msg);
+      setErrorMsg(
+        apiErr?.response?.data?.error || apiErr?.message || 'Invalid or expired OTP code.'
+      );
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-in fade-in duration-150">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#4A2A1C]/40 backdrop-blur-xs animate-in fade-in duration-150">
       <div className="bg-white border border-[#E6D2C0] rounded-[2px] p-6 sm:p-7 max-w-md w-full shadow-2xl relative text-left">
         <button
           type="button"
@@ -130,7 +128,6 @@ export const EmailChangeModal: React.FC<EmailChangeModalProps> = ({
           </h3>
         </div>
 
-        {/* Step indicator */}
         <div className="mb-4">
           <div className="flex items-center justify-between text-[11px] font-semibold text-[#7A5644] mb-1.5">
             <span>
@@ -168,116 +165,21 @@ export const EmailChangeModal: React.FC<EmailChangeModalProps> = ({
           </div>
         )}
 
-        {step === 'request' ? (
-          <form onSubmit={handleRequestOtp} className="space-y-4 text-xs">
-            <div>
-              <label className="block text-[#7A5644] font-medium mb-1">
-                New Email Address
-              </label>
-              <input
-                type="email"
-                value={newEmail}
-                onChange={(e) => setNewEmail(e.target.value)}
-                placeholder="name@newemail.com"
-                required
-                className="w-full px-3 py-2 border border-[#E6D2C0] rounded-[2px] text-[#4A2A1C] placeholder:text-[#A89080] focus:outline-none focus:border-[#B05A26]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[#7A5644] font-medium mb-1">
-                Current Password (Security Confirmation)
-              </label>
-              <input
-                type="password"
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                placeholder="••••••••"
-                required
-                className="w-full px-3 py-2 border border-[#E6D2C0] rounded-[2px] text-[#4A2A1C] placeholder:text-[#A89080] focus:outline-none focus:border-[#B05A26]"
-              />
-            </div>
-
-            <div className="pt-2 flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={handleClose}
-                className="px-4 py-2 border border-[#E6D2C0] text-[#7A5644] hover:bg-[#FFF6EA] font-medium rounded-[2px] cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={requestMutation.isPending}
-                className="inline-flex items-center gap-1.5 px-5 py-2 bg-[#B05A26] hover:bg-[#964B1F] text-white font-medium rounded-[2px] transition-colors cursor-pointer disabled:opacity-50"
-              >
-                {requestMutation.isPending ? (
-                  <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>Sending OTP...</span>
-                  </>
-                ) : (
-                  <span>Send OTP Code</span>
-                )}
-              </button>
-            </div>
-          </form>
-        ) : (
-          <form onSubmit={handleVerifyOtp} className="space-y-4 text-xs">
-            <div>
-              <label className="block text-[#7A5644] font-medium mb-1">
-                6-Digit Verification Code (OTP)
-              </label>
-              <div className="relative">
-                <KeyRound className="w-4 h-4 text-[#7A5644] absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  maxLength={6}
-                  value={otpCode}
-                  onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ''))}
-                  placeholder="123456"
-                  required
-                  autoFocus
-                  className="w-full pl-9 pr-3 py-2 text-center text-lg tracking-widest font-mono border border-[#E6D2C0] rounded-[2px] text-[#4A2A1C] placeholder:text-[#A89080] focus:outline-none focus:border-[#B05A26]"
-                />
-              </div>
-            </div>
-
-            <div className="pt-2 flex items-center justify-between">
-              <button
-                type="button"
-                onClick={() => setStep('request')}
-                className="text-xs text-[#B05A26] hover:underline cursor-pointer"
-              >
-                Resend / Change Email
-              </button>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleClose}
-                  className="px-4 py-2 border border-[#E6D2C0] text-[#7A5644] hover:bg-[#FFF6EA] font-medium rounded-[2px] cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={verifyMutation.isPending}
-                  className="inline-flex items-center gap-1.5 px-5 py-2 bg-[#B05A26] hover:bg-[#964B1F] text-white font-medium rounded-[2px] transition-colors cursor-pointer disabled:opacity-50"
-                >
-                  {verifyMutation.isPending ? (
-                    <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      <span>Verifying...</span>
-                    </>
-                  ) : (
-                    <span>Verify &amp; Save</span>
-                  )}
-                </button>
-              </div>
-            </div>
-          </form>
-        )}
+        <EmailChangeStepForms
+          step={step}
+          newEmail={newEmail}
+          onNewEmailChange={setNewEmail}
+          currentPassword={currentPassword}
+          onCurrentPasswordChange={setCurrentPassword}
+          otpCode={otpCode}
+          onOtpCodeChange={setOtpCode}
+          isRequestPending={requestMutation.isPending}
+          isVerifyPending={verifyMutation.isPending}
+          onRequestOtp={handleRequestOtp}
+          onVerifyOtp={handleVerifyOtp}
+          onBackToRequest={() => setStep('request')}
+          onClose={handleClose}
+        />
       </div>
     </div>
   );

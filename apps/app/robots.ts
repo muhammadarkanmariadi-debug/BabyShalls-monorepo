@@ -16,7 +16,6 @@ export default function robots(): MetadataRoute.Robots {
           '/login',
           '/order-success/',
           '/s/',
-          '/w/',
           '/babyshalls/',
           '/events/*/register',
           '/*?*q=*',

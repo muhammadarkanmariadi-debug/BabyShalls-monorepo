@@ -13,9 +13,10 @@ interface FaqViewProps {
 
 export function FaqView({ initialFaqItems }: FaqViewProps) {
   const { cms } = useCms();
-  const cmsFaqs = (cms.faq || []).filter((item: CmsFaqItem) => item.isActive !== false);
-  const faqItems: Array<CmsFaqItem | DefaultFaqItem> =
-    cmsFaqs.length > 0 ? cmsFaqs : initialFaqItems || [];
+  const faqItems: Array<CmsFaqItem | DefaultFaqItem> = useMemo(() => {
+    const cmsFaqs = (cms.faq || []).filter((item: CmsFaqItem) => item.isActive !== false);
+    return cmsFaqs.length > 0 ? cmsFaqs : initialFaqItems || [];
+  }, [cms.faq, initialFaqItems]);
   const store = cms.store;
 
   const [openIndex, setOpenIndex] = useState<number | null>(0);
@@ -32,13 +33,23 @@ export function FaqView({ initialFaqItems }: FaqViewProps) {
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const hash = window.location.hash.replace('#', '').toLowerCase();
-    if (!hash) return;
-    const matched = categories.find((c) => c.toLowerCase().includes(hash));
-    if (matched) {
-      setSelectedCategory(matched);
-      setOpenIndex(0);
-    }
+    let cancelled = false;
+    const syncFromHash = () => {
+      if (cancelled) return;
+      const hash = window.location.hash.replace('#', '').toLowerCase();
+      if (!hash) return;
+      const matched = categories.find((c) => c.toLowerCase().includes(hash));
+      if (matched) {
+        setSelectedCategory(matched);
+        setOpenIndex(0);
+      }
+    };
+    queueMicrotask(syncFromHash);
+    window.addEventListener('hashchange', syncFromHash);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('hashchange', syncFromHash);
+    };
   }, [categories]);
 
   const filteredFaqs = useMemo(() => {

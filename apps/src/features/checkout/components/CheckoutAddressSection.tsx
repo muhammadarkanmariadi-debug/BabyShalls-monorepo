@@ -2,17 +2,11 @@
 
 import React from 'react';
 import Link from 'next/link';
-import {
-  MapPin,
-  Search,
-  Loader2,
-  Plus,
-  Check,
-  ArrowLeft,
-  Settings2,
-} from 'lucide-react';
+import { Loader2, MapPin, Plus, Settings2 } from 'lucide-react';
 import type { AccountAddress } from '@/hooks/useAccount';
 import type { RegionOption } from '@/hooks/useShipping';
+import { CheckoutManualAddressFields } from './CheckoutManualAddressFields';
+import { CheckoutRegionPicker } from './CheckoutRegionPicker';
 
 export type CheckoutAddressMode = 'saved' | 'manual';
 
@@ -24,8 +18,6 @@ interface CheckoutAddressSectionProps {
   onSelectSavedAddress: (address: AccountAddress) => void;
   onSwitchToManual: () => void;
   onSwitchToSaved: () => void;
-
-  // Manual form & shared values
   recipientName: string;
   onRecipientNameChange: (val: string) => void;
   recipientPhone: string;
@@ -38,8 +30,6 @@ interface CheckoutAddressSectionProps {
   onCityChange: (val: string) => void;
   postalCode: string;
   onPostalCodeChange: (val: string) => void;
-
-  // Shipping destination search (Malang origin rates)
   regionQuery: string;
   onRegionQueryChange: (val: string) => void;
   selectedRegion: RegionOption | null;
@@ -58,18 +48,6 @@ export const CheckoutAddressSection: React.FC<CheckoutAddressSectionProps> = ({
   onSelectSavedAddress,
   onSwitchToManual,
   onSwitchToSaved,
-  recipientName,
-  onRecipientNameChange,
-  recipientPhone,
-  onRecipientPhoneChange,
-  recipientEmail,
-  onRecipientEmailChange,
-  addressLine,
-  onAddressLineChange,
-  city,
-  onCityChange,
-  postalCode,
-  onPostalCodeChange,
   regionQuery,
   onRegionQueryChange,
   selectedRegion,
@@ -78,98 +56,13 @@ export const CheckoutAddressSection: React.FC<CheckoutAddressSectionProps> = ({
   isRegionDropdownOpen,
   onRegionDropdownOpenChange,
   onSelectRegion,
+  ...manualProps
 }) => {
   const hasSavedAddresses = savedAddresses.length > 0;
   const activeSavedAddress =
     addressMode === 'saved'
       ? savedAddresses.find((addr) => addr.id === selectedAddressId) || null
       : null;
-
-  const headerBadge = (() => {
-    if (isAddressesLoading) return null;
-    if (activeSavedAddress?.isDefault) {
-      return (
-        <span className="text-xs text-[#2A6E37] bg-[#DDF1E5] px-2.5 py-0.5 rounded-[2px] font-medium">
-          Primary Address
-        </span>
-      );
-    }
-    if (activeSavedAddress) {
-      return (
-        <span className="text-xs text-[#B05A26] bg-[#FFF6EA] border border-[#E6D2C0] px-2.5 py-0.5 rounded-[2px] font-medium">
-          Saved Address
-        </span>
-      );
-    }
-    return (
-      <span className="text-xs text-[#7A5644] bg-[#FFF6EA] border border-[#E6D2C0] px-2.5 py-0.5 rounded-[2px] font-medium">
-        New Address
-      </span>
-    );
-  })();
-
-  const renderRegionSearchField = (compact = false) => (
-    <div className={compact ? 'mt-4 pt-4 border-t border-[#F2E4D6] relative' : 'mb-4 relative'}>
-      <label className="block text-xs text-[#7A5644] font-medium mb-1">
-        {compact
-          ? 'Shipping Destination District / City (for Malang courier rates) *'
-          : 'Search Destination District / City (Shipping rates from Malang) *'}
-      </label>
-      <div className="relative">
-        <Search className="w-3.5 h-3.5 text-[#7A5644] absolute left-3 top-1/2 -translate-y-1/2" />
-        <input
-          type="text"
-          value={regionQuery}
-          onFocus={() => onRegionDropdownOpenChange(true)}
-          onChange={(e) => {
-            onRegionQueryChange(e.target.value);
-            onRegionDropdownOpenChange(true);
-          }}
-          placeholder="Type district or city (e.g. Klojen, Surabaya, Jakarta)..."
-          className="w-full text-xs pl-8 pr-3 py-2 border border-[#E6D2C0] rounded-[2px] text-[#4A2A1C] focus:outline-none focus:border-[#B05A26]"
-        />
-      </div>
-      {compact && selectedRegion && !isRegionDropdownOpen && (
-        <p className="text-[11px] text-[#2A6E37] mt-1 flex items-center gap-1">
-          <Check className="w-3 h-3 shrink-0" />
-          <span>
-            Rate destination matched: {selectedRegion.districtName}, {selectedRegion.cityName}
-          </span>
-        </p>
-      )}
-      {isRegionDropdownOpen && (
-        <div className="absolute z-20 left-0 right-0 mt-1 max-h-48 overflow-y-auto bg-white border border-[#E6D2C0] rounded-[2px] shadow-md">
-          {isRegionsLoading ? (
-            <div className="p-3 text-xs text-[#7A5644] flex items-center gap-2">
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              <span>Searching shipping destinations...</span>
-            </div>
-          ) : regionOptions.length === 0 ? (
-            <div className="p-3 text-xs text-[#7A5644]">
-              Destination not found. Try another district/city keyword.
-            </div>
-          ) : (
-            regionOptions.map((reg) => (
-              <button
-                key={reg.id}
-                type="button"
-                onClick={() => {
-                  onSelectRegion(reg);
-                  onRegionDropdownOpenChange(false);
-                }}
-                className="w-full text-left px-3 py-2 text-xs text-[#4A2A1C] hover:bg-[#FFF6EA] border-b border-[#F2E4D6] last:border-b-0 cursor-pointer"
-              >
-                <span className="font-medium">
-                  {reg.districtName}, {reg.cityName}
-                </span>
-                <span className="text-[#7A5644]"> · {reg.provinceName}</span>
-              </button>
-            ))
-          )}
-        </div>
-      )}
-    </div>
-  );
 
   return (
     <div className="bg-white p-6 sm:p-7 border border-[#F2E4D6] rounded-[2px]">
@@ -181,7 +74,20 @@ export const CheckoutAddressSection: React.FC<CheckoutAddressSectionProps> = ({
           <span>Shipping Address</span>
         </h2>
         <div className="flex items-center gap-2.5">
-          {headerBadge}
+          {!isAddressesLoading &&
+            (activeSavedAddress?.isDefault ? (
+              <span className="text-xs text-[#2A6E37] bg-[#DDF1E5] px-2.5 py-0.5 rounded-[2px] font-medium">
+                Primary Address
+              </span>
+            ) : activeSavedAddress ? (
+              <span className="text-xs text-[#B05A26] bg-[#FFF6EA] border border-[#E6D2C0] px-2.5 py-0.5 rounded-[2px] font-medium">
+                Saved Address
+              </span>
+            ) : (
+              <span className="text-xs text-[#7A5644] bg-[#FFF6EA] border border-[#E6D2C0] px-2.5 py-0.5 rounded-[2px] font-medium">
+                New Address
+              </span>
+            ))}
           {hasSavedAddresses && (
             <Link
               href="/account"
@@ -204,7 +110,6 @@ export const CheckoutAddressSection: React.FC<CheckoutAddressSectionProps> = ({
           <p className="text-xs text-[#7A5644] mb-3">
             Select a saved shipping address from your profile, or enter a different delivery address.
           </p>
-
           <div className="flex flex-col gap-3">
             {savedAddresses.map((addr) => {
               const isSelected = addr.id === selectedAddressId;
@@ -251,7 +156,6 @@ export const CheckoutAddressSection: React.FC<CheckoutAddressSectionProps> = ({
               );
             })}
           </div>
-
           <button
             type="button"
             onClick={onSwitchToManual}
@@ -260,109 +164,33 @@ export const CheckoutAddressSection: React.FC<CheckoutAddressSectionProps> = ({
             <Plus className="w-3.5 h-3.5" />
             <span>Use a Different Address</span>
           </button>
-
-          {renderRegionSearchField(true)}
+          <CheckoutRegionPicker
+            compact
+            regionQuery={regionQuery}
+            onRegionQueryChange={onRegionQueryChange}
+            selectedRegion={selectedRegion}
+            regionOptions={regionOptions}
+            isRegionsLoading={isRegionsLoading}
+            isRegionDropdownOpen={isRegionDropdownOpen}
+            onRegionDropdownOpenChange={onRegionDropdownOpenChange}
+            onSelectRegion={onSelectRegion}
+          />
         </div>
       ) : (
-        <div>
-          {hasSavedAddresses && (
-            <div className="mb-4 pb-3 border-b border-[#F2E4D6] flex items-center justify-between gap-2">
-              <span className="text-xs text-[#7A5644]">
-                Entering a new shipping address for this order.
-              </span>
-              <button
-                type="button"
-                onClick={onSwitchToSaved}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#B05A26] hover:underline shrink-0 cursor-pointer"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Choose from Saved Addresses ({savedAddresses.length})</span>
-              </button>
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
-            <div>
-              <label className="block text-xs text-[#7A5644] font-medium mb-1">
-                Recipient Name *
-              </label>
-              <input
-                type="text"
-                value={recipientName}
-                onChange={(e) => onRecipientNameChange(e.target.value)}
-                placeholder="Full name of recipient"
-                className="w-full text-xs px-3 py-2 border border-[#E6D2C0] rounded-[2px] text-[#4A2A1C] focus:outline-none focus:border-[#B05A26]"
-              />
-            </div>
-            <div>
-              <label className="block text-xs text-[#7A5644] font-medium mb-1">
-                WhatsApp Number *
-              </label>
-              <input
-                type="text"
-                value={recipientPhone}
-                onChange={(e) => onRecipientPhoneChange(e.target.value)}
-                placeholder="08xxxxxxxxxx"
-                className="w-full text-xs px-3 py-2 border border-[#E6D2C0] rounded-[2px] text-[#4A2A1C] focus:outline-none focus:border-[#B05A26]"
-              />
-            </div>
-          </div>
-
-          <div className="mb-4">
-            <label className="block text-xs text-[#7A5644] font-medium mb-1">
-              Complete Street Address (Street, House No., Building, District) *
-            </label>
-            <textarea
-              rows={2}
-              value={addressLine}
-              onChange={(e) => onAddressLineChange(e.target.value)}
-              placeholder="e.g. Jl. Cempaka No. 12, Klojen"
-              className="w-full text-xs px-3 py-2 border border-[#E6D2C0] rounded-[2px] text-[#4A2A1C] focus:outline-none focus:border-[#B05A26]"
-            />
-          </div>
-
-          <div className="mb-4">
-            <label className="block text-xs text-[#7A5644] font-medium mb-1">
-              Email (Optional, for tracking &amp; receipt notifications)
-            </label>
-            <input
-              type="email"
-              value={recipientEmail}
-              onChange={(e) => onRecipientEmailChange(e.target.value)}
-              placeholder="email@example.com"
-              className="w-full text-xs px-3 py-2 border border-[#E6D2C0] rounded-[2px] text-[#4A2A1C] focus:outline-none focus:border-[#B05A26]"
-            />
-          </div>
-
-          {renderRegionSearchField(false)}
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs text-[#7A5644] font-medium mb-1">
-                City / Regency *
-              </label>
-              <input
-                type="text"
-                value={city}
-                onChange={(e) => onCityChange(e.target.value)}
-                className="w-full text-xs px-3 py-2 border border-[#E6D2C0] rounded-[2px] text-[#4A2A1C] focus:outline-none focus:border-[#B05A26]"
-              />
-            </div>
-            <div>
-              <label className="block text-xs text-[#7A5644] font-medium mb-1">
-                Postal Code
-              </label>
-              <input
-                type="text"
-                value={postalCode}
-                onChange={(e) => onPostalCodeChange(e.target.value)}
-                className="w-full text-xs px-3 py-2 border border-[#E6D2C0] rounded-[2px] text-[#4A2A1C] focus:outline-none focus:border-[#B05A26]"
-              />
-            </div>
-          </div>
-        </div>
+        <CheckoutManualAddressFields
+          savedCount={savedAddresses.length}
+          onSwitchToSaved={onSwitchToSaved}
+          regionQuery={regionQuery}
+          onRegionQueryChange={onRegionQueryChange}
+          selectedRegion={selectedRegion}
+          regionOptions={regionOptions}
+          isRegionsLoading={isRegionsLoading}
+          isRegionDropdownOpen={isRegionDropdownOpen}
+          onRegionDropdownOpenChange={onRegionDropdownOpenChange}
+          onSelectRegion={onSelectRegion}
+          {...manualProps}
+        />
       )}
     </div>
   );
 };
-

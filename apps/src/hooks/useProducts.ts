@@ -1,61 +1,35 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { apiClient } from '../lib/axios';
 import { Product } from '../types';
+import { queryKeys } from '../lib/query-keys';
 import {
-  ProductImageDto,
-  ProductDto,
+  type ProductImageDto,
+  type ProductDto,
+  type ProductsMeta,
+  type ProductQueryParams,
   mapProductDtoToProduct,
-} from '../lib/product-mapper';
+  fetchProducts,
+  fetchStorefrontProducts,
+  fetchProductBySlug,
+} from '../services/products.service';
 
-export type { ProductImageDto, ProductDto };
+export type { ProductImageDto, ProductDto, ProductsMeta, ProductQueryParams };
 export { mapProductDtoToProduct };
 
-export interface ProductsMeta {
-  total: number;
-  page: number;
-  limit: number;
-  totalPages: number;
-}
-
-export function useProducts(params?: {
-  category?: string;
-  subCategory?: string;
-  ageGroup?: string;
-  search?: string;
-  sort?: string;
-  page?: number;
-  limit?: number;
-}) {
+export function useProducts(params?: ProductQueryParams) {
   return useQuery<ProductDto[]>({
-    queryKey: ['products', params],
-    queryFn: async () => {
-      const res = await apiClient.get<{
-        success: boolean;
-        data: ProductDto[];
-        meta?: ProductsMeta;
-      }>('/products', {
-        params,
-      });
-      return res.data.data;
-    },
+    queryKey: queryKeys.products.list(params as Record<string, unknown> | undefined),
+    queryFn: () => fetchProducts(params),
   });
 }
 
-export function useStorefrontProducts(initialProducts?: Product[]) {
+export function useStorefrontProducts(initialProducts?: Product[], enabled = true) {
   const hasInitial = Boolean(initialProducts && initialProducts.length > 0);
   const query = useQuery<Product[]>({
-    queryKey: ['storefront-products'],
-    queryFn: async () => {
-      const res = await apiClient.get<{ success: boolean; data: ProductDto[] }>('/products', {
-        params: { limit: 100 },
-      });
-      if (Array.isArray(res.data.data)) {
-        return res.data.data.map(mapProductDtoToProduct);
-      }
-      return [];
-    },
+    queryKey: queryKeys.products.storefront,
+    enabled,
+    queryFn: fetchStorefrontProducts,
     initialData: hasInitial ? initialProducts : undefined,
     staleTime: 60_000,
   });
@@ -68,24 +42,10 @@ export function useStorefrontProducts(initialProducts?: Product[]) {
 
 export function useProductBySlug(slugOrId: string, initialProduct?: Product | null) {
   return useQuery<{ product: Product } | null>({
-    queryKey: ['product-detail', slugOrId],
+    queryKey: queryKeys.products.detail(slugOrId),
     enabled: Boolean(slugOrId),
     initialData: initialProduct ? { product: initialProduct } : undefined,
     staleTime: 60_000,
-    queryFn: async () => {
-      try {
-        const res = await apiClient.get<{ success: boolean; data: ProductDto }>(
-          `/products/${encodeURIComponent(slugOrId)}`
-        );
-        if (res.data.data) {
-          return {
-            product: mapProductDtoToProduct(res.data.data),
-          };
-        }
-      } catch {
-        return null;
-      }
-      return null;
-    },
+    queryFn: () => fetchProductBySlug(slugOrId),
   });
 }

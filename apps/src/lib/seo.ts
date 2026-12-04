@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import type { Product } from '@/types';
 import type { PublicEventDto } from '@/lib/event-types';
+import { stripHtmlTags } from '@/lib/rich-text';
 
 export const SITE_NAME = 'BabyShalls';
 export const STORE_DISPLAY_NAME = "Baby Shall's Books & Gifts";
@@ -38,7 +39,7 @@ export function absoluteUrl(path: string): string {
 }
 
 export function truncateDescription(text: string, maxLen = 155): string {
-  const clean = text.replace(/\s+/g, ' ').trim();
+  const clean = stripHtmlTags(text);
   if (clean.length <= maxLen) return clean;
   const sliced = clean.slice(0, maxLen - 1);
   const lastSpace = sliced.lastIndexOf(' ');

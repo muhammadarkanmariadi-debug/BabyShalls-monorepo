@@ -12,6 +12,10 @@ import {
   getRajaOngkirKeys,
   getTodayDateKey,
 } from '../lib/shipping-calculator';
+import {
+  ensureShippingRegionsSeeded,
+  fetchAndPersistLiveRegions,
+} from '../lib/shipping-regions';
 
 const shippingRouter = new Hono();
 
@@ -30,20 +34,35 @@ const calculateSchema = z.object({
 
 shippingRouter.get('/regions', async (c) => {
   try {
+    await ensureShippingRegionsSeeded();
+
     const q = (c.req.query('q') || '').trim();
-    const regions = await prisma.shippingRegion.findMany({
-      where: q
-        ? {
-            OR: [
-              { searchLabel: { contains: q, mode: 'insensitive' } },
-              { cityName: { contains: q, mode: 'insensitive' } },
-              { districtName: { contains: q, mode: 'insensitive' } },
-            ],
-          }
-        : undefined,
+    const whereClause = q
+      ? {
+          OR: [
+            { searchLabel: { contains: q, mode: 'insensitive' as const } },
+            { cityName: { contains: q, mode: 'insensitive' as const } },
+            { districtName: { contains: q, mode: 'insensitive' as const } },
+            { provinceName: { contains: q, mode: 'insensitive' as const } },
+            { postalCode: { contains: q, mode: 'insensitive' as const } },
+          ],
+        }
+      : undefined;
+
+    let regions = await prisma.shippingRegion.findMany({
+      where: whereClause,
       take: 25,
-      orderBy: { searchLabel: 'asc' },
+      orderBy: [{ isOrigin: 'desc' }, { searchLabel: 'asc' }],
     });
+
+    if (regions.length === 0 && q.length >= 3) {
+      await fetchAndPersistLiveRegions(q, 25);
+      regions = await prisma.shippingRegion.findMany({
+        where: whereClause,
+        take: 25,
+        orderBy: [{ isOrigin: 'desc' }, { searchLabel: 'asc' }],
+      });
+    }
 
     return c.json(
       { success: true, data: regions },

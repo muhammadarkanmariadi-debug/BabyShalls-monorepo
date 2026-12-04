@@ -1,102 +1,55 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { apiClient } from '../lib/axios';
+import { queryKeys } from '../lib/query-keys';
+import {
+  type EventAgendaItem,
+  type AdminEventDto,
+  type AdminEventPayload,
+  type EventRegistrationDto,
+  type EventCheckInResponse,
+  fetchAdminEvents,
+  fetchAdminEvent,
+  createAdminEvent,
+  updateAdminEvent,
+  deleteAdminEvent,
+  fetchAdminEventRegistrations,
+  checkInEventTicket,
+  updateEventRegistrationStatus,
+} from '../services/admin/events.service';
 
-export interface EventAgendaItem {
-  time: string;
-  activity: string;
-}
-
-export interface AdminEventDto {
-  id: string;
-  title: string;
-  slug: string;
-  shortCode: string | null;
-  category: string;
-  speaker: string | null;
-  ageRecommendation: string | null;
-  description: string;
-  bannerImage: string;
-  eventDate: string;
-  timeString: string;
-  location: string;
-  price: number;
-  quota: number;
-  agenda?: EventAgendaItem[] | null;
-  isDraft?: boolean;
-  isActive: boolean;
-  registrationsCount: number;
-  createdAt: string;
-}
-
-export interface AdminEventPayload {
-  title: string;
-  category?: string;
-  speaker?: string | null;
-  ageRecommendation?: string | null;
-  description: string;
-  bannerImage?: string;
-  eventDate: string;
-  timeString?: string;
-  location?: string;
-  price?: number;
-  quota?: number;
-  agenda?: EventAgendaItem[] | null;
-  isDraft?: boolean;
-  shortCode?: string | null;
-  isActive?: boolean;
-  broadcastEmail?: boolean;
-}
-
-export interface EventRegistrationDto {
-  id: string;
-  eventId: string;
-  participantName: string;
-  childName: string;
-  childAge: string;
-  whatsappNumber: string;
-  ticketQuantity: number;
-  ticketCode: string | null;
-  paymentStatus: 'FREE' | 'PENDING' | 'PAID';
-  midtransOrderId: string | null;
-  status: 'REGISTERED' | 'CONFIRMED' | 'CHECKED_IN';
-  createdAt: string;
-}
+export type {
+  EventAgendaItem,
+  AdminEventDto,
+  AdminEventPayload,
+  EventRegistrationDto,
+  EventCheckInResponse,
+};
 
 export function useAdminEvents(enabled: boolean) {
   return useQuery<AdminEventDto[]>({
-    queryKey: ['admin-events'],
+    queryKey: queryKeys.admin.events,
     enabled,
-    queryFn: async () => {
-      const res = await apiClient.get<{ success: boolean; data: AdminEventDto[] }>('/admin/events');
-      return res.data.data;
-    },
+    queryFn: fetchAdminEvents,
   });
 }
 
 export function useAdminEvent(id: string | null) {
   return useQuery<AdminEventDto>({
-    queryKey: ['admin-event', id],
+    queryKey: queryKeys.admin.event(id),
     enabled: Boolean(id),
-    queryFn: async () => {
-      const res = await apiClient.get<{ success: boolean; data: AdminEventDto }>(`/admin/events/${id}`);
-      return res.data.data;
-    },
+    queryFn: () => fetchAdminEvent(id!),
   });
 }
 
 export function useCreateAdminEvent() {
   const qc = useQueryClient();
   return useMutation<AdminEventDto, unknown, AdminEventPayload>({
-    mutationFn: async (payload) => {
-      const res = await apiClient.post<{ success: boolean; data: AdminEventDto }>('/admin/events', payload);
-      return res.data.data;
-    },
+    mutationFn: createAdminEvent,
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['admin-events'] });
-      qc.invalidateQueries({ queryKey: ['admin-broadcasts'] });
-      qc.invalidateQueries({ queryKey: ['events'] });
+      void qc.invalidateQueries({ queryKey: queryKeys.admin.events });
+      void qc.invalidateQueries({ queryKey: queryKeys.admin.broadcasts });
+      void qc.invalidateQueries({ queryKey: queryKeys.events.all });
     },
   });
 }
@@ -104,13 +57,12 @@ export function useCreateAdminEvent() {
 export function useUpdateAdminEvent() {
   const qc = useQueryClient();
   return useMutation<AdminEventDto, unknown, { id: string; data: Partial<AdminEventPayload> }>({
-    mutationFn: async ({ id, data }) => {
-      const res = await apiClient.patch<{ success: boolean; data: AdminEventDto }>(`/admin/events/${id}`, data);
-      return res.data.data;
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['admin-events'] });
-      qc.invalidateQueries({ queryKey: ['events'] });
+    mutationFn: ({ id, data }) => updateAdminEvent(id, data),
+    onSuccess: (_data, variables) => {
+      void qc.invalidateQueries({ queryKey: queryKeys.admin.events });
+      void qc.invalidateQueries({ queryKey: queryKeys.admin.event(variables.id) });
+      void qc.invalidateQueries({ queryKey: queryKeys.events.all });
+      void qc.invalidateQueries({ queryKey: queryKeys.events.detailAll });
     },
   });
 }
@@ -118,57 +70,32 @@ export function useUpdateAdminEvent() {
 export function useDeleteAdminEvent() {
   const qc = useQueryClient();
   return useMutation<void, unknown, string>({
-    mutationFn: async (id) => {
-      await apiClient.delete(`/admin/events/${id}`);
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['admin-events'] });
-      qc.invalidateQueries({ queryKey: ['events'] });
+    mutationFn: deleteAdminEvent,
+    onSuccess: (_data, id) => {
+      void qc.invalidateQueries({ queryKey: queryKeys.admin.events });
+      void qc.invalidateQueries({ queryKey: queryKeys.admin.event(id) });
+      void qc.invalidateQueries({ queryKey: queryKeys.events.all });
+      void qc.invalidateQueries({ queryKey: queryKeys.events.detailAll });
     },
   });
 }
 
 export function useAdminEventRegistrations(eventId: string | null) {
   return useQuery<EventRegistrationDto[]>({
-    queryKey: ['admin-event-registrations', eventId],
+    queryKey: queryKeys.admin.eventRegistrations(eventId),
     enabled: Boolean(eventId),
-    queryFn: async () => {
-      const res = await apiClient.get<{ success: boolean; data: EventRegistrationDto[] }>(
-        `/admin/events/${eventId}/registrations`
-      );
-      return res.data.data;
-    },
+    queryFn: () => fetchAdminEventRegistrations(eventId!),
   });
-}
-
-export interface EventCheckInResponse {
-  success: boolean;
-  alreadyCheckedIn?: boolean;
-  message?: string;
-  data: EventRegistrationDto & {
-    event?: {
-      id: string;
-      title: string;
-      eventDate: string;
-      timeString: string;
-      location: string;
-    };
-  };
 }
 
 export function useCheckInEventTicket() {
   const qc = useQueryClient();
   return useMutation<EventCheckInResponse, unknown, { ticketCode: string }>({
-    mutationFn: async ({ ticketCode }) => {
-      const res = await apiClient.post<EventCheckInResponse>('/admin/events/check-in', {
-        ticketCode,
-      });
-      return res.data;
-    },
+    mutationFn: ({ ticketCode }) => checkInEventTicket(ticketCode),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['admin-event-registrations'] });
-      qc.invalidateQueries({ queryKey: ['admin-events'] });
-      qc.invalidateQueries({ queryKey: ['admin-stats'] });
+      void qc.invalidateQueries({ queryKey: queryKeys.admin.eventRegistrationsAll });
+      void qc.invalidateQueries({ queryKey: queryKeys.admin.events });
+      void qc.invalidateQueries({ queryKey: queryKeys.admin.stats });
     },
   });
 }
@@ -178,19 +105,16 @@ export function useUpdateEventRegistrationStatus() {
   return useMutation<
     EventRegistrationDto,
     unknown,
-    { regId: string; status: EventRegistrationDto['status']; paymentStatus?: EventRegistrationDto['paymentStatus'] }
+    {
+      regId: string;
+      status: EventRegistrationDto['status'];
+      paymentStatus?: EventRegistrationDto['paymentStatus'];
+    }
   >({
-    mutationFn: async ({ regId, status, paymentStatus }) => {
-      const res = await apiClient.patch<{ success: boolean; data: EventRegistrationDto }>(
-        `/admin/events/registrations/${regId}`,
-        { status, paymentStatus }
-      );
-      return res.data.data;
-    },
+    mutationFn: updateEventRegistrationStatus,
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['admin-event-registrations'] });
-      qc.invalidateQueries({ queryKey: ['admin-stats'] });
+      void qc.invalidateQueries({ queryKey: queryKeys.admin.eventRegistrationsAll });
+      void qc.invalidateQueries({ queryKey: queryKeys.admin.stats });
     },
   });
 }
-

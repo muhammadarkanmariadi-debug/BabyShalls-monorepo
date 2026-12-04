@@ -1,12 +1,11 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useCms } from '@/context/CmsContext';
-
-const SWIPE_THRESHOLD_PX = 50;
+import { useHeroCarousel } from '@/components/home/useHeroCarousel';
 
 export const HeroSection: React.FC = () => {
   const { cms } = useCms();
@@ -29,104 +28,20 @@ export const HeroSection: React.FC = () => {
           },
         ];
 
-  const [activeDot, setActiveDot] = useState(0);
-  const [isHovered, setIsHovered] = useState(false);
-  const [isDragging, setIsDragging] = useState(false);
-  const [dragOffset, setDragOffset] = useState(0);
-
-  const dragStartXRef = useRef<number | null>(null);
-  const dragStartYRef = useRef<number | null>(null);
-  const isHorizontalDragRef = useRef<boolean | null>(null);
-
   const slideCount = slides.length;
-  const safeIndex = ((activeDot % slideCount) + slideCount) % slideCount;
-
-  const goToSlide = useCallback(
-    (index: number) => {
-      if (slideCount <= 1) return;
-      setActiveDot(((index % slideCount) + slideCount) % slideCount);
-    },
-    [slideCount],
-  );
-
-  const goToPrev = useCallback(() => {
-    goToSlide(safeIndex - 1);
-  }, [goToSlide, safeIndex]);
-
-  const goToNext = useCallback(() => {
-    goToSlide(safeIndex + 1);
-  }, [goToSlide, safeIndex]);
-
-  useEffect(() => {
-    if (slideCount <= 1 || isHovered || isDragging) return;
-    const timer = setInterval(() => {
-      setActiveDot((prev) => (prev + 1) % slideCount);
-    }, 5000);
-    return () => clearInterval(timer);
-  }, [slideCount, isHovered, isDragging, safeIndex]);
-
-  const handlePointerDown = (e: React.PointerEvent<HTMLElement>) => {
-    if (slideCount <= 1) return;
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
-
-    const target = e.target as HTMLElement | null;
-    if (target?.closest('a, button')) return;
-
-    dragStartXRef.current = e.clientX;
-    dragStartYRef.current = e.clientY;
-    isHorizontalDragRef.current = null;
-    setIsDragging(true);
-    setDragOffset(0);
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-  };
-
-  const handlePointerMove = (e: React.PointerEvent<HTMLElement>) => {
-    if (!isDragging || dragStartXRef.current === null || dragStartYRef.current === null) return;
-
-    const deltaX = e.clientX - dragStartXRef.current;
-    const deltaY = e.clientY - dragStartYRef.current;
-
-    if (isHorizontalDragRef.current === null && (Math.abs(deltaX) > 6 || Math.abs(deltaY) > 6)) {
-      isHorizontalDragRef.current = Math.abs(deltaX) >= Math.abs(deltaY);
-    }
-
-    if (isHorizontalDragRef.current) {
-      setDragOffset(deltaX);
-    }
-  };
-
-  const finishDrag = (e?: React.PointerEvent<HTMLElement>) => {
-    if (!isDragging) return;
-
-    if (e && e.currentTarget.hasPointerCapture?.(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    }
-
-    if (isHorizontalDragRef.current && Math.abs(dragOffset) >= SWIPE_THRESHOLD_PX) {
-      if (dragOffset < 0) {
-        goToNext();
-      } else {
-        goToPrev();
-      }
-    }
-
-    dragStartXRef.current = null;
-    dragStartYRef.current = null;
-    isHorizontalDragRef.current = null;
-    setIsDragging(false);
-    setDragOffset(0);
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
-    if (slideCount <= 1) return;
-    if (e.key === 'ArrowLeft') {
-      e.preventDefault();
-      goToPrev();
-    } else if (e.key === 'ArrowRight') {
-      e.preventDefault();
-      goToNext();
-    }
-  };
+  const {
+    safeIndex,
+    isDragging,
+    dragOffset,
+    setIsHovered,
+    goToSlide,
+    goToPrev,
+    goToNext,
+    handlePointerDown,
+    handlePointerMove,
+    finishDrag,
+    handleKeyDown,
+  } = useHeroCarousel(slideCount);
 
   return (
     <section
@@ -145,7 +60,6 @@ export const HeroSection: React.FC = () => {
       }`}
       style={{ backgroundColor: hero.heroBgColor || '#FFF6EA' }}
     >
-      {/* Sliding Track */}
       <div
         className={`flex w-full ${
           isDragging ? 'transition-none' : 'transition-transform duration-500 ease-out'
@@ -156,13 +70,14 @@ export const HeroSection: React.FC = () => {
       >
         {slides.map((slide, slideIdx) => {
           const hasBgBanner = Boolean(slide.image);
+          const HeadingTag = slideIdx === 0 ? 'h1' : 'h2';
+
           return (
             <div
               key={slide.id ?? slideIdx}
               aria-hidden={slideIdx !== safeIndex}
               className="relative w-full shrink-0 min-h-[540px] lg:min-h-[640px] flex items-center py-14 sm:py-18 lg:py-[89px]"
             >
-              {/* Full-Bleed Background Banner (jika bg banner di-upload) */}
               {hasBgBanner && (
                 <div className="absolute inset-0 w-full h-full pointer-events-none">
                   <Image
@@ -191,21 +106,14 @@ export const HeroSection: React.FC = () => {
                       : 'grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center'
                   }
                 >
-                  {/* Left Column: Hero Text + CTAs + Dots */}
                   <div
                     className={`${
                       hasBgBanner ? '' : 'lg:col-span-7'
                     } flex flex-col justify-center space-y-6 lg:space-y-7`}
                   >
-                    {slideIdx === 0 ? (
-                      <h1 className="text-[34px] sm:text-[48px] lg:text-[58px] xl:text-[63px] font-medium text-[#4A2A1C] leading-[1.18] tracking-[-0.015em] whitespace-pre-line">
-                        {slide.title || 'Curated books & toys\nfor your little ones'}
-                      </h1>
-                    ) : (
-                      <h2 className="text-[34px] sm:text-[48px] lg:text-[58px] xl:text-[63px] font-medium text-[#4A2A1C] leading-[1.18] tracking-[-0.015em] whitespace-pre-line">
-                        {slide.title || 'Curated books & toys\nfor your little ones'}
-                      </h2>
-                    )}
+                    <HeadingTag className="text-[34px] sm:text-[48px] lg:text-[58px] xl:text-[63px] font-medium text-[#4A2A1C] leading-[1.18] tracking-[-0.015em] whitespace-pre-line">
+                      {slide.title || 'Curated books & toys\nfor your little ones'}
+                    </HeadingTag>
 
                     <p className="text-[16px] sm:text-[18px] lg:text-[20px] text-[#7A5644] font-normal leading-[1.5] max-w-[540px]">
                       {slide.subtitle ||
@@ -250,7 +158,6 @@ export const HeroSection: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Right Column: Mascot Asset */}
                   {!hasBgBanner && (
                     <div className="lg:col-span-5 flex flex-col justify-center items-center lg:items-end">
                       <div className="relative w-full max-w-[340px] sm:max-w-[460px] lg:max-w-[530px] h-[340px] sm:h-[460px] lg:h-[560px]">
@@ -273,7 +180,6 @@ export const HeroSection: React.FC = () => {
         })}
       </div>
 
-      {/* Hover Navigation Buttons (Prev / Next) */}
       {slideCount > 1 && (
         <>
           <button

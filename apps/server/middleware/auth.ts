@@ -9,7 +9,7 @@ export async function requireAuth(c: Context<{ Variables: AuthVariables }>, next
   const authHeader = c.req.header('authorization');
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     return c.json(
-      { success: false, error: 'Akses ditolak. Token otentikasi tidak ditemukan.', code: 'UNAUTHORIZED' },
+      { success: false, error: 'Access denied. Authentication token is missing.', code: 'UNAUTHORIZED' },
       401
     );
   }
@@ -18,7 +18,7 @@ export async function requireAuth(c: Context<{ Variables: AuthVariables }>, next
   const payload = await verifyJwt(token);
   if (!payload) {
     return c.json(
-      { success: false, error: 'Token tidak valid atau sudah kedaluwarsa.', code: 'UNAUTHORIZED' },
+      { success: false, error: 'Invalid or expired authentication token.', code: 'UNAUTHORIZED' },
       401
     );
   }
@@ -31,7 +31,7 @@ export async function requireAdmin(c: Context<{ Variables: AuthVariables }>, nex
   const user = c.get('user');
   if (!user || user.role !== 'ADMIN') {
     return c.json(
-      { success: false, error: 'Akses ditolak. Hanya Admin yang diizinkan.', code: 'FORBIDDEN' },
+      { success: false, error: 'Access denied. Administrator privileges required.', code: 'FORBIDDEN' },
       403
     );
   }

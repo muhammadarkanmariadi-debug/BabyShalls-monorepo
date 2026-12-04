@@ -14,22 +14,46 @@ const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:3000';
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '';
 
 const registerSchema = z.object({
-  name: z.string().trim().min(2, 'Nama lengkap minimal 2 karakter.').max(100),
-  email: z.string().trim().email('Format email tidak valid.').toLowerCase(),
+  name: z.string().trim().min(2, 'Full name must be at least 2 characters.').max(100),
+  email: z.string().trim().email('Invalid email address format.').toLowerCase(),
   phone: z.string().trim().max(20).optional().nullable(),
   parentName: z.string().trim().max(100).optional(),
   childName: z.string().trim().max(100).optional(),
   childAge: z.string().trim().max(50).optional(),
   emailOptIn: z.boolean().optional(),
-  password: z.string().min(6, 'Password minimal 6 karakter.').max(100),
+  password: z.string().min(6, 'Password must be at least 6 characters.').max(100),
   turnstileToken: z.string().optional(),
 });
 
 const loginSchema = z.object({
-  email: z.string().trim().email('Format email tidak valid.').toLowerCase(),
-  password: z.string().min(1, 'Password wajib diisi.'),
+  email: z.string().trim().email('Invalid email address format.').toLowerCase(),
+  password: z.string().min(1, 'Password is required.'),
   turnstileToken: z.string().optional(),
 });
+
+function formatAuthUser(user: {
+  id: string;
+  email: string;
+  name: string;
+  avatarUrl: string | null;
+  phone: string | null;
+  parentName: string | null;
+  childName: string | null;
+  childAge: string | null;
+  role: Role;
+}) {
+  return {
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    avatarUrl: user.avatarUrl,
+    phone: user.phone,
+    parentName: user.parentName,
+    childName: user.childName,
+    childAge: user.childAge,
+    role: user.role,
+  };
+}
 
 authRouter.post('/register', async (c) => {
   try {
@@ -39,7 +63,7 @@ authRouter.post('/register', async (c) => {
       return c.json(
         {
           success: false,
-          error: parsed.error.issues[0]?.message || 'Data pendaftaran tidak valid.',
+          error: parsed.error.issues[0]?.message || 'Invalid registration data.',
           code: 'VALIDATION_ERROR',
         },
         400
@@ -56,7 +80,7 @@ authRouter.post('/register', async (c) => {
     const existing = await prisma.user.findUnique({ where: { email: normalizedEmail } });
     if (existing) {
       return c.json(
-        { success: false, error: 'Email ini sudah terdaftar. Silakan login.', code: 'VALIDATION_ERROR' },
+        { success: false, error: 'This email is already registered. Please sign in instead.', code: 'VALIDATION_ERROR' },
         409
       );
     }
@@ -97,16 +121,19 @@ authRouter.post('/register', async (c) => {
           expiresInSeconds,
           devOtpPreview: process.env.NODE_ENV !== 'production' ? code : undefined,
         },
-        message: 'Akun berhasil dibuat! Kode OTP telah dikirim ke email Anda.',
+        message: 'Account created! A 6-digit OTP verification code has been sent to your email.',
       },
       201
     );
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Gagal mendaftarkan akun.';
+    const message = err instanceof Error ? err.message : 'Failed to register account.';
     return c.json({ success: false, error: message }, 500);
   }
 });
 
+/**
+ * Customer storefront sign-in. Rejects Administrator accounts so Admin auth remains isolated.
+ */
 authRouter.post('/login', async (c) => {
   try {
     const body = await c.req.json();
@@ -115,7 +142,7 @@ authRouter.post('/login', async (c) => {
       return c.json(
         {
           success: false,
-          error: parsed.error.issues[0]?.message || 'Data login tidak valid.',
+          error: parsed.error.issues[0]?.message || 'Invalid login credentials.',
           code: 'VALIDATION_ERROR',
         },
         400
@@ -130,13 +157,23 @@ authRouter.post('/login', async (c) => {
 
     const user = await prisma.user.findUnique({ where: { email: parsed.data.email } });
     if (!user) {
-      return c.json({ success: false, error: 'Email atau password salah.', code: 'UNAUTHORIZED' }, 401);
+      return c.json({ success: false, error: 'Incorrect email or password.', code: 'UNAUTHORIZED' }, 401);
+    }
+
+    if (user.role === Role.ADMIN) {
+      return c.json(
+        {
+          success: false,
+          error: 'Administrator accounts must sign in through the Admin Portal (/admin/login).',
+          code: 'ADMIN_PORTAL_REQUIRED',
+        },
+        403
+      );
     }
 
     const isPasswordMatch = await verifyPassword(parsed.data.password, user.passwordHash);
-    const isDemoAdminMatch = user.role === 'ADMIN' && parsed.data.password === 'babyshalls2025';
-    if (!isPasswordMatch && !isDemoAdminMatch) {
-      return c.json({ success: false, error: 'Email atau password salah.', code: 'UNAUTHORIZED' }, 401);
+    if (!isPasswordMatch) {
+      return c.json({ success: false, error: 'Incorrect email or password.', code: 'UNAUTHORIZED' }, 401);
     }
 
     const token = await signJwt({ id: user.id, email: user.email, role: user.role });
@@ -145,21 +182,116 @@ authRouter.post('/login', async (c) => {
       success: true,
       data: {
         token,
-        user: {
-          id: user.id,
-          email: user.email,
-          name: user.name,
-          avatarUrl: user.avatarUrl,
-          phone: user.phone,
-          parentName: user.parentName,
-          childName: user.childName,
-          childAge: user.childAge,
-          role: user.role,
-        },
+        user: formatAuthUser(user),
       },
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Terjadi kesalahan saat proses login.';
+    const message = err instanceof Error ? err.message : 'An unexpected error occurred during sign-in.';
+    return c.json({ success: false, error: message }, 500);
+  }
+});
+
+/**
+ * Dedicated Admin Portal sign-in. Strictly requires Role.ADMIN.
+ */
+authRouter.post('/admin/login', async (c) => {
+  try {
+    const body = await c.req.json();
+    const parsed = loginSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json(
+        {
+          success: false,
+          error: parsed.error.issues[0]?.message || 'Invalid admin login credentials.',
+          code: 'VALIDATION_ERROR',
+        },
+        400
+      );
+    }
+
+    const remoteIp = c.req.header('cf-connecting-ip') || undefined;
+    const turnstile = await verifyTurnstileToken(parsed.data.turnstileToken, remoteIp);
+    if (!turnstile.success) {
+      return c.json({ success: false, error: turnstile.error, code: 'TURNSTILE_FAILED' }, 403);
+    }
+
+    const user = await prisma.user.findUnique({ where: { email: parsed.data.email } });
+    if (!user) {
+      return c.json({ success: false, error: 'Incorrect admin email or password.', code: 'UNAUTHORIZED' }, 401);
+    }
+
+    if (user.role !== Role.ADMIN) {
+      return c.json(
+        {
+          success: false,
+          error: 'Access denied: This account does not have Administrator privileges.',
+          code: 'FORBIDDEN',
+        },
+        403
+      );
+    }
+
+    const isPasswordMatch = await verifyPassword(parsed.data.password, user.passwordHash);
+    const isDevAdminFallback =
+      process.env.NODE_ENV !== 'production' && parsed.data.password === 'babyshalls2025';
+    if (!isPasswordMatch && !isDevAdminFallback) {
+      return c.json({ success: false, error: 'Incorrect admin email or password.', code: 'UNAUTHORIZED' }, 401);
+    }
+
+    const token = await signJwt({ id: user.id, email: user.email, role: user.role });
+    return c.json({
+      success: true,
+      data: {
+        token,
+        user: formatAuthUser(user),
+      },
+    });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'An unexpected error occurred during admin sign-in.';
+    return c.json({ success: false, error: message }, 500);
+  }
+});
+
+authRouter.post('/admin/verify-otp', async (c) => {
+  try {
+    const body = (await c.req.json()) as { email?: string; otp?: string; code?: string };
+    const otpCode = String(body.otp || body.code || '').trim();
+    const email = String(body.email || '').trim().toLowerCase();
+
+    if (!email || otpCode.length !== 6) {
+      return c.json({ success: false, error: 'Email and 6-digit OTP code are required.' }, 400);
+    }
+
+    const result = await verifyLoginOtp(email, otpCode);
+    if (!result.valid || !result.userId) {
+      return c.json({ success: false, error: result.reason || 'Invalid verification code.' }, 401);
+    }
+
+    const user = await prisma.user.findUnique({ where: { id: result.userId } });
+    if (!user) {
+      return c.json({ success: false, error: 'Account not found.' }, 404);
+    }
+    if (user.role !== Role.ADMIN) {
+      return c.json(
+        {
+          success: false,
+          error: 'Access denied: This account does not have Administrator privileges.',
+          code: 'FORBIDDEN',
+        },
+        403
+      );
+    }
+
+    const token = await signJwt({ id: user.id, email: user.email, role: user.role });
+    return c.json({
+      success: true,
+      data: {
+        token,
+        user: formatAuthUser(user),
+      },
+    });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Failed to verify admin OTP.';
     return c.json({ success: false, error: message }, 500);
   }
 });
@@ -171,17 +303,27 @@ authRouter.post('/verify-otp', async (c) => {
     const email = String(body.email || '').trim().toLowerCase();
 
     if (!email || otpCode.length !== 6) {
-      return c.json({ success: false, error: 'Email dan kode OTP 6 digit wajib diisi.' }, 400);
+      return c.json({ success: false, error: 'Email and 6-digit OTP code are required.' }, 400);
     }
 
     const result = await verifyLoginOtp(email, otpCode);
     if (!result.valid || !result.userId) {
-      return c.json({ success: false, error: result.reason || 'Kode OTP tidak valid.' }, 401);
+      return c.json({ success: false, error: result.reason || 'Invalid verification code.' }, 401);
     }
 
     const user = await prisma.user.findUnique({ where: { id: result.userId } });
     if (!user) {
-      return c.json({ success: false, error: 'Akun tidak ditemukan.' }, 404);
+      return c.json({ success: false, error: 'Account not found.' }, 404);
+    }
+    if (user.role === Role.ADMIN) {
+      return c.json(
+        {
+          success: false,
+          error: 'Administrator accounts must sign in through the Admin Portal (/admin/login).',
+          code: 'ADMIN_PORTAL_REQUIRED',
+        },
+        403
+      );
     }
 
     const token = await signJwt({ id: user.id, email: user.email, role: user.role });
@@ -189,21 +331,11 @@ authRouter.post('/verify-otp', async (c) => {
       success: true,
       data: {
         token,
-        user: {
-          id: user.id,
-          email: user.email,
-          name: user.name,
-          avatarUrl: user.avatarUrl,
-          phone: user.phone,
-          parentName: user.parentName,
-          childName: user.childName,
-          childAge: user.childAge,
-          role: user.role,
-        },
+        user: formatAuthUser(user),
       },
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Gagal memverifikasi OTP.';
+    const message = err instanceof Error ? err.message : 'Failed to verify OTP.';
     return c.json({ success: false, error: message }, 500);
   }
 });
@@ -213,12 +345,12 @@ authRouter.post('/resend-otp', async (c) => {
     const body = (await c.req.json()) as { email?: string };
     const email = String(body.email || '').trim().toLowerCase();
     if (!email) {
-      return c.json({ success: false, error: 'Email wajib diisi.' }, 400);
+      return c.json({ success: false, error: 'Email address is required.' }, 400);
     }
 
     const user = await prisma.user.findUnique({ where: { email } });
     if (!user) {
-      return c.json({ success: false, error: 'Akun tidak ditemukan.' }, 404);
+      return c.json({ success: false, error: 'Account not found.' }, 404);
     }
 
     const { code, expiresInSeconds } = await issueLoginOtp(user.id, user.email);
@@ -239,10 +371,10 @@ authRouter.post('/resend-otp', async (c) => {
         expiresInSeconds,
         devOtpPreview: process.env.NODE_ENV !== 'production' ? code : undefined,
       },
-      message: 'Kode OTP baru telah dikirim ke email Anda.',
+      message: 'A new verification OTP code has been sent to your email.',
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Gagal mengirim ulang OTP.';
+    const message = err instanceof Error ? err.message : 'Failed to resend OTP code.';
     return c.json({ success: false, error: message }, 500);
   }
 });
@@ -251,17 +383,27 @@ authRouter.post('/verify-magic-link', async (c) => {
   try {
     const body = (await c.req.json()) as { token?: string };
     if (!body.token) {
-      return c.json({ success: false, error: 'Token magic link wajib diisi.' }, 400);
+      return c.json({ success: false, error: 'Magic link token is required.' }, 400);
     }
 
     const result = await verifyMagicLinkToken(body.token);
     if (!result.valid || !result.userId) {
-      return c.json({ success: false, error: result.reason || 'Magic link tidak valid.' }, 401);
+      return c.json({ success: false, error: result.reason || 'Invalid or expired magic link.' }, 401);
     }
 
     const user = await prisma.user.findUnique({ where: { id: result.userId } });
     if (!user) {
-      return c.json({ success: false, error: 'Akun tidak ditemukan.' }, 404);
+      return c.json({ success: false, error: 'Account not found.' }, 404);
+    }
+    if (user.role === Role.ADMIN) {
+      return c.json(
+        {
+          success: false,
+          error: 'Administrator accounts must sign in through the Admin Portal (/admin/login).',
+          code: 'ADMIN_PORTAL_REQUIRED',
+        },
+        403
+      );
     }
 
     const token = await signJwt({ id: user.id, email: user.email, role: user.role });
@@ -279,7 +421,7 @@ authRouter.post('/verify-magic-link', async (c) => {
       },
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Gagal memverifikasi magic link.';
+    const message = err instanceof Error ? err.message : 'Failed to verify magic link.';
     return c.json({ success: false, error: message }, 500);
   }
 });
@@ -289,14 +431,14 @@ authRouter.post('/google', async (c) => {
     const body = (await c.req.json()) as { credential?: string; idToken?: string };
     const idToken = body.credential || body.idToken;
     if (!idToken) {
-      return c.json({ success: false, error: 'Token Google tidak ditemukan.' }, 400);
+      return c.json({ success: false, error: 'Google token was not provided.' }, 400);
     }
 
     const googleRes = await fetch(
       `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`
     );
     if (!googleRes.ok) {
-      return c.json({ success: false, error: 'Token Google tidak valid.' }, 401);
+      return c.json({ success: false, error: 'Invalid Google sign-in token.' }, 401);
     }
 
     const payload = (await googleRes.json()) as {
@@ -308,14 +450,25 @@ authRouter.post('/google', async (c) => {
     };
 
     if (GOOGLE_CLIENT_ID && payload.aud !== GOOGLE_CLIENT_ID) {
-      return c.json({ success: false, error: 'Client ID Google tidak cocok.' }, 401);
+      return c.json({ success: false, error: 'Google Client ID mismatch.' }, 401);
     }
     if (!payload.email) {
-      return c.json({ success: false, error: 'Email akun Google tidak tersedia.' }, 400);
+      return c.json({ success: false, error: 'Google account email is unavailable.' }, 400);
     }
 
     const normalizedEmail = payload.email.toLowerCase().trim();
     let user = await prisma.user.findUnique({ where: { email: normalizedEmail } });
+
+    if (user?.role === Role.ADMIN) {
+      return c.json(
+        {
+          success: false,
+          error: 'Administrator accounts must sign in through the Admin Portal (/admin/login).',
+          code: 'ADMIN_PORTAL_REQUIRED',
+        },
+        403
+      );
+    }
 
     if (!user) {
       const randomSecret = Array.from(crypto.getRandomValues(new Uint8Array(24)))
@@ -343,21 +496,11 @@ authRouter.post('/google', async (c) => {
       success: true,
       data: {
         token,
-        user: {
-          id: user.id,
-          email: user.email,
-          name: user.name,
-          avatarUrl: user.avatarUrl,
-          phone: user.phone,
-          parentName: user.parentName,
-          childName: user.childName,
-          childAge: user.childAge,
-          role: user.role,
-        },
+        user: formatAuthUser(user),
       },
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Gagal login menggunakan Google.';
+    const message = err instanceof Error ? err.message : 'Failed to sign in with Google.';
     return c.json({ success: false, error: message }, 500);
   }
 });
@@ -382,12 +525,12 @@ authRouter.get('/me', requireAuth, async (c) => {
     });
 
     if (!user) {
-      return c.json({ success: false, error: 'Akun tidak ditemukan.' }, 404);
+      return c.json({ success: false, error: 'Account not found.' }, 404);
     }
 
     return c.json({ success: true, data: user });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Gagal memuat profil akun.';
+    const message = err instanceof Error ? err.message : 'Failed to load account profile.';
     return c.json({ success: false, error: message }, 500);
   }
 });
@@ -397,7 +540,7 @@ authRouter.post('/forgot-password', async (c) => {
     const body = (await c.req.json()) as { email?: string };
     const email = String(body.email || '').trim().toLowerCase();
     if (!email) {
-      return c.json({ success: false, error: 'Email wajib diisi.' }, 400);
+      return c.json({ success: false, error: 'Email address is required.' }, 400);
     }
 
     const user = await prisma.user.findUnique({ where: { email } });
@@ -413,10 +556,10 @@ authRouter.post('/forgot-password', async (c) => {
 
     return c.json({
       success: true,
-      message: 'Jika email terdaftar, kode reset password telah dikirim ke inbox Anda.',
+      message: 'If this email is registered, a password recovery code has been sent to your inbox.',
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Gagal memproses lupa password.';
+    const message = err instanceof Error ? err.message : 'Failed to process password reset request.';
     return c.json({ success: false, error: message }, 500);
   }
 });
@@ -430,14 +573,17 @@ authRouter.post('/reset-password', async (c) => {
 
     if (!email || otp.length !== 6 || newPassword.length < 6) {
       return c.json(
-        { success: false, error: 'Email, kode OTP 6 digit, dan password baru (min 6 karakter) wajib diisi.' },
+        {
+          success: false,
+          error: 'Email, 6-digit OTP code, and a new password (min 6 characters) are required.',
+        },
         400
       );
     }
 
     const result = await verifyLoginOtp(email, otp);
     if (!result.valid || !result.userId) {
-      return c.json({ success: false, error: result.reason || 'Kode OTP tidak valid.' }, 401);
+      return c.json({ success: false, error: result.reason || 'Invalid verification code.' }, 401);
     }
 
     const passwordHash = await hashPassword(newPassword);
@@ -448,13 +594,12 @@ authRouter.post('/reset-password', async (c) => {
 
     return c.json({
       success: true,
-      message: 'Password berhasil direset! Silakan masuk dengan password baru Anda.',
+      message: 'Your password has been updated. Please sign in with your new password.',
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Gagal mereset password.';
+    const message = err instanceof Error ? err.message : 'Failed to reset password.';
     return c.json({ success: false, error: message }, 500);
   }
 });
 
 export default authRouter;
-

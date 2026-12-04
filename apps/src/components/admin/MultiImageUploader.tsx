@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ImagePlus, Link2, Star, Trash2 } from 'lucide-react';
-import { MediaUploadButton } from '../ui/MediaUploadButton';
+import { ChevronDown, ChevronUp, ImagePlus, Link2, Trash2, UploadCloud } from 'lucide-react';
+import { MediaPickerModal } from '../ui/MediaPickerModal';
+import { MultiImageGalleryGrid } from './MultiImageGalleryGrid';
 
 interface MultiImageUploaderProps {
   images: string[];
@@ -10,12 +11,12 @@ interface MultiImageUploaderProps {
   folder?: string;
   maxImages?: number;
   label?: string;
+  aspect?: 'square' | 'video';
 }
 
 function normalizeImageUrl(raw: string): string {
   const clean = raw.trim();
   if (!clean) return '';
-  // Convert Google Drive share URLs to direct renderable image URLs
   const fileMatch = clean.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
   if (fileMatch?.[1]) {
     return `https://lh3.googleusercontent.com/d/${fileMatch[1]}`;
@@ -31,10 +32,13 @@ export function MultiImageUploader({
   images,
   onChange,
   folder = 'babyshalls/products',
-  maxImages = 6,
-  label = 'Gambar',
+  maxImages = 8,
+  label = 'Images',
+  aspect = 'square',
 }: MultiImageUploaderProps) {
   const [manualUrl, setManualUrl] = useState('');
+  const [showUrlDrawer, setShowUrlDrawer] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   const handleAddUrl = (url: string) => {
     const clean = normalizeImageUrl(url);
@@ -57,27 +61,99 @@ export function MultiImageUploader({
     onChange([selected, ...images.filter((_, idx) => idx !== index)]);
   };
 
+  const handleMove = (index: number, dir: -1 | 1) => {
+    const target = index + dir;
+    if (target < 0 || target >= images.length) return;
+    const next = [...images];
+    const current = next[index];
+    next[index] = next[target];
+    next[target] = current;
+    onChange(next);
+  };
+
   const canAddMore = maxImages === 1 || images.length < maxImages;
 
   return (
-    <div className="space-y-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs font-bold text-[#502E1E]">
-          {label} ({images.length}/{maxImages})
-        </span>
-        {canAddMore && (
-          <MediaUploadButton
-            folder={folder}
-            buttonLabel={maxImages === 1 && images.length > 0 ? 'Ganti Gambar (WebP)' : 'Upload Gambar (WebP)'}
-            onUploaded={(url: string) => handleAddUrl(url)}
-          />
-        )}
-      </div>
+    <div className="space-y-3">
+      {maxImages === 1 ? (
+        <div className="space-y-2.5">
+          {images.length > 0 ? (
+            <div
+              className={`relative group rounded-md overflow-hidden border border-[#E6D2C0] bg-[#FFFBF5] ${
+                aspect === 'video' ? 'aspect-video max-h-[240px] w-full' : 'w-44 aspect-square'
+              }`}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={images[0]} alt={label} className="w-full h-full object-cover" />
+              <div className="absolute inset-0 bg-[#4A2A1C]/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPickerOpen(true)}
+                  className="h-8 px-3 rounded-md bg-white text-[#4A2A1C] hover:text-[#B05A26] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <UploadCloud className="w-3.5 h-3.5 text-[#B05A26]" />
+                  <span>Replace Banner</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleRemove(0)}
+                  aria-label="Remove image"
+                  className="h-8 px-2.5 rounded-md bg-white text-[#C0392B] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setPickerOpen(true)}
+              className={`w-full rounded-md border-2 border-dashed border-[#E6D2C0] hover:border-[#B05A26] bg-[#FFFBF5] hover:bg-[#FFF6EA] flex flex-col items-center justify-center gap-1.5 text-center p-6 transition-colors cursor-pointer ${
+                aspect === 'video' ? 'min-h-[160px]' : 'min-h-[120px]'
+              }`}
+            >
+              <UploadCloud className="w-6 h-6 text-[#B05A26]" />
+              <span className="text-xs font-semibold text-[#4A2A1C]">
+                Upload {label} (WebP Auto-Compressed)
+              </span>
+              <span className="text-[11px] text-[#7A5644]">
+                Click to select image from device, Google Drive, or paste URL
+              </span>
+            </button>
+          )}
+        </div>
+      ) : (
+        <MultiImageGalleryGrid
+          images={images}
+          maxImages={maxImages}
+          onOpenPicker={() => setPickerOpen(true)}
+          onMove={handleMove}
+          onSetPrimary={handleSetPrimary}
+          onRemove={handleRemove}
+        />
+      )}
 
       {canAddMore && (
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+          <span className="text-[11px] text-[#7A5644]">
+            {images.length}/{maxImages} uploaded · First image serves as the main storefront cover
+          </span>
+          <button
+            type="button"
+            onClick={() => setShowUrlDrawer((prev) => !prev)}
+            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#B05A26] hover:underline cursor-pointer"
+          >
+            <Link2 className="w-3 h-3" />
+            <span>Add via URL / Google Drive</span>
+            {showUrlDrawer ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+          </button>
+        </div>
+      )}
+
+      {canAddMore && showUrlDrawer && (
+        <div className="flex gap-2 p-2.5 rounded-md bg-[#FFFBF5] border border-[#F2E4D6]">
           <div className="relative flex-1">
-            <Link2 className="w-3.5 h-3.5 text-[#6B3F2A]/60 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Link2 className="w-3.5 h-3.5 text-[#7A5644] absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={manualUrl}
@@ -89,8 +165,8 @@ export function MultiImageUploader({
                   setManualUrl('');
                 }
               }}
-              placeholder="Atau tempel URL gambar / link share Google Drive..."
-              className="w-full h-[38px] pl-8 pr-3 text-xs bg-[#F8FAFC] border border-[#E5E7EB] rounded-xl focus:outline-none focus:border-[#D9744A]"
+              placeholder="Paste image URL or Google Drive share link..."
+              className="w-full h-9 pl-8 pr-3 text-xs bg-white border border-[#E6D2C0] rounded-md text-[#4A2A1C] placeholder-[#C9B3A5] focus:outline-none focus:border-[#B05A26]"
             />
           </div>
           <button
@@ -99,52 +175,20 @@ export function MultiImageUploader({
               handleAddUrl(manualUrl);
               setManualUrl('');
             }}
-            className="h-[38px] px-3.5 rounded-xl bg-[#FCF6EC] border border-[#EBDCCB] text-xs font-bold text-[#502E1E] hover:bg-[#F5E9D9] inline-flex items-center gap-1 cursor-pointer"
+            className="h-9 px-3.5 rounded-md bg-white border border-[#E6D2C0] text-xs font-semibold text-[#4A2A1C] hover:border-[#B05A26] hover:text-[#B05A26] inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
           >
-            <ImagePlus className="w-3.5 h-3.5 text-[#D9744A]" /> Tambah URL
+            <ImagePlus className="w-3.5 h-3.5 text-[#B05A26]" />
+            <span>Add URL</span>
           </button>
         </div>
       )}
 
-      {images.length > 0 && (
-        <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5 pt-1">
-          {images.map((url, idx) => (
-            <div
-              key={`${url}-${idx}`}
-              className={`relative group aspect-square rounded-xl overflow-hidden border bg-[#F8FAFC] ${idx === 0 ? 'border-[#D9744A] ring-2 ring-[#D9744A]/20' : 'border-[#E5E7EB]'
-                }`}
-            >
-              <img src={url} alt={`Preview ${idx + 1}`} className="w-full h-full object-cover" />
-              {idx === 0 && maxImages > 1 && (
-                <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-[#D9744A] text-white text-[9px] font-bold">
-                  Utama
-                </span>
-              )}
-              <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5">
-                {idx > 0 && maxImages > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => handleSetPrimary(idx)}
-                    title="Jadikan gambar utama"
-                    className="w-7 h-7 rounded-full bg-white text-[#D9744A] flex items-center justify-center cursor-pointer"
-                  >
-                    <Star className="w-3.5 h-3.5" />
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => handleRemove(idx)}
-                  title="Hapus gambar"
-                  className="w-7 h-7 rounded-full bg-white text-red-600 flex items-center justify-center cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+      <MediaPickerModal
+        isOpen={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        onUploaded={handleAddUrl}
+        folder={folder}
+      />
     </div>
   );
 }
-

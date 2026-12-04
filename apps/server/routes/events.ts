@@ -20,13 +20,6 @@ const registerEventSchema = z.object({
   unitPrice: z.coerce.number().min(0).optional(),
 });
 
-function randomHex3Bytes(): string {
-  return Array.from(crypto.getRandomValues(new Uint8Array(3)))
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('')
-    .toUpperCase();
-}
-
 eventsRouter.get('/', async (c) => {
   try {
     const events = await prisma.event.findMany({
@@ -34,16 +27,10 @@ eventsRouter.get('/', async (c) => {
       orderBy: { eventDate: 'asc' },
     });
 
-    const enriched = await Promise.all(
-      events.map(async (ev) => {
-        let shortCode = ev.shortCode;
-        if (!shortCode) {
-          shortCode = randomHex3Bytes();
-          await prisma.event.update({ where: { id: ev.id }, data: { shortCode } }).catch(() => null);
-        }
-        return { ...ev, shortCode, price: Number(ev.price) };
-      })
-    );
+    const enriched = events.map((ev) => ({
+      ...ev,
+      price: Number(ev.price),
+    }));
 
     return c.json(
       { success: true, data: enriched },
@@ -51,27 +38,7 @@ eventsRouter.get('/', async (c) => {
       { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600' }
     );
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Gagal memuat daftar event.';
-    return c.json({ success: false, error: message }, 500);
-  }
-});
-
-eventsRouter.get('/short/:code', async (c) => {
-  const code = (c.req.param('code') || '').trim();
-  try {
-    const event = await prisma.event.findFirst({
-      where: { shortCode: { equals: code, mode: 'insensitive' } },
-    });
-    if (!event) {
-      return c.json({ success: false, error: 'Shortlink workshop tidak ditemukan.', code: 'NOT_FOUND' }, 404);
-    }
-    return c.json(
-      { success: true, data: { ...event, price: Number(event.price) } },
-      200,
-      { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600' }
-    );
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Gagal memuat shortlink workshop.';
+    const message = err instanceof Error ? err.message : 'Failed to load events.';
     return c.json({ success: false, error: message }, 500);
   }
 });
@@ -96,9 +63,9 @@ eventsRouter.get('/:idOrSlug', async (c) => {
             title: staticEvent.title,
             slug: staticEvent.id,
             category: staticEvent.category || 'Workshop',
-            description: staticEvent.description || 'Workshop edukatif anak BabyShalls Malang.',
+            description: staticEvent.description || 'Curated children workshop at BabyShalls Malang.',
             eventDate: new Date('2026-12-06T03:00:00.000Z'),
-            timeString: staticEvent.time || '10.00 - 12.00 WIB',
+            timeString: staticEvent.time || '10:00 - 12:00 WIB',
             location: staticEvent.location || 'BabyShalls Malang',
             bannerImage: staticEvent.image || '/images/events/event-workshop-alam.png',
             price: staticEvent.price || 0,
@@ -111,24 +78,18 @@ eventsRouter.get('/:idOrSlug', async (c) => {
 
     if (!event) {
       return c.json(
-        { success: false, error: 'Event workshop tidak ditemukan.', code: 'NOT_FOUND' },
+        { success: false, error: 'Workshop event not found.', code: 'NOT_FOUND' },
         404
       );
     }
 
-    let shortCode = event.shortCode;
-    if (!shortCode) {
-      shortCode = randomHex3Bytes();
-      await prisma.event.update({ where: { id: event.id }, data: { shortCode } }).catch(() => null);
-    }
-
     return c.json(
-      { success: true, data: { ...event, shortCode, price: Number(event.price) } },
+      { success: true, data: { ...event, price: Number(event.price) } },
       200,
       { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600' }
     );
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Gagal memuat detail workshop.';
+    const message = err instanceof Error ? err.message : 'Failed to load workshop details.';
     return c.json({ success: false, error: message }, 500);
   }
 });

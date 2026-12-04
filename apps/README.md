@@ -1,36 +1,28 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# BabyShalls Monolith Application (`apps/`)
 
-## Getting Started
+Unified **Next.js 16 (App Router, React 19, Turbopack) + Embedded Hono REST API (`/api/[[...route]]`) + Prisma 7 PostgreSQL + Redis/Upstash** application.
 
-First, run the development server:
+## Quick Commands (run inside `apps/`)
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+```powershell
+npm run dev              # Start Next.js storefront + embedded Hono API on http://localhost:3000
+npm run check:ui         # Verify BabyShalls anti-slop UI guardrails across all .tsx files
+npm run typecheck        # Run tsc --noEmit (must exit 0)
+npm run lint             # Run ESLint (must exit 0 with 0 errors and 0 warnings)
+npm run build            # Build production standalone bundle
+npm run test:idempotency # Idempotency store & replay tests
+npm run test:checkout    # Midtrans signature, Malang shipping & stock atomicity tests
+npm run test:admin       # Zod schemas, SSRF/XSS/CSV validation tests
+npm run test:mailer      # HTML receipt & email template tests
+npm run test:shipping    # Malang origin & shipping region backup tests
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Architecture & Coding Standards
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+All code edits in `apps/app/` and `apps/src/` MUST follow:
+- [`../AGENTS.md`](../AGENTS.md) — Workspace rules & anti-bias guardrails
+- [`../docs/FRONTEND_ARCHITECTURE_GUIDE.md`](../docs/FRONTEND_ARCHITECTURE_GUIDE.md) — Feature-based structure (`<= 250` lines/file), 4-layer `services/` + TanStack Query v5 (`queryKeys`), React 19 hook rules
+- [`../docs/DESIGN.md`](../docs/DESIGN.md) `v5.1` & [`app/globals.css`](./app/globals.css) — Color palette (`#FFF6EA`, `#FFFBF5`, `#FFFFFF`, `#B05A26`, `#4A2A1C`), `Quicksand` + `Poppins`
+- `.agents/skills/babyshalls-architecture-standards/SKILL.md` & `.agents/skills/babyshalls-ui-guardrails/SKILL.md`
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+> If you add or remove packages in `apps/package.json`, run `npm install --package-lock-only --prefix apps` from the repo root so CI `npm ci --prefix apps` remains in sync.

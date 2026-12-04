@@ -1,7 +1,8 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { apiClient } from '../lib/axios';
+import { queryKeys } from '../lib/query-keys';
+import { fetchPublicCms } from '../services/cms.service';
 
 export interface HeroSlideCms {
   id: number;
@@ -101,12 +102,9 @@ export const DEFAULT_CMS_VALUES: Record<string, string> = {
 
 export function usePublicCms() {
   return useQuery<Record<string, string>>({
-    queryKey: ['public-cms'],
+    queryKey: queryKeys.cms.public,
     staleTime: 60_000,
-    queryFn: async () => {
-      const res = await apiClient.get<{ success: boolean; data: Record<string, string> }>('/cms');
-      return res.data.data || {};
-    },
+    queryFn: fetchPublicCms,
   });
 }
 
@@ -122,4 +120,3 @@ export function parseHeroSlides(rawJson?: string): HeroSlideCms[] {
   }
   return DEFAULT_HERO_SLIDES;
 }
-

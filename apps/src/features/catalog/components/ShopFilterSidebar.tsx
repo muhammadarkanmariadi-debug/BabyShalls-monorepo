@@ -14,11 +14,6 @@ interface ShopFilterSidebarProps {
   categoryOptions: readonly string[];
   activeCategory: string;
   onSelectCategory: (cat: string) => void;
-  subCategories: string[];
-  activeSubcategory: string;
-  onSelectSubcategory: (sub: string) => void;
-  showAllSubcategories: boolean;
-  onToggleShowAllSubcategories: () => void;
   conditionOptions: string[];
   selectedCondition: string;
   onSelectCondition: (cond: string) => void;
@@ -44,11 +39,6 @@ export const ShopFilterSidebar: React.FC<ShopFilterSidebarProps> = ({
   categoryOptions,
   activeCategory,
   onSelectCategory,
-  subCategories,
-  activeSubcategory,
-  onSelectSubcategory,
-  showAllSubcategories,
-  onToggleShowAllSubcategories,
   conditionOptions,
   selectedCondition,
   onSelectCondition,
@@ -144,43 +134,6 @@ export const ShopFilterSidebar: React.FC<ShopFilterSidebarProps> = ({
             ))}
           </div>
         </div>
-
-        {/* Filter: Sub-Kategori */}
-        {activeCategory !== 'All Categories' && subCategories.length > 1 && (
-          <div className="flex flex-col gap-3">
-            <h4 className="text-[15px] font-semibold text-[#4A2A1C]">
-              Sub-Category ({activeCategory})
-            </h4>
-            <div className="flex flex-col gap-2">
-              {(showAllSubcategories ? subCategories : subCategories.slice(0, 5)).map((sub) => (
-                <label
-                  key={sub}
-                  className="flex items-center gap-2.5 text-sm text-[#4A2A1C] cursor-pointer group"
-                >
-                  <input
-                    type="radio"
-                    name="subcategory_filter"
-                    checked={activeSubcategory === sub}
-                    onChange={() => onSelectSubcategory(sub)}
-                    className="w-4 h-4 text-[#B05A26] border-[#C9B3A5] focus:ring-[#B05A26]"
-                  />
-                  <span className="group-hover:text-[#B05A26] transition-colors">{sub}</span>
-                </label>
-              ))}
-            </div>
-            {subCategories.length > 5 && (
-              <button
-                type="button"
-                onClick={onToggleShowAllSubcategories}
-                className="text-xs font-semibold text-[#B05A26] hover:underline text-left cursor-pointer"
-              >
-                {showAllSubcategories
-                  ? 'Show less'
-                  : `View more (+${subCategories.length - 5})`}
-              </button>
-            )}
-          </div>
-        )}
 
         {/* Filter: Condition */}
         <div className="flex flex-col gap-3">

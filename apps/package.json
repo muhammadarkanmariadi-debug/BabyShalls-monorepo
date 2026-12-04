@@ -11,6 +11,9 @@
     "check:ui": "node scripts/check-ui-guardrails.mjs",
     "test:idempotency": "tsx --test server/lib/__tests__/idempotency.test.ts",
     "test:checkout": "tsx --test server/lib/__tests__/checkout-hardening.test.ts",
+    "test:admin": "tsx --test server/lib/__tests__/admin-validation.test.ts",
+    "test:mailer": "tsx --test server/lib/__tests__/mailer-receipt.test.ts",
+    "test:shipping": "tsx --test server/lib/__tests__/shipping-regions.test.ts",
     "test:sprint2": "tsx --test server/lib/__tests__/account-sprint2.test.ts",
     "test:sprint2:events": "tsx --test server/lib/__tests__/events-bookrequests-sprint2.test.ts",
     "test:sprint2:info": "tsx --test server/lib/__tests__/storefront-info-sprint2.test.ts",
@@ -19,7 +22,10 @@
     "cf:deploy": "opennextjs-cloudflare deploy",
     "prisma:generate": "prisma generate",
     "prisma:push": "prisma db push",
-    "prisma:seed": "tsx --env-file=.env.local prisma/seed.ts"
+    "prisma:seed": "tsx --env-file=.env.local prisma/seed.ts",
+    "regions:sync": "tsx --env-file=.env.local scripts/sync-shipping-regions.ts --mode=sync",
+    "regions:seed": "tsx --env-file=.env.local scripts/sync-shipping-regions.ts --mode=seed",
+    "regions:backup": "tsx --env-file=.env.local scripts/sync-shipping-regions.ts --mode=backup"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.1",
@@ -53,8 +59,7 @@
     "react-hot-toast": "^2.6.1",
     "recharts": "^3.10.1",
     "tailwind-merge": "^3.7.0",
-    "zod": "^4.6.7",
-    "zustand": "^5.1.0"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",

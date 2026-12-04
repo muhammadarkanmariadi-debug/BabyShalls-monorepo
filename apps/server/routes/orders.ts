@@ -1,10 +1,11 @@
 import { Hono } from 'hono';
-import { DiscountType, OrderStatus, Prisma, Role } from '@/server/generated/prisma/client';
+import { OrderStatus, Prisma, Role } from '@/server/generated/prisma/client';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { createMidtransSnapTransaction, verifyMidtransSignature } from '../lib/midtrans';
 import { sendOrderReceiptEmail } from '../lib/mailer';
 import { defaultIdempotencyStore } from '../lib/idempotency-store';
+import { calculateCouponDiscount, resolveEffectiveUnitPrice } from '../lib/order-pricing';
 import {
   resolveAuthoritativeShippingCost,
   ShippingResolutionError,
@@ -206,7 +207,14 @@ ordersRouter.post('/', requireAuth, async (c) => {
 
       const canonicalItemsMap = new Map<
         string,
-        { productId: string; name: string; price: number; weight: number; quantity: number }
+        {
+          productId: string;
+          name: string;
+          price: number;
+          originalPrice: number | null;
+          weight: number;
+          quantity: number;
+        }
       >();
 
       for (const [reqId, qty] of requestedQtyMap.entries()) {
@@ -239,17 +247,30 @@ ordersRouter.post('/', requireAuth, async (c) => {
           productId: dbProd.id,
           name: dbProd.name,
           price: Number(dbProd.price),
+          originalPrice: dbProd.originalPrice !== null ? Number(dbProd.originalPrice) : null,
           weight: Math.max(1, dbProd.weight || 300),
           quantity: mergedQty,
         });
       }
 
-      // Deterministic sort order by productId prevents lock-ordering deadlocks under concurrency
-      const sortedItems = Array.from(canonicalItemsMap.values()).sort((a, b) =>
-        a.productId.localeCompare(b.productId)
-      );
+      const normalizedCouponCode = couponCode ? couponCode.trim().toUpperCase() : null;
+      const hasPromoCode = Boolean(normalizedCouponCode);
 
-      const totalAmount = sortedItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
+      // Deterministic sort order by productId prevents lock-ordering deadlocks under concurrency
+      const sortedItems = Array.from(canonicalItemsMap.values())
+        .map((it) => ({
+          ...it,
+          effectivePrice: resolveEffectiveUnitPrice(
+            { price: it.price, originalPrice: it.originalPrice },
+            hasPromoCode
+          ),
+        }))
+        .sort((a, b) => a.productId.localeCompare(b.productId));
+
+      const totalAmount = sortedItems.reduce(
+        (sum, item) => sum + item.effectivePrice * item.quantity,
+        0
+      );
       const totalWeightGrams = sortedItems.reduce(
         (sum, item) => sum + item.weight * item.quantity,
         0
@@ -280,7 +301,6 @@ ordersRouter.post('/', requireAuth, async (c) => {
         throw shipErr;
       }
 
-      const normalizedCouponCode = couponCode ? couponCode.trim().toUpperCase() : null;
       const isGift = parsed.data.isGift ?? shippingAddress.isGift ?? false;
       const giftNote = (parsed.data.giftNote ?? shippingAddress.giftNote ?? '').trim();
       const orderNotes = (parsed.data.orderNotes ?? shippingAddress.orderNotes ?? '').trim();
@@ -415,15 +435,13 @@ ordersRouter.post('/', requireAuth, async (c) => {
               const val = Number(coupon.discountValue);
               const maxDiscount = coupon.maxDiscount !== null ? Number(coupon.maxDiscount) : null;
 
-              if (coupon.discountType === DiscountType.PERCENTAGE) {
-                const raw = Math.round((totalAmount * val) / 100);
-                const capped = maxDiscount !== null ? Math.min(raw, maxDiscount) : raw;
-                discountAmount = Math.min(capped, totalAmount);
-              } else if (coupon.discountType === DiscountType.SHIPPING_SUBSIDY) {
-                discountAmount = Math.min(val, authoritativeShipping.shippingCost);
-              } else {
-                discountAmount = Math.min(val, totalAmount);
-              }
+              discountAmount = calculateCouponDiscount({
+                discountType: coupon.discountType,
+                discountValue: val,
+                maxDiscount,
+                subtotal: totalAmount,
+                shippingCost: authoritativeShipping.shippingCost,
+              });
               appliedCode = coupon.code;
             }
 
@@ -452,7 +470,7 @@ ordersRouter.post('/', requireAuth, async (c) => {
                 items: {
                   create: sortedItems.map((it) => ({
                     productId: it.productId,
-                    price: it.price,
+                    price: it.effectivePrice,
                     quantity: it.quantity,
                   })),
                 },
@@ -555,7 +573,7 @@ ordersRouter.post('/', requireAuth, async (c) => {
               name: string;
             }> = sortedItems.map((it) => ({
               id: it.productId.slice(0, 50),
-              price: Math.round(it.price),
+              price: Math.round(it.effectivePrice),
               quantity: it.quantity,
               name: it.name.slice(0, 50),
             }));
@@ -620,14 +638,17 @@ ordersRouter.post('/', requireAuth, async (c) => {
           items: sortedItems.map((it) => ({
             name: it.name,
             quantity: it.quantity,
-            price: it.price,
+            price: it.effectivePrice,
           })),
           subtotal: totalAmount,
           discountAmount,
+          couponCode: createdOrder.couponCode ?? null,
           shippingCost: authoritativeShipping.shippingCost,
           totalAmount: grandTotal,
           shippingCourier: authoritativeShipping.courierCode,
           shippingService: authoritativeShipping.courierService,
+          paymentMethod: grandTotal === 0 ? 'Free / Fully Discounted' : 'Midtrans Payment Gateway',
+          orderDate: createdOrder.createdAt,
           shippingAddress: `${shippingAddress.address}, ${shippingAddress.city} ${shippingAddress.postalCode || ''}`.trim(),
         });
       }
@@ -971,10 +992,13 @@ ordersRouter.post('/midtrans-webhook', async (c) => {
           })),
           subtotal: Number(paidOrder.totalAmount),
           discountAmount: Number(paidOrder.discountAmount),
+          couponCode: paidOrder.couponCode,
           shippingCost: Number(paidOrder.shippingCost),
           totalAmount: Number(paidOrder.grandTotal),
           shippingCourier: paidOrder.courierCode,
           shippingService: paidOrder.courierService,
+          paymentMethod: paidOrder.paymentMethod || 'Midtrans Payment Gateway',
+          orderDate: paidOrder.paidAt || paidOrder.createdAt,
           shippingAddress: [addr.address, addr.city, addr.postalCode].filter(Boolean).join(', '),
         });
       }

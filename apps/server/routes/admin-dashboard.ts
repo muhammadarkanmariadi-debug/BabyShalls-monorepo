@@ -1,225 +1,377 @@
 import { Hono } from 'hono';
-import { AgeGroup, OrderStatus, ProductCondition } from '@/server/generated/prisma/client';
+import { OrderStatus, Prisma } from '@/server/generated/prisma/client';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { delCacheByPattern } from '../lib/redis';
-import { sendEmail } from '../lib/mailer';
+import { dispatchBroadcastToSubscribers } from '../lib/broadcast';
 import { requireAdmin, requireAuth, type AuthVariables } from '../middleware/auth';
 import { cancelOrderAndRestoreInventory } from './orders';
+import {
+  adminBookRequestUpdateSchema,
+  adminBroadcastSchema,
+  adminOrderStatusSchema,
+  adminOrderWaybillSchema,
+  adminProductCreateSchema,
+  adminProductUpdateSchema,
+  formatZodFieldErrors,
+  sanitizeBroadcastHtml,
+} from '../lib/admin-validation';
 
 const adminDashboardRouter = new Hono<{ Variables: AuthVariables }>();
 adminDashboardRouter.use('*', requireAuth, requireAdmin);
 
-const productSchema = z.object({
-  name: z.string().trim().min(2).max(200),
-  slug: z.string().trim().min(2).max(200).optional(),
-  sku: z.string().trim().max(100).optional().nullable(),
-  description: z.string().trim().min(2),
-  price: z.coerce.number().min(0),
-  originalPrice: z.coerce.number().min(0).optional().nullable(),
-  authorOrBrand: z.string().trim().optional().nullable(),
-  condition: z.nativeEnum(ProductCondition).optional().default(ProductCondition.NEW),
-  prelovedGrade: z.string().trim().optional().nullable(),
-  conditionNote: z.string().trim().optional().nullable(),
-  stock: z.coerce.number().int().min(0).default(0),
-  weight: z.coerce.number().int().min(1).default(300),
-  publisher: z.string().trim().optional().nullable(),
-  isbn: z.string().trim().optional().nullable(),
-  pages: z.coerce.number().int().optional().nullable(),
-  ageGroup: z.nativeEnum(AgeGroup).optional().default(AgeGroup.ALL_AGES),
-  category: z.string().trim().min(1),
-  subCategory: z.string().trim().optional().nullable(),
-  images: z.array(z.string().trim()).optional().default([]),
-  isNewArrival: z.boolean().optional().default(false),
-  isBestSeller: z.boolean().optional().default(false),
-});
+function toNullableJson(
+  value: unknown
+): Prisma.InputJsonValue | Prisma.NullableJsonNullValueInput | undefined {
+  if (value === undefined) return undefined;
+  if (value === null) return Prisma.JsonNull;
+  return value as Prisma.InputJsonValue;
+}
+
+function getPrismaErrorCode(err: unknown): string | undefined {
+  if (typeof err === 'object' && err !== null && 'code' in err) {
+    const code = (err as { code?: unknown }).code;
+    return typeof code === 'string' ? code : undefined;
+  }
+  return undefined;
+}
 
 adminDashboardRouter.get('/stats', async (c) => {
-  const paidStatuses: OrderStatus[] = [
-    OrderStatus.PAID,
-    OrderStatus.PROCESSING,
-    OrderStatus.SHIPPED,
-    OrderStatus.COMPLETED,
-  ];
-  const [totalOrders, paidAgg, totalProducts, pendingRequests, totalUsers] = await Promise.all([
-    prisma.order.count(),
-    prisma.order.aggregate({
-      where: { status: { in: paidStatuses } },
-      _sum: { grandTotal: true },
-    }),
-    prisma.product.count(),
-    prisma.bookRequest.count({ where: { status: 'PENDING' } }),
-    prisma.user.count({ where: { role: 'USER' } }),
-  ]);
-
-  return c.json({
-    success: true,
-    data: {
-      totalOrders,
-      totalRevenue: Number(paidAgg._sum.grandTotal || 0),
-      totalProducts,
-      pendingRequests,
-      totalUsers,
-    },
-  });
-});
-
-adminDashboardRouter.get('/orders', async (c) => {
-  const orders = await prisma.order.findMany({
-    include: {
-      user: { select: { name: true, email: true, phone: true } },
-      items: { include: { product: { select: { name: true, slug: true } } } },
-    },
-    orderBy: { createdAt: 'desc' },
-    take: 100,
-  });
-
-  return c.json({
-    success: true,
-    data: orders.map((o) => ({
-      ...o,
-      totalAmount: Number(o.totalAmount),
-      discountAmount: Number(o.discountAmount),
-      shippingCost: Number(o.shippingCost),
-      grandTotal: Number(o.grandTotal),
-      items: o.items.map((it) => ({ ...it, price: Number(it.price) })),
-    })),
-  });
-});
-
-adminDashboardRouter.patch('/orders/:id/waybill', async (c) => {
-  const id = c.req.param('id');
-  const body = (await c.req.json()) as { waybillNumber?: string; courierCode?: string };
-  if (!body.waybillNumber?.trim()) {
-    return c.json({ success: false, error: 'Nomor resi wajib diisi.' }, 400);
-  }
-
-  const updated = await prisma.order.update({
-    where: { id },
-    data: {
-      waybillNumber: body.waybillNumber.trim(),
-      courierCode: body.courierCode?.trim() || undefined,
-      status: OrderStatus.SHIPPED,
-    },
-  });
-
-  return c.json({ success: true, data: updated });
-});
-
-adminDashboardRouter.patch('/orders/:id/status', async (c) => {
-  const id = c.req.param('id');
-  const body = (await c.req.json()) as { status?: OrderStatus };
-  if (!body.status || !Object.values(OrderStatus).includes(body.status)) {
-    return c.json({ success: false, error: 'Invalid order status.' }, 400);
-  }
-
-  const existing = await prisma.order.findUnique({
-    where: { id },
-    select: { id: true, status: true },
-  });
-  if (!existing) {
-    return c.json({ success: false, error: 'Order not found.' }, 404);
-  }
-
-  if (body.status === OrderStatus.CANCELLED) {
-    if (existing.status === OrderStatus.CANCELLED) {
-      const current = await prisma.order.findUnique({ where: { id } });
-      return c.json({ success: true, data: current });
-    }
-
-    const cancellableStatuses: OrderStatus[] = [
-      OrderStatus.PENDING_PAYMENT,
+  try {
+    const paidStatuses: OrderStatus[] = [
       OrderStatus.PAID,
       OrderStatus.PROCESSING,
       OrderStatus.SHIPPED,
       OrderStatus.COMPLETED,
     ];
-    await prisma.$transaction((tx) =>
-      cancelOrderAndRestoreInventory(tx, id, cancellableStatuses)
-    );
-    const updated = await prisma.order.findUnique({ where: { id } });
-    return c.json({ success: true, data: updated });
-  }
+    const [
+      totalOrders,
+      pendingOrdersCount,
+      paidAgg,
+      totalProducts,
+      totalEventRegistrations,
+      totalBookRequests,
+      pendingBookRequests,
+      totalUsers,
+    ] = await Promise.all([
+      prisma.order.count(),
+      prisma.order.count({
+        where: { status: { in: [OrderStatus.PAID, OrderStatus.PROCESSING] } },
+      }),
+      prisma.order.aggregate({
+        where: { status: { in: paidStatuses } },
+        _sum: { grandTotal: true },
+      }),
+      prisma.product.count(),
+      prisma.eventRegistration.count(),
+      prisma.bookRequest.count(),
+      prisma.bookRequest.count({ where: { status: 'PENDING' } }),
+      prisma.user.count({ where: { role: 'USER' } }),
+    ]);
 
-  if (existing.status === OrderStatus.CANCELLED) {
-    return c.json(
-      {
-        success: false,
-        error: 'Cancelled orders cannot be transitioned back to an active status.',
+    return c.json({
+      success: true,
+      data: {
+        totalOrders,
+        pendingOrdersCount,
+        totalRevenue: Number(paidAgg._sum.grandTotal || 0),
+        totalProducts,
+        totalEventRegistrations,
+        totalBookRequests,
+        pendingBookRequests,
+        pendingRequests: pendingBookRequests,
+        totalUsers,
       },
-      400
-    );
+    });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Failed to load dashboard statistics.';
+    return c.json({ success: false, error: message }, 500);
   }
+});
 
-  const updated = await prisma.order.update({
-    where: { id },
-    data: { status: body.status },
-  });
+adminDashboardRouter.get('/orders', async (c) => {
+  try {
+    const orders = await prisma.order.findMany({
+      include: {
+        user: { select: { name: true, email: true, phone: true } },
+        items: {
+          include: {
+            product: {
+              select: { name: true, slug: true, sku: true, condition: true, prelovedGrade: true },
+            },
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 500,
+    });
 
-  return c.json({ success: true, data: updated });
+    return c.json({
+      success: true,
+      data: orders.map((o) => ({
+        ...o,
+        totalAmount: Number(o.totalAmount),
+        discountAmount: Number(o.discountAmount),
+        shippingCost: Number(o.shippingCost),
+        grandTotal: Number(o.grandTotal),
+        items: o.items.map((it) => ({ ...it, price: Number(it.price) })),
+      })),
+    });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Failed to load orders.';
+    return c.json({ success: false, error: message }, 500);
+  }
+});
+
+adminDashboardRouter.patch('/orders/:id/waybill', async (c) => {
+  try {
+    const id = c.req.param('id');
+    const body = await c.req.json();
+    const parsed = adminOrderWaybillSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json(
+        {
+          success: false,
+          error: parsed.error.issues[0]?.message || 'Invalid waybill payload.',
+          code: 'VALIDATION_ERROR',
+          fieldErrors: formatZodFieldErrors(parsed.error),
+        },
+        400
+      );
+    }
+
+    const existing = await prisma.order.findUnique({
+      where: { id },
+      select: { id: true, status: true },
+    });
+    if (!existing) {
+      return c.json({ success: false, error: 'Order not found.' }, 404);
+    }
+    if (existing.status === OrderStatus.CANCELLED) {
+      return c.json(
+        { success: false, error: 'Cannot assign a waybill to a cancelled order.' },
+        400
+      );
+    }
+
+    const updated = await prisma.order.update({
+      where: { id },
+      data: {
+        courierCode: parsed.data.courierCode.toLowerCase(),
+        courierService: parsed.data.courierService || undefined,
+        waybillNumber: parsed.data.waybillNumber.toUpperCase(),
+        status: existing.status === OrderStatus.COMPLETED ? OrderStatus.COMPLETED : OrderStatus.SHIPPED,
+      },
+    });
+
+    return c.json({
+      success: true,
+      data: {
+        ...updated,
+        totalAmount: Number(updated.totalAmount),
+        discountAmount: Number(updated.discountAmount),
+        shippingCost: Number(updated.shippingCost),
+        grandTotal: Number(updated.grandTotal),
+      },
+    });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Failed to update waybill number.';
+    return c.json({ success: false, error: message }, 500);
+  }
+});
+
+adminDashboardRouter.patch('/orders/:id/status', async (c) => {
+  try {
+    const id = c.req.param('id');
+    const body = await c.req.json();
+    const parsed = adminOrderStatusSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json(
+        {
+          success: false,
+          error: parsed.error.issues[0]?.message || 'Invalid order status payload.',
+          code: 'VALIDATION_ERROR',
+          fieldErrors: formatZodFieldErrors(parsed.error),
+        },
+        400
+      );
+    }
+
+    const existing = await prisma.order.findUnique({
+      where: { id },
+      select: { id: true, status: true },
+    });
+    if (!existing) {
+      return c.json({ success: false, error: 'Order not found.' }, 404);
+    }
+
+    if (parsed.data.status === OrderStatus.CANCELLED) {
+      if (existing.status === OrderStatus.CANCELLED) {
+        const current = await prisma.order.findUnique({ where: { id } });
+        return c.json({ success: true, data: current });
+      }
+
+      const cancellableStatuses: OrderStatus[] = [
+        OrderStatus.PENDING_PAYMENT,
+        OrderStatus.PAID,
+        OrderStatus.PROCESSING,
+        OrderStatus.SHIPPED,
+        OrderStatus.COMPLETED,
+      ];
+      await prisma.$transaction((tx) =>
+        cancelOrderAndRestoreInventory(tx, id, cancellableStatuses)
+      );
+      const updated = await prisma.order.findUnique({ where: { id } });
+      return c.json({ success: true, data: updated });
+    }
+
+    if (existing.status === OrderStatus.CANCELLED) {
+      return c.json(
+        {
+          success: false,
+          error: 'Cancelled orders cannot be transitioned back to an active status.',
+        },
+        400
+      );
+    }
+
+    const waybillUpdate =
+      parsed.data.waybillNumber === undefined
+        ? undefined
+        : parsed.data.waybillNumber
+          ? parsed.data.waybillNumber.toUpperCase()
+          : null;
+
+    const updated = await prisma.order.update({
+      where: { id },
+      data: {
+        status: parsed.data.status,
+        ...(waybillUpdate !== undefined ? { waybillNumber: waybillUpdate } : {}),
+      },
+    });
+
+    return c.json({
+      success: true,
+      data: {
+        ...updated,
+        totalAmount: Number(updated.totalAmount),
+        discountAmount: Number(updated.discountAmount),
+        shippingCost: Number(updated.shippingCost),
+        grandTotal: Number(updated.grandTotal),
+      },
+    });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Failed to update order status.';
+    return c.json({ success: false, error: message }, 500);
+  }
 });
 
 adminDashboardRouter.get('/products', async (c) => {
-  const products = await prisma.product.findMany({
-    include: { galleryImages: { orderBy: { sortOrder: 'asc' } } },
-    orderBy: { createdAt: 'desc' },
-  });
+  try {
+    const products = await prisma.product.findMany({
+      include: { galleryImages: { orderBy: { sortOrder: 'asc' } } },
+      orderBy: { createdAt: 'desc' },
+    });
 
-  return c.json({
-    success: true,
-    data: products.map((p) => ({
-      ...p,
-      price: Number(p.price),
-      originalPrice: p.originalPrice !== null ? Number(p.originalPrice) : null,
-    })),
-  });
+    return c.json({
+      success: true,
+      data: products.map((p) => ({
+        ...p,
+        price: Number(p.price),
+        originalPrice: p.originalPrice !== null ? Number(p.originalPrice) : null,
+      })),
+    });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Failed to load products.';
+    return c.json({ success: false, error: message }, 500);
+  }
 });
 
 adminDashboardRouter.get('/products/:id', async (c) => {
-  const id = c.req.param('id');
-  const product = await prisma.product.findUnique({
-    where: { id },
-    include: { galleryImages: { orderBy: { sortOrder: 'asc' } } },
-  });
-  if (!product) return c.json({ success: false, error: 'Produk tidak ditemukan.' }, 404);
-  return c.json({
-    success: true,
-    data: {
-      ...product,
-      price: Number(product.price),
-      originalPrice: product.originalPrice !== null ? Number(product.originalPrice) : null,
-    },
-  });
+  try {
+    const id = c.req.param('id');
+    const product = await prisma.product.findUnique({
+      where: { id },
+      include: { galleryImages: { orderBy: { sortOrder: 'asc' } } },
+    });
+    if (!product) {
+      return c.json({ success: false, error: 'Product not found.' }, 404);
+    }
+    return c.json({
+      success: true,
+      data: {
+        ...product,
+        price: Number(product.price),
+        originalPrice: product.originalPrice !== null ? Number(product.originalPrice) : null,
+      },
+    });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Failed to load product details.';
+    return c.json({ success: false, error: message }, 500);
+  }
 });
 
 adminDashboardRouter.post('/products', async (c) => {
   try {
     const body = await c.req.json();
-    const parsed = productSchema.safeParse(body);
+    const parsed = adminProductCreateSchema.safeParse(body);
     if (!parsed.success) {
       return c.json(
-        { success: false, error: parsed.error.issues[0]?.message || 'Data produk tidak valid.' },
+        {
+          success: false,
+          error: parsed.error.issues[0]?.message || 'Invalid product payload.',
+          code: 'VALIDATION_ERROR',
+          fieldErrors: formatZodFieldErrors(parsed.error),
+        },
         400
       );
     }
 
-    const slug =
-      parsed.data.slug ||
-      parsed.data.name
+    const { dimensions, variants, features, images, condition, stock, description, ...rest } = parsed.data;
+    const baseSlug =
+      rest.slug ||
+      rest.name
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-|-$/g, '') +
-        '-' +
-        Date.now().toString().slice(-4);
+        .replace(/^-|-$/g, '') ||
+      'product';
+    const slug = rest.slug ? baseSlug : `${baseSlug}-${Date.now().toString().slice(-4)}`;
 
     const created = await prisma.product.create({
-      data: { ...parsed.data, slug },
+      data: {
+        ...rest,
+        description: sanitizeBroadcastHtml(description),
+        slug,
+        sku: rest.sku || null,
+        condition,
+        stock: condition === 'PRELOVED' ? 1 : stock,
+        images: (images.length > 0 ? images : ['/images/placeholder-book.jpg']) as Prisma.InputJsonValue,
+        dimensions: toNullableJson(dimensions),
+        variants: toNullableJson(variants),
+        features: toNullableJson(features),
+      },
     });
 
     await delCacheByPattern('products:*');
-    return c.json({ success: true, data: { ...created, price: Number(created.price) } }, 201);
+    return c.json(
+      {
+        success: true,
+        data: {
+          ...created,
+          price: Number(created.price),
+          originalPrice: created.originalPrice !== null ? Number(created.originalPrice) : null,
+        },
+      },
+      201
+    );
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Gagal membuat produk.';
+    if (getPrismaErrorCode(err) === 'P2002') {
+      return c.json(
+        { success: false, error: 'A product with this SKU or slug already exists.', code: 'DUPLICATE_PRODUCT' },
+        409
+      );
+    }
+    const message = err instanceof Error ? err.message : 'Failed to create product.';
     return c.json({ success: false, error: message }, 500);
   }
 });
@@ -228,107 +380,261 @@ adminDashboardRouter.patch('/products/:id', async (c) => {
   try {
     const id = c.req.param('id');
     const body = await c.req.json();
-    const parsed = productSchema.partial().safeParse(body);
+    const parsed = adminProductUpdateSchema.safeParse(body);
     if (!parsed.success) {
-      return c.json({ success: false, error: 'Data pembaruan produk tidak valid.' }, 400);
+      return c.json(
+        {
+          success: false,
+          error: parsed.error.issues[0]?.message || 'Invalid product update payload.',
+          code: 'VALIDATION_ERROR',
+          fieldErrors: formatZodFieldErrors(parsed.error),
+        },
+        400
+      );
     }
+
+    const existing = await prisma.product.findUnique({
+      where: { id },
+      select: { id: true, price: true, condition: true },
+    });
+    if (!existing) {
+      return c.json({ success: false, error: 'Product not found.' }, 404);
+    }
+
+    const nextPrice = parsed.data.price ?? Number(existing.price);
+    if (
+      parsed.data.originalPrice != null &&
+      parsed.data.originalPrice <= nextPrice
+    ) {
+      return c.json(
+        {
+          success: false,
+          error: 'Original price must be greater than selling price.',
+          code: 'VALIDATION_ERROR',
+          fieldErrors: { originalPrice: 'Original price must be greater than selling price.' },
+        },
+        400
+      );
+    }
+
+    const { dimensions, variants, features, images, condition, stock, description, ...rest } = parsed.data;
+    const effectiveCondition = condition ?? existing.condition;
+    const nextStock =
+      stock === undefined
+        ? effectiveCondition === 'PRELOVED' && condition === 'PRELOVED'
+          ? 1
+          : undefined
+        : effectiveCondition === 'PRELOVED'
+          ? 1
+          : stock;
 
     const updated = await prisma.product.update({
       where: { id },
-      data: parsed.data,
+      data: {
+        ...rest,
+        ...(description !== undefined ? { description: sanitizeBroadcastHtml(description) } : {}),
+        ...(rest.sku !== undefined ? { sku: rest.sku || null } : {}),
+        ...(condition !== undefined ? { condition } : {}),
+        ...(nextStock !== undefined ? { stock: nextStock } : {}),
+        ...(images !== undefined ? { images: images as Prisma.InputJsonValue } : {}),
+        ...(dimensions !== undefined ? { dimensions: toNullableJson(dimensions) } : {}),
+        ...(variants !== undefined ? { variants: toNullableJson(variants) } : {}),
+        ...(features !== undefined ? { features: toNullableJson(features) } : {}),
+      },
     });
 
     await delCacheByPattern('products:*');
-    return c.json({ success: true, data: { ...updated, price: Number(updated.price) } });
+    return c.json({
+      success: true,
+      data: {
+        ...updated,
+        price: Number(updated.price),
+        originalPrice: updated.originalPrice !== null ? Number(updated.originalPrice) : null,
+      },
+    });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Gagal memperbarui produk.';
+    const code = getPrismaErrorCode(err);
+    if (code === 'P2002') {
+      return c.json(
+        { success: false, error: 'A product with this SKU or slug already exists.', code: 'DUPLICATE_PRODUCT' },
+        409
+      );
+    }
+    if (code === 'P2025') {
+      return c.json({ success: false, error: 'Product not found.' }, 404);
+    }
+    const message = err instanceof Error ? err.message : 'Failed to update product.';
     return c.json({ success: false, error: message }, 500);
   }
 });
 
 adminDashboardRouter.delete('/products/:id', async (c) => {
-  const id = c.req.param('id');
-  await prisma.product.delete({ where: { id } });
-  await delCacheByPattern('products:*');
-  return c.json({ success: true, message: 'Produk berhasil dihapus.' });
+  try {
+    const id = c.req.param('id');
+    await prisma.product.delete({ where: { id } });
+    await delCacheByPattern('products:*');
+    return c.json({ success: true, message: 'Product deleted successfully.' });
+  } catch (err: unknown) {
+    const code = getPrismaErrorCode(err);
+    if (code === 'P2025') {
+      return c.json({ success: false, error: 'Product not found.' }, 404);
+    }
+    if (code === 'P2003') {
+      return c.json(
+        {
+          success: false,
+          error:
+            'This product cannot be deleted because it is referenced by existing customer orders. Set stock to 0 instead.',
+          code: 'PRODUCT_IN_USE',
+        },
+        409
+      );
+    }
+    const message = err instanceof Error ? err.message : 'Failed to delete product.';
+    return c.json({ success: false, error: message }, 500);
+  }
 });
 
 adminDashboardRouter.get('/book-requests', async (c) => {
-  const rows = await prisma.bookRequest.findMany({ orderBy: { createdAt: 'desc' } });
-  return c.json({ success: true, data: rows });
+  try {
+    const rows = await prisma.bookRequest.findMany({ orderBy: { createdAt: 'desc' } });
+    return c.json({ success: true, data: rows });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Failed to load book requests.';
+    return c.json({ success: false, error: message }, 500);
+  }
 });
 
 adminDashboardRouter.patch('/book-requests/:id', async (c) => {
-  const id = c.req.param('id');
-  const body = (await c.req.json()) as { status?: string; adminNotes?: string };
-  const updated = await prisma.bookRequest.update({
-    where: { id },
-    data: { status: body.status, adminNotes: body.adminNotes },
-  });
-  return c.json({ success: true, data: updated });
+  try {
+    const id = c.req.param('id');
+    const body = await c.req.json();
+    const parsed = adminBookRequestUpdateSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json(
+        {
+          success: false,
+          error: parsed.error.issues[0]?.message || 'Invalid book request update payload.',
+          code: 'VALIDATION_ERROR',
+          fieldErrors: formatZodFieldErrors(parsed.error),
+        },
+        400
+      );
+    }
+
+    const updated = await prisma.bookRequest.update({
+      where: { id },
+      data: {
+        status: parsed.data.status,
+        adminNotes: parsed.data.adminNotes ?? null,
+      },
+    });
+    return c.json({ success: true, data: updated });
+  } catch (err: unknown) {
+    if (getPrismaErrorCode(err) === 'P2025') {
+      return c.json({ success: false, error: 'Book request not found.' }, 404);
+    }
+    const message = err instanceof Error ? err.message : 'Failed to update book request.';
+    return c.json({ success: false, error: message }, 500);
+  }
 });
 
 adminDashboardRouter.get('/cms', async (c) => {
-  const rows = await prisma.siteContent.findMany();
-  return c.json({ success: true, data: Object.fromEntries(rows.map((r) => [r.key, r.value])) });
+  try {
+    const rows = await prisma.siteContent.findMany();
+    return c.json({ success: true, data: Object.fromEntries(rows.map((r) => [r.key, r.value])) });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Failed to load CMS content.';
+    return c.json({ success: false, error: message }, 500);
+  }
 });
 
+const cmsMapSchema = z.record(
+  z.string().trim().min(1).max(120),
+  z.string().max(250000)
+);
+
 adminDashboardRouter.put('/cms', async (c) => {
-  const body = (await c.req.json()) as Record<string, string>;
-  const entries = Object.entries(body || {});
-  await prisma.$transaction(
-    entries.map(([key, value]) =>
-      prisma.siteContent.upsert({
-        where: { key },
-        create: { key, value: String(value ?? '') },
-        update: { value: String(value ?? '') },
-      })
-    )
-  );
-  return c.json({ success: true, message: 'CMS content updated successfully.' });
+  try {
+    const body = await c.req.json();
+    const parsed = cmsMapSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json(
+        { success: false, error: 'Invalid CMS content payload.', code: 'VALIDATION_ERROR' },
+        400
+      );
+    }
+
+    const entries = Object.entries(parsed.data);
+    if (entries.length > 100) {
+      return c.json({ success: false, error: 'Too many CMS keys in a single update.' }, 400);
+    }
+
+    await prisma.$transaction(
+      entries.map(([key, value]) =>
+        prisma.siteContent.upsert({
+          where: { key },
+          create: { key, value },
+          update: { value },
+        })
+      )
+    );
+    return c.json({ success: true, message: 'Website content updated and published successfully.' });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Failed to update CMS content.';
+    return c.json({ success: false, error: message }, 500);
+  }
 });
 
 adminDashboardRouter.get('/broadcasts', async (c) => {
-  const logs = await prisma.broadcastLog.findMany({ orderBy: { createdAt: 'desc' }, take: 50 });
-  return c.json({ success: true, data: logs });
+  try {
+    const logs = await prisma.broadcastLog.findMany({ orderBy: { createdAt: 'desc' }, take: 200 });
+    return c.json({ success: true, data: logs });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Failed to load broadcast logs.';
+    return c.json({ success: false, error: message }, 500);
+  }
 });
 
 adminDashboardRouter.post('/broadcast', async (c) => {
   try {
-    const body = (await c.req.json()) as { subject?: string; html?: string; bodyHtml?: string };
-    const subject = String(body.subject || '').trim();
-    const html = String(body.html || body.bodyHtml || '').trim();
-    if (!subject || !html) {
-      return c.json({ success: false, error: 'Subject dan isi broadcast wajib diisi.' }, 400);
+    const body = await c.req.json();
+    const parsed = adminBroadcastSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json(
+        {
+          success: false,
+          error: parsed.error.issues[0]?.message || 'Subject and message body are required.',
+          code: 'VALIDATION_ERROR',
+          fieldErrors: formatZodFieldErrors(parsed.error),
+        },
+        400
+      );
     }
 
-    const subscribers = await prisma.user.findMany({
-      where: { emailOptIn: true, role: 'USER' },
-      select: { email: true },
-      take: 200,
+    const messageHtml =
+      parsed.data.messageBody || parsed.data.html || parsed.data.bodyHtml || '';
+    const { log, sentCount, recipientCount } = await dispatchBroadcastToSubscribers({
+      type: parsed.data.type,
+      subject: parsed.data.subject,
+      badgeText: parsed.data.badgeText,
+      headline: parsed.data.headline,
+      messageHtml,
+      highlightCode: parsed.data.highlightCode,
+      ctaLabel: 'Browse BabyShalls Catalog',
+      ctaUrl: `${process.env.FRONTEND_URL || 'http://localhost:3000'}/shop`,
     });
 
-    let sentCount = 0;
-    for (const sub of subscribers) {
-      if (!sub.email.endsWith('@guest.babyshalls.local')) {
-        const res = await sendEmail({ to: sub.email, subject, html });
-        if (res.sent || res.previewLogged) sentCount += 1;
-      }
-    }
-
-    const log = await prisma.broadcastLog.create({
-      data: {
-        type: 'CUSTOM',
-        subject,
-        recipientCount: subscribers.length,
-        sentCount,
-        status: 'SENT',
-      },
+    return c.json({
+      success: true,
+      data: log,
+      message:
+        recipientCount === 0
+          ? 'Broadcast saved (no opt-in subscribers found).'
+          : `Email broadcast sent to ${sentCount}/${recipientCount} subscriber(s).`,
     });
-
-    return c.json({ success: true, data: log, message: `Broadcast terkirim ke ${sentCount} penerima.` });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Gagal mengirim broadcast.';
+    const message = err instanceof Error ? err.message : 'Failed to send email broadcast.';
     return c.json({ success: false, error: message }, 500);
   }
 });

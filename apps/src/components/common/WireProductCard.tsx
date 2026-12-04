@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { Product } from '@/types';
 import { useCart } from '@/context/CartContext';
 import { Plus } from 'lucide-react';
+import { formatIDR } from '@/lib/utils';
 
 interface WireProductCardProps {
   product: Product;
@@ -27,11 +28,6 @@ export const WireProductCard: React.FC<WireProductCardProps> = ({
     if (isOutOfStock) return;
     addToCart(product, 1);
     showToast(`"${product.title}" added to shopping bag!`);
-  };
-
-  // Format currency
-  const formatRupiah = (num: number) => {
-    return 'Rp' + num.toLocaleString('id-ID');
   };
 
   // Age label mapping
@@ -126,12 +122,12 @@ export const WireProductCard: React.FC<WireProductCardProps> = ({
       {/* Price row */}
       <div className="flex items-baseline gap-1.5 sm:gap-2 mt-auto">
         <span className="text-[15px] sm:text-[18px] font-semibold text-[#4A2A1C]">
-          {formatRupiah(product.price)}
+          {formatIDR(product.price)}
         </span>
 
         {product.originalPrice && (
           <span className="text-[11px] sm:text-[13px] font-normal text-[#C9B3A5] line-through">
-            {formatRupiah(product.originalPrice)}
+            {formatIDR(product.originalPrice)}
           </span>
         )}
       </div>

@@ -18,11 +18,14 @@ export const CampaignBanner: React.FC<CampaignBannerProps> = ({ onShopAllClick }
       style={{ backgroundColor: banner.ageBannerBgColor || '#B05A26' }}
     >
       {banner.ageBannerImage && (
-        <img
-          src={banner.ageBannerImage}
-          alt={banner.ageBannerTitle}
-          className="absolute inset-0 w-full h-full object-cover opacity-20 pointer-events-none"
-        />
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={banner.ageBannerImage}
+            alt={banner.ageBannerTitle}
+            className="absolute inset-0 w-full h-full object-cover opacity-20 pointer-events-none"
+          />
+        </>
       )}
       <div className="relative z-10 max-w-[620px] mx-auto flex flex-col items-center space-y-4">
         {/* Headline */}

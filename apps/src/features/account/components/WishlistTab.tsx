@@ -3,24 +3,22 @@
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Heart, ShoppingBag, Trash2, Loader2 } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { WireProductCard } from '@/components/common/WireProductCard';
 import { useCart } from '@/context/CartContext';
 import { useUpdateAccountWishlist } from '@/hooks/useAccount';
 import type { Product } from '@/types';
-import type { ToastState } from './ToastNotification';
 
 interface WishlistTabProps {
   wishlistIds: string[];
   isLoading: boolean;
   storefrontProducts: Product[];
-  onToast: (toast: ToastState) => void;
 }
 
 export const WishlistTab: React.FC<WishlistTabProps> = ({
   wishlistIds,
   isLoading,
   storefrontProducts,
-  onToast,
 }) => {
   const { addToCart } = useCart();
   const updateWishlistMutation = useUpdateAccountWishlist();
@@ -41,15 +39,9 @@ export const WishlistTab: React.FC<WishlistTabProps> = ({
     );
     try {
       await updateWishlistMutation.mutateAsync(nextIds);
-      onToast({
-        type: 'success',
-        message: `"${product.title}" removed from your wishlist.`,
-      });
+      toast.success(`"${product.title}" removed from your wishlist.`);
     } catch {
-      onToast({
-        type: 'error',
-        message: 'Failed to remove item from wishlist.',
-      });
+      toast.error('Failed to remove item from wishlist.');
     } finally {
       setRemovingId(null);
     }
@@ -59,17 +51,11 @@ export const WishlistTab: React.FC<WishlistTabProps> = ({
     const isOutOfStock =
       product.stock !== undefined ? product.stock <= 0 : product.inStock === false;
     if (isOutOfStock) {
-      onToast({
-        type: 'info',
-        message: `"${product.title}" is currently out of stock.`,
-      });
+      toast(`"${product.title}" is currently out of stock.`);
       return;
     }
     addToCart(product, 1);
-    onToast({
-      type: 'success',
-      message: `"${product.title}" added to your shopping bag!`,
-    });
+    toast.success(`"${product.title}" added to your shopping bag!`);
   };
 
   return (

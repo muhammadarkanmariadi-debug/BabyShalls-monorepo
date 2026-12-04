@@ -17,6 +17,7 @@ interface CheckoutSummaryCardProps {
   couponStatusMsg: string;
   couponErrorMsg: string;
   subtotal: number;
+  productDiscountWaived?: number;
   courierName: string;
   shippingFee: number;
   discountAmount: number;
@@ -38,6 +39,7 @@ export const CheckoutSummaryCard: React.FC<CheckoutSummaryCardProps> = ({
   couponStatusMsg,
   couponErrorMsg,
   subtotal,
+  productDiscountWaived = 0,
   courierName,
   shippingFee,
   discountAmount,
@@ -58,29 +60,38 @@ export const CheckoutSummaryCard: React.FC<CheckoutSummaryCardProps> = ({
         {/* Items Mini-list */}
         <div className="flex flex-col gap-3.5 max-h-72 overflow-y-auto pr-1">
           {items.length > 0 ? (
-            items.map((item) => (
-              <div key={item.product.id} className="flex items-center gap-3">
-                <div className="relative w-14 h-14 bg-[#F0F0F0] rounded-[2px] overflow-hidden shrink-0">
-                  <Image
-                    src={item.product.coverImage || item.product.images?.[0] || '/images/prod-boardbook.jpg'}
-                    alt={item.product.title}
-                    fill
-                    className="object-cover"
-                  />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h4 className="text-xs font-medium text-[#4A2A1C] truncate">
-                    {item.product.title}
-                  </h4>
-                  <span className="text-[11px] text-[#7A5644] block">
-                    {item.quantity} × {formatIDR(item.product.price)}
+            items.map((item) => {
+              const displayUnitPrice =
+                appliedCouponCode &&
+                item.product.originalPrice &&
+                item.product.originalPrice > item.product.price
+                  ? item.product.originalPrice
+                  : item.product.price;
+
+              return (
+                <div key={item.product.id} className="flex items-center gap-3">
+                  <div className="relative w-14 h-14 bg-[#F0F0F0] rounded-[2px] overflow-hidden shrink-0">
+                    <Image
+                      src={item.product.coverImage || item.product.images?.[0] || '/images/prod-boardbook.jpg'}
+                      alt={item.product.title}
+                      fill
+                      className="object-cover"
+                    />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <h4 className="text-xs font-medium text-[#4A2A1C] truncate">
+                      {item.product.title}
+                    </h4>
+                    <span className="text-[11px] text-[#7A5644] block">
+                      {item.quantity} × {formatIDR(displayUnitPrice)}
+                    </span>
+                  </div>
+                  <span className="text-xs font-semibold text-[#4A2A1C] shrink-0">
+                    {formatIDR(displayUnitPrice * item.quantity)}
                   </span>
                 </div>
-                <span className="text-xs font-semibold text-[#4A2A1C] shrink-0">
-                  {formatIDR(item.product.price * item.quantity)}
-                </span>
-              </div>
-            ))
+              );
+            })
           ) : (
             <div className="py-4 text-center space-y-2.5 bg-[#FFFBF5] rounded-[2px] p-3 border border-[#F2E4D6]">
               <p className="text-xs text-[#7A5644]">Your shopping bag is empty.</p>
@@ -138,6 +149,11 @@ export const CheckoutSummaryCard: React.FC<CheckoutSummaryCardProps> = ({
           )}
           {couponErrorMsg && (
             <p className="text-[11px] text-[#C0392B] mt-1">{couponErrorMsg}</p>
+          )}
+          {appliedCouponCode && productDiscountWaived > 0 && (
+            <div className="mt-2 px-3 py-2 bg-[#FFF1C7] border border-[#F7C94B] rounded-[2px] text-[11px] text-[#8A5A00] leading-relaxed">
+              Product discounts do not apply when a promo code is used. Items are calculated at regular price.
+            </div>
           )}
         </div>
 

@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Search, ArrowUpDown } from 'lucide-react';
+import { ArrowUpDown, RotateCcw, Search, X } from 'lucide-react';
 
 export interface FilterOption {
   label: string;
@@ -16,44 +16,67 @@ interface DataTableToolbarProps {
   onFilterChange?: (val: string) => void;
   filterOptions?: FilterOption[];
   filterLabel?: string;
+  secondaryFilterValue?: string;
+  onSecondaryFilterChange?: (val: string) => void;
+  secondaryFilterOptions?: FilterOption[];
+  secondaryFilterLabel?: string;
   sortValue?: string;
   onSortChange?: (val: string) => void;
   sortOptions?: FilterOption[];
+  hasActiveFilters?: boolean;
+  onResetFilters?: () => void;
   rightAction?: React.ReactNode;
 }
 
 export function DataTableToolbar({
   searchValue,
   onSearchChange,
-  searchPlaceholder = 'Search data...',
+  searchPlaceholder = 'Search...',
   filterValue,
   onFilterChange,
   filterOptions,
   filterLabel = 'All',
+  secondaryFilterValue,
+  onSecondaryFilterChange,
+  secondaryFilterOptions,
+  secondaryFilterLabel = 'All',
   sortValue,
   onSortChange,
   sortOptions,
+  hasActiveFilters = false,
+  onResetFilters,
   rightAction,
 }: DataTableToolbarProps) {
   return (
-    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-[#FCF6EC]/70 border border-[#EBDCCB] rounded-2xl p-3">
-      <div className="flex flex-col sm:flex-row flex-1 items-stretch sm:items-center gap-2.5">
+    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-[#FFFBF5] border border-[#F2E4D6] rounded-md p-3">
+      <div className="flex flex-wrap flex-1 items-center gap-2">
         <div className="relative flex-1 min-w-[200px]">
-          <Search className="w-4 h-4 text-[#6B3F2A]/70 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[#7A5644] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={searchValue}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder={searchPlaceholder}
-            className="w-full h-[38px] pl-9 pr-3.5 text-xs bg-white border border-[#EBDCCB] rounded-xl focus:outline-none focus:border-[#D9744A]"
+            className="w-full h-9 pl-9 pr-8 text-xs bg-white border border-[#E6D2C0] rounded-md text-[#4A2A1C] placeholder-[#C9B3A5] focus:outline-none focus:border-[#B05A26]"
           />
+          {searchValue && (
+            <button
+              type="button"
+              onClick={() => onSearchChange('')}
+              aria-label="Clear search"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#7A5644] hover:text-[#4A2A1C] cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
 
         {filterOptions && onFilterChange && (
           <select
             value={filterValue}
             onChange={(e) => onFilterChange(e.target.value)}
-            className="h-[38px] px-3 text-xs font-semibold bg-white border border-[#EBDCCB] rounded-xl text-[#502E1E] focus:outline-none focus:border-[#D9744A]"
+            aria-label={filterLabel}
+            className="h-9 px-3 text-xs font-semibold bg-white border border-[#E6D2C0] rounded-md text-[#4A2A1C] focus:outline-none focus:border-[#B05A26]"
           >
             <option value="ALL">{filterLabel}</option>
             {filterOptions.map((opt) => (
@@ -64,13 +87,30 @@ export function DataTableToolbar({
           </select>
         )}
 
+        {secondaryFilterOptions && onSecondaryFilterChange && (
+          <select
+            value={secondaryFilterValue}
+            onChange={(e) => onSecondaryFilterChange(e.target.value)}
+            aria-label={secondaryFilterLabel}
+            className="h-9 px-3 text-xs font-semibold bg-white border border-[#E6D2C0] rounded-md text-[#4A2A1C] focus:outline-none focus:border-[#B05A26]"
+          >
+            <option value="ALL">{secondaryFilterLabel}</option>
+            {secondaryFilterOptions.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        )}
+
         {sortOptions && onSortChange && (
           <div className="relative flex items-center">
-            <ArrowUpDown className="w-3.5 h-3.5 text-[#6B3F2A]/70 absolute left-3 pointer-events-none" />
+            <ArrowUpDown className="w-3.5 h-3.5 text-[#7A5644] absolute left-3 pointer-events-none" />
             <select
               value={sortValue}
               onChange={(e) => onSortChange(e.target.value)}
-              className="h-[38px] pl-8 pr-3 text-xs font-semibold bg-white border border-[#EBDCCB] rounded-xl text-[#502E1E] focus:outline-none focus:border-[#D9744A]"
+              aria-label="Sort results"
+              className="h-9 pl-8 pr-3 text-xs font-semibold bg-white border border-[#E6D2C0] rounded-md text-[#4A2A1C] focus:outline-none focus:border-[#B05A26]"
             >
               {sortOptions.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -80,10 +120,20 @@ export function DataTableToolbar({
             </select>
           </div>
         )}
+
+        {hasActiveFilters && onResetFilters && (
+          <button
+            type="button"
+            onClick={onResetFilters}
+            className="h-9 px-3 rounded-md border border-[#E6D2C0] bg-white hover:bg-[#FFF6EA] text-xs font-semibold text-[#7A5644] hover:text-[#4A2A1C] inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>Reset</span>
+          </button>
+        )}
       </div>
 
-      {rightAction && <div className="shrink-0 flex items-center gap-2">{rightAction}</div>}
+      {rightAction && <div className="shrink-0 flex flex-wrap items-center gap-2">{rightAction}</div>}
     </div>
   );
 }
-

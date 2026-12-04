@@ -1,5 +1,5 @@
 # BabyShalls — Design System & Anti-Slop Guardrails
-**Version:** 5.0 (Single Source of Truth — Synced with `apps/app/globals.css`)  
+**Version:** 5.1 (Single Source of Truth — Synced with `apps/app/globals.css`)  
 **Status:** Master Design Standard  
 **Store Concept:** Curated Children's Bookstore & Educational Wooden Toys Boutique  
 **Location:** Citraland Puncak Tidar Blok HH-26, Kota Malang, Jawa Timur  
@@ -88,7 +88,26 @@ Body, Nav & Forms (`font-sans`)     : Poppins (Regular / Medium / SemiBold)
 
 ---
 
-## 5. Anti-Slop Ban List & Mandatory UX Gate
+## 5. Reusable UI Primitives & Visual Patterns
+
+Always reuse established shared primitives instead of creating duplicate one-off UI:
+- **Storefront Navigation & Commerce**:
+  - `BackButton` (`@/components/common/BackButton`) for back links on catalog, checkout, event registration, and book request pages.
+  - `HampersBanner` (`@/components/home/HampersBanner`) for customizable gifting promo banners.
+  - `WireProductCard` (`@/components/common/WireProductCard`) with `formatIDR` (`@/lib/utils`) for consistent catalog & recommendation cards.
+  - `QueryStateBoundary` (`@/components/ui/QueryStateBoundary`) for uniform loading, error/retry, and empty states.
+  - `FloatingWhatsApp` (`@/components/common/FloatingWhatsApp`) & footer social SVGs use BabyShalls forest `#2A6E37`, terracotta `#B05A26`, and warm brown `#4A2A1C` (avoid off-palette `#25D366` / `#FD5949` / `#111111`).
+- **Notifications & Modal Overlays**:
+  - Always trigger user feedback with `react-hot-toast` (`toast.success` / `toast.error`), never legacy `ToastNotification` components or inline ad-hoc toast divs.
+  - Use warm brown modal/lightbox backdrops (`bg-[#4A2A1C]/40`–`85`), never raw `bg-black/*` classes.
+- **Admin Dashboard Primitives (`@/components/admin/...`)**:
+  - Shell & Navigation: `AdminShell`, `AdminSidebarNav`, `SellerStatusTabs`.
+  - Dialogs & Drawers: `AdminModal`, `AdminDrawer`, `AdminConfirmDialog`.
+  - Tables & Forms: `DataTableToolbar`, `AdminPagination`, `ViewModeToggle`, `AdminField`, `SellerFormRow`, `CurrencyInput`, `FormattedNumberInput`, `SlugInput`, `PhoneInput`, `HighlightsListBuilder`, `RichTextEditor`, `MultiImageUploader`, `MediaPickerModal`, `CsvExportButton`, `CsvImportPreviewModal`.
+
+---
+
+## 6. Anti-Slop Ban List & Mandatory UX Gate
 
 ### Never Do This (Zero Tolerance)
 - **No off-brand Tailwind scales:** `indigo-*`, `purple-*`, `violet-*`, `slate-*`, `zinc-*`, `fuchsia-*`, `cyan-*`, `sky-*`, `emerald-*`, `rose-*`.
@@ -100,4 +119,9 @@ Body, Nav & Forms (`font-sans`)     : Poppins (Regular / Medium / SemiBold)
 ### Every UI Update Must Pass Before Completion
 1. **States:** Loading skeleton/spinner, warm empty state with clear next-step CTA, and actionable error banner/toast.
 2. **Responsiveness:** Zero horizontal overflow on `375px` mobile; minimum `44px` comfortable touch targets on primary actions.
-3. **Automated Guard Check:** Run `npm run check:ui` (from `apps/`) on modified files + `npx tsc --noEmit` + `npm run build` with **0 errors**.
+3. **Automated Guard & Architecture Check:** Run full-repo verification from `apps/` (plus root build):
+   - `npm run check:ui` (0 violations across all `.tsx` files)
+   - `npm run typecheck` (0 TypeScript errors)
+   - `npm run lint` (0 ESLint errors and 0 warnings)
+   - `<= 250` lines per `.tsx` file under `apps/app/` and `apps/src/`
+   - `npm run build` from root (0 errors)

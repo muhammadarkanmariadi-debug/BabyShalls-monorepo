@@ -1,129 +1,128 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { Eye, EyeOff, ArrowLeft, AlertCircle, KeyRound } from 'lucide-react';
-import { ADMIN_TOKEN_STORAGE_KEY, USER_TOKEN_STORAGE_KEY, apiClient } from '@/lib/axios';
-import { AuthResponse, OtpChallengeResponse, useResendOtp, useVerifyOtp } from '@/hooks/useAuth';
+import { AlertCircle, ArrowLeft, Eye, EyeOff, KeyRound, ShieldCheck } from 'lucide-react';
+import { ADMIN_TOKEN_STORAGE_KEY, extractApiError } from '@/lib/axios';
+import { useAdminLogin, useAdminVerifyOtp, useResendOtp } from '@/hooks/useAuth';
 
 export default function AdminLoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState('admin@babyshalls.com');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [infoMessage, setInfoMessage] = useState('');
   const [requiresOtp, setRequiresOtp] = useState(false);
   const [otpCode, setOtpCode] = useState('');
 
-  const verifyOtpMutation = useVerifyOtp();
+  const adminLoginMutation = useAdminLogin();
+  const adminVerifyOtpMutation = useAdminVerifyOtp();
   const resendOtpMutation = useResendOtp();
 
-  const handleSuccessAdminAuth = (authData: AuthResponse) => {
-    if (authData.user?.role !== 'ADMIN') {
-      setErrorMessage('Access denied (403): This account does not have Admin privileges.');
-      return;
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (window.localStorage.getItem(ADMIN_TOKEN_STORAGE_KEY)) {
+      router.replace('/admin');
     }
+  }, [router]);
 
-    if (typeof window !== 'undefined') {
-      window.localStorage.setItem(ADMIN_TOKEN_STORAGE_KEY, authData.token);
-      window.localStorage.removeItem(USER_TOKEN_STORAGE_KEY);
-      window.localStorage.setItem('babyshalls_admin_user', JSON.stringify(authData.user));
-      window.dispatchEvent(new Event('babyshalls-auth-changed'));
-    }
-
-    router.push('/admin');
-  };
+  const isSubmitting =
+    adminLoginMutation.isPending || adminVerifyOtpMutation.isPending || resendOtpMutation.isPending;
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsLoading(true);
     setErrorMessage('');
+    setInfoMessage('');
 
     try {
       if (requiresOtp) {
-        const authData = await verifyOtpMutation.mutateAsync({
+        await adminVerifyOtpMutation.mutateAsync({
           email: email.trim(),
           otp: otpCode.trim(),
         });
-        handleSuccessAdminAuth(authData);
-        setIsLoading(false);
+        router.push('/admin');
         return;
       }
 
-      const response = await apiClient.post<{
-        success: boolean;
-        data: AuthResponse | OtpChallengeResponse;
-      }>('/auth/login', { email: email.trim(), password });
-
-      const payload = response.data?.data;
-      if (!payload) {
-        setErrorMessage('Invalid authentication response.');
-        setIsLoading(false);
-        return;
-      }
+      const payload = await adminLoginMutation.mutateAsync({
+        email: email.trim(),
+        password,
+      });
 
       if ('requiresOtp' in payload && payload.requiresOtp) {
         setRequiresOtp(true);
-        setIsLoading(false);
+        setInfoMessage(`A 6-digit verification code has been sent to ${payload.email}.`);
         return;
       }
 
-      if ('token' in payload) {
-        handleSuccessAdminAuth(payload);
-      }
+      router.push('/admin');
     } catch (apiErr: unknown) {
-      const errObj = apiErr as {
-        response?: { data?: { error?: string; message?: string } };
-        message?: string;
-      };
-      setErrorMessage(
-        errObj?.response?.data?.error ||
-          errObj?.response?.data?.message ||
-          errObj?.message ||
-          'Invalid admin email or password.'
-      );
-    } finally {
-      setIsLoading(false);
+      setErrorMessage(extractApiError(apiErr, 'Invalid administrator email or password.'));
     }
   };
 
   return (
-    <div className="min-h-screen bg-white flex flex-col justify-between font-sans">
-      {/* Top back button */}
-      <div className="p-6">
+    <div className="min-h-screen bg-[#FFF6EA] flex flex-col justify-between font-sans text-[#4A2A1C]">
+      {/* Top Bar */}
+      <div className="px-6 py-5 flex items-center justify-between">
         <Link
           href="/"
-          className="inline-flex items-center gap-2 text-xs font-medium text-[#7A5644] hover:text-[#B05A26] transition-colors"
+          className="inline-flex items-center gap-2 text-xs font-semibold text-[#7A5644] hover:text-[#B05A26] transition-colors"
         >
-          <ArrowLeft size={16} />
-          <span>Back to Store</span>
+          <ArrowLeft size={15} />
+          <span>Back to Storefront</span>
+        </Link>
+
+        <Link
+          href="/login"
+          className="text-xs font-medium text-[#7A5644] hover:text-[#B05A26] transition-colors"
+        >
+          Customer Sign In &rarr;
         </Link>
       </div>
 
-      {/* Main Centered Login Card */}
+      {/* Centered Admin Portal Card */}
       <main className="flex-1 flex items-center justify-center p-4">
-        <div className="w-full max-w-[440px] bg-white border border-[#E6D2C0] rounded-[4px] p-8 sm:p-10 shadow-sm flex flex-col gap-4">
-          <div className="relative w-[62px] h-[56px] mb-1">
-            <Image
-              src="/images/brand/babyshalls-logo.webp"
-              alt="Baby Shall's"
-              fill
-              priority
-              className="object-contain object-left"
-            />
+        <div className="w-full max-w-[440px] bg-white border border-[#E6D2C0] border-t-4 border-t-[#B05A26] rounded-md p-8 sm:p-10 shadow-sm flex flex-col gap-4">
+          <div className="flex items-center justify-between">
+            <div className="relative w-28 h-10">
+              <Image
+                src="/images/brand/babyshalls-logo.webp"
+                alt="Baby Shall's"
+                fill
+                priority
+                sizes="112px"
+                className="object-contain object-left"
+              />
+            </div>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FBE6D8] border border-[#E6D2C0] text-[11px] font-bold text-[#8E431A]">
+              <ShieldCheck size={13} />
+              <span>Admin Portal</span>
+            </span>
           </div>
 
-          <h1 className="text-[28px] sm:text-[32px] font-medium text-[#4A2A1C] leading-[1.25] tracking-[-0.005em]">
-            {requiresOtp ? 'Admin OTP Verification' : 'Admin Sign In'}
-          </h1>
+          <div className="pt-1">
+            <h1 className="font-heading text-2xl sm:text-[28px] font-bold text-[#4A2A1C] leading-tight">
+              {requiresOtp ? 'Admin OTP Verification' : 'Staff Administration Sign In'}
+            </h1>
+            <p className="text-xs text-[#7A5644] mt-1 leading-relaxed">
+              Sign in with your BabyShalls Malang staff credentials to manage orders, inventory, and workshops.
+            </p>
+          </div>
 
           {errorMessage && (
-            <div className="p-3 bg-[#FDF2F2] border border-[#F8B4B4] rounded-[4px] text-xs text-[#C0392B] flex items-center gap-2">
-              <AlertCircle size={14} className="shrink-0" />
+            <div className="p-3 bg-[#FDF0ED] border border-[#F5C2B8] rounded-md text-xs text-[#C0392B] flex items-center gap-2">
+              <AlertCircle size={15} className="shrink-0" />
               <span>{errorMessage}</span>
+            </div>
+          )}
+
+          {infoMessage && (
+            <div className="p-3 bg-[#DDF1E5] border border-[#82BC85] rounded-md text-xs text-[#2A6E37]">
+              {infoMessage}
             </div>
           )}
 
@@ -131,36 +130,40 @@ export default function AdminLoginPage() {
             {!requiresOtp ? (
               <>
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-[13px] font-medium text-[#4A2A1C]">
-                    Email
+                  <label htmlFor="admin-email" className="text-xs font-semibold text-[#4A2A1C]">
+                    Staff Email
                   </label>
                   <input
+                    id="admin-email"
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="admin@babyshalls.com"
+                    autoComplete="username"
                     required
-                    className="w-full px-3.5 py-2.5 bg-white border border-[#E6D2C0] rounded-[4px] text-[14px] text-[#4A2A1C] placeholder-[#C9B3A5] focus:outline-none focus:border-[#B05A26] transition-colors"
+                    className="w-full h-10 px-3.5 bg-white border border-[#E6D2C0] rounded-md text-sm text-[#4A2A1C] placeholder-[#C9B3A5] focus:outline-none focus:border-[#B05A26] transition-colors"
                   />
                 </div>
 
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-[13px] font-medium text-[#4A2A1C]">
+                  <label htmlFor="admin-password" className="text-xs font-semibold text-[#4A2A1C]">
                     Password
                   </label>
                   <div className="relative flex items-center">
                     <input
+                      id="admin-password"
                       type={showPassword ? 'text' : 'password'}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder="••••••••"
+                      placeholder="Enter staff password"
+                      autoComplete="current-password"
                       required
-                      className="w-full px-3.5 py-2.5 pr-10 bg-white border border-[#E6D2C0] rounded-[4px] text-[14px] text-[#4A2A1C] placeholder-[#C9B3A5] focus:outline-none focus:border-[#B05A26] transition-colors"
+                      className="w-full h-10 px-3.5 pr-10 bg-white border border-[#E6D2C0] rounded-md text-sm text-[#4A2A1C] placeholder-[#C9B3A5] focus:outline-none focus:border-[#B05A26] transition-colors"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 text-[#7A5644] hover:text-[#4A2A1C] p-1"
+                      className="absolute right-3 text-[#7A5644] hover:text-[#4A2A1C] p-1 cursor-pointer"
                       aria-label="Toggle password visibility"
                     >
                       {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -170,7 +173,7 @@ export default function AdminLoginPage() {
               </>
             ) : (
               <div className="flex flex-col gap-2">
-                <label className="text-[13px] font-medium text-[#4A2A1C] flex items-center gap-1.5">
+                <label className="text-xs font-semibold text-[#4A2A1C] flex items-center gap-1.5">
                   <KeyRound size={14} className="text-[#B05A26]" />
                   <span>6-Digit OTP Code ({email})</span>
                 </label>
@@ -182,13 +185,13 @@ export default function AdminLoginPage() {
                   onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                   placeholder="123456"
                   required
-                  className="w-full px-3.5 py-2.5 bg-white border border-[#E6D2C0] rounded-[4px] text-[16px] tracking-[0.25em] font-semibold text-[#4A2A1C] focus:outline-none focus:border-[#B05A26] transition-colors"
+                  className="w-full h-11 px-3.5 bg-white border border-[#E6D2C0] rounded-md text-base tracking-[0.25em] font-semibold text-[#4A2A1C] focus:outline-none focus:border-[#B05A26] transition-colors"
                 />
                 <div className="flex items-center justify-between text-xs pt-1">
                   <button
                     type="button"
                     onClick={() => resendOtpMutation.mutate({ email: email.trim() })}
-                    className="text-[#B05A26] hover:underline cursor-pointer"
+                    className="text-[#B05A26] hover:underline cursor-pointer font-medium"
                   >
                     Resend OTP
                   </button>
@@ -208,25 +211,29 @@ export default function AdminLoginPage() {
 
             <button
               type="submit"
-              disabled={isLoading || verifyOtpMutation.isPending}
-              className="w-full mt-2 py-3 px-5 bg-[#B05A26] hover:bg-[#8E431A] text-white text-[16px] font-medium rounded-[2px] transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 shadow-xs"
+              disabled={isSubmitting}
+              className="w-full mt-1 h-11 px-5 bg-[#B05A26] hover:bg-[#8E431A] text-white text-sm font-semibold rounded-md transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
             >
-              {isLoading || verifyOtpMutation.isPending ? (
-                <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+              {isSubmitting ? (
+                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
               ) : (
-                <span>{requiresOtp ? 'Verify OTP' : 'Sign In'}</span>
+                <span>{requiresOtp ? 'Verify & Open Dashboard' : 'Sign In to Admin Portal'}</span>
               )}
             </button>
           </form>
 
-          <p className="text-[13px] text-[#7A5644] text-center mt-1">
-            Restricted to accounts with Admin role.
+          <p className="text-[11px] text-[#7A5644] text-center pt-2 border-t border-[#F2E4D6]">
+            Restricted to authorized BabyShalls Admin accounts. Looking for your customer orders?{' '}
+            <Link href="/login" className="text-[#B05A26] font-semibold hover:underline">
+              Sign in here
+            </Link>
+            .
           </p>
         </div>
       </main>
 
-      <footer className="p-6 text-center text-xs text-[#C9B3A5]">
-        &copy; {new Date().getFullYear()} BabyShalls Malang · Administration Portal
+      <footer className="p-6 text-center text-xs text-[#7A5644]">
+        &copy; {new Date().getFullYear()} BabyShalls Boutique Malang &middot; Administration Portal
       </footer>
     </div>
   );

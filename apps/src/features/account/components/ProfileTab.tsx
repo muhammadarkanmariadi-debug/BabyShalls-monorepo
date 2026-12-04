@@ -1,22 +1,12 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import {
-  Check,
-  Loader2,
-  Mail,
-  Package,
-  MapPin,
-  Calendar,
-  ChevronRight,
-  ShieldCheck,
-} from 'lucide-react';
-import {
-  useUpdateAccountProfile,
-  type AccountProfile,
-} from '@/hooks/useAccount';
-import type { ToastState } from './ToastNotification';
+import React, { useEffect, useState } from 'react';
+import { Check, Loader2, Mail } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { useUpdateAccountProfile, type AccountProfile } from '@/hooks/useAccount';
 import type { AccountTabKey } from './types';
+import { ProfileFamilyFields } from './ProfileFamilyFields';
+import { ProfileSnapshotCard } from './ProfileSnapshotCard';
 
 interface ProfileTabProps {
   profile: AccountProfile | undefined;
@@ -28,7 +18,6 @@ interface ProfileTabProps {
   };
   onOpenEmailModal: () => void;
   onNavigateTab: (tab: AccountTabKey) => void;
-  onToast: (toast: ToastState) => void;
 }
 
 export const ProfileTab: React.FC<ProfileTabProps> = ({
@@ -37,7 +26,6 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
   stats,
   onOpenEmailModal,
   onNavigateTab,
-  onToast,
 }) => {
   const updateProfileMutation = useUpdateAccountProfile();
 
@@ -50,24 +38,27 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
   const [savedBanner, setSavedBanner] = useState(false);
 
   useEffect(() => {
-    if (profile) {
+    if (!profile) return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
       setName(profile.name || '');
       setPhone(profile.phone || '');
       setParentName(profile.parentName || '');
       setChildName(profile.childName || '');
       setChildAge(profile.childAge || '');
       setEmailOptIn(profile.emailOptIn ?? true);
-    }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [profile]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmedName = name.trim();
     if (trimmedName.length < 2) {
-      onToast({
-        type: 'error',
-        message: 'Full name must be at least 2 characters.',
-      });
+      toast.error('Full name must be at least 2 characters.');
       return;
     }
 
@@ -81,16 +72,10 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
         emailOptIn,
       });
       setSavedBanner(true);
-      onToast({
-        type: 'success',
-        message: 'Your profile information has been saved.',
-      });
+      toast.success('Your profile information has been saved.');
       setTimeout(() => setSavedBanner(false), 3000);
     } catch {
-      onToast({
-        type: 'error',
-        message: 'Failed to update profile details. Please try again.',
-      });
+      toast.error('Failed to update profile details. Please try again.');
     }
   };
 
@@ -125,19 +110,13 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
     .join('');
 
   const joinedLabel = profile?.createdAt
-    ? new Date(profile.createdAt).toLocaleDateString('en-US', {
-        month: 'short',
-        year: 'numeric',
-      })
+    ? new Date(profile.createdAt).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
     : null;
 
   return (
     <div className="bg-white border border-[#F2E4D6] rounded-md shadow-xs overflow-hidden">
-      {/* Shopee-Style Card Header */}
       <div className="px-6 py-5 border-b border-[#F2E4D6]">
-        <h1 className="font-heading text-lg font-bold text-[#4A2A1C]">
-          My Profile
-        </h1>
+        <h1 className="font-heading text-lg font-bold text-[#4A2A1C]">My Profile</h1>
         <p className="text-xs text-[#7A5644] mt-0.5">
           Manage and protect your personal and family account information
         </p>
@@ -152,14 +131,9 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
         )}
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* Left 8 Columns: Shopee-Style Aligned Profile Form */}
           <form onSubmit={handleSubmit} className="lg:col-span-8 space-y-5 text-xs">
-            {/* Full Name */}
             <div className="grid grid-cols-1 sm:grid-cols-12 sm:items-center gap-1.5 sm:gap-4">
-              <label
-                htmlFor="profile-name"
-                className="sm:col-span-4 sm:text-right text-[#7A5644] font-medium"
-              >
+              <label htmlFor="profile-name" className="sm:col-span-4 sm:text-right text-[#7A5644] font-medium">
                 Full Name <span className="text-[#C0392B]">*</span>
               </label>
               <div className="sm:col-span-8">
@@ -175,17 +149,12 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
               </div>
             </div>
 
-            {/* Email (Read-only + OTP Change Link) */}
             <div className="grid grid-cols-1 sm:grid-cols-12 sm:items-center gap-1.5 sm:gap-4">
-              <span className="sm:col-span-4 sm:text-right text-[#7A5644] font-medium">
-                Email Address
-              </span>
+              <span className="sm:col-span-4 sm:text-right text-[#7A5644] font-medium">Email Address</span>
               <div className="sm:col-span-8 flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 bg-[#FFFBF5] border border-[#F2E4D6] rounded-md">
                 <div className="flex items-center gap-2 min-w-0">
                   <Mail className="w-3.5 h-3.5 text-[#7A5644] shrink-0" />
-                  <span className="text-[#4A2A1C] font-medium truncate">
-                    {profile?.email || '—'}
-                  </span>
+                  <span className="text-[#4A2A1C] font-medium truncate">{profile?.email || '—'}</span>
                 </div>
                 <button
                   type="button"
@@ -197,12 +166,8 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
               </div>
             </div>
 
-            {/* WhatsApp Number */}
             <div className="grid grid-cols-1 sm:grid-cols-12 sm:items-center gap-1.5 sm:gap-4">
-              <label
-                htmlFor="profile-phone"
-                className="sm:col-span-4 sm:text-right text-[#7A5644] font-medium"
-              >
+              <label htmlFor="profile-phone" className="sm:col-span-4 sm:text-right text-[#7A5644] font-medium">
                 WhatsApp Number
               </label>
               <div className="sm:col-span-8">
@@ -220,82 +185,17 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
               </div>
             </div>
 
-            {/* Family Info Divider */}
-            <div className="pt-2 border-t border-[#F2E4D6]">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-[#B05A26] mb-4">
-                Family &amp; Reading Preferences
-              </p>
+            <ProfileFamilyFields
+              parentName={parentName}
+              onParentNameChange={setParentName}
+              childName={childName}
+              onChildNameChange={setChildName}
+              childAge={childAge}
+              onChildAgeChange={setChildAge}
+              emailOptIn={emailOptIn}
+              onEmailOptInChange={setEmailOptIn}
+            />
 
-              <div className="space-y-4">
-                {/* Parent / Guardian Name */}
-                <div className="grid grid-cols-1 sm:grid-cols-12 sm:items-center gap-1.5 sm:gap-4">
-                  <label
-                    htmlFor="profile-parent"
-                    className="sm:col-span-4 sm:text-right text-[#7A5644] font-medium"
-                  >
-                    Parent / Guardian
-                  </label>
-                  <div className="sm:col-span-8">
-                    <input
-                      id="profile-parent"
-                      type="text"
-                      value={parentName}
-                      onChange={(e) => setParentName(e.target.value)}
-                      placeholder="Optional guardian name for workshops"
-                      className="w-full px-3.5 py-2.5 bg-white border border-[#E6D2C0] rounded-md text-[#4A2A1C] placeholder:text-[#C9B3A5] focus:outline-none focus:border-[#B05A26] transition-colors"
-                    />
-                  </div>
-                </div>
-
-                {/* Child's Name & Age */}
-                <div className="grid grid-cols-1 sm:grid-cols-12 sm:items-center gap-1.5 sm:gap-4">
-                  <label
-                    htmlFor="profile-child-name"
-                    className="sm:col-span-4 sm:text-right text-[#7A5644] font-medium"
-                  >
-                    Little One&apos;s Info
-                  </label>
-                  <div className="sm:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <input
-                      id="profile-child-name"
-                      type="text"
-                      value={childName}
-                      onChange={(e) => setChildName(e.target.value)}
-                      placeholder="Child's name"
-                      className="w-full px-3.5 py-2.5 bg-white border border-[#E6D2C0] rounded-md text-[#4A2A1C] placeholder:text-[#C9B3A5] focus:outline-none focus:border-[#B05A26] transition-colors"
-                    />
-                    <input
-                      id="profile-child-age"
-                      type="text"
-                      value={childAge}
-                      onChange={(e) => setChildAge(e.target.value)}
-                      placeholder="Age (e.g. 2 years old)"
-                      className="w-full px-3.5 py-2.5 bg-white border border-[#E6D2C0] rounded-md text-[#4A2A1C] placeholder:text-[#C9B3A5] focus:outline-none focus:border-[#B05A26] transition-colors"
-                    />
-                  </div>
-                </div>
-
-                {/* Email Opt-In */}
-                <div className="grid grid-cols-1 sm:grid-cols-12 sm:items-start gap-1.5 sm:gap-4">
-                  <span className="hidden sm:block sm:col-span-4" />
-                  <div className="sm:col-span-8">
-                    <label className="inline-flex items-start gap-2.5 cursor-pointer select-none">
-                      <input
-                        type="checkbox"
-                        checked={emailOptIn}
-                        onChange={(e) => setEmailOptIn(e.target.checked)}
-                        className="mt-0.5 w-4 h-4 accent-[#B05A26] rounded cursor-pointer"
-                      />
-                      <span className="text-xs text-[#4A2A1C] leading-relaxed">
-                        Receive curated book picks, Malang workshop invites, and boutique promotions via email.
-                      </span>
-                    </label>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Save Button */}
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 pt-2">
               <span className="hidden sm:block sm:col-span-4" />
               <div className="sm:col-span-8">
@@ -317,82 +217,14 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
             </div>
           </form>
 
-          {/* Right 4 Columns: Avatar & Account Snapshot */}
-          <div className="lg:col-span-4 lg:border-l lg:border-[#F2E4D6] lg:pl-7 flex flex-col items-center text-center">
-            <div className="w-24 h-24 rounded-full bg-[#FBE6D8] border-2 border-[#E6D2C0] text-[#B05A26] font-heading font-bold text-2xl flex items-center justify-center overflow-hidden shadow-xs">
-              {profile?.avatarUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={profile.avatarUrl}
-                  alt={displayName}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                initials || 'B'
-              )}
-            </div>
-
-            <h3 className="mt-3 font-heading font-bold text-sm text-[#4A2A1C]">
-              {displayName}
-            </h3>
-            <div className="mt-1 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#DDF1E5] text-[#2A6E37] text-[11px] font-semibold">
-              <ShieldCheck className="w-3 h-3" />
-              <span>Verified Account</span>
-            </div>
-            {joinedLabel && (
-              <p className="mt-1.5 text-[11px] text-[#7A5644]">
-                Member since {joinedLabel}
-              </p>
-            )}
-
-            {/* Quick Account Summary Links */}
-            <div className="w-full mt-6 space-y-2 text-left">
-              <button
-                type="button"
-                onClick={() => onNavigateTab('orders')}
-                className="w-full p-3 rounded-md bg-[#FFFBF5] border border-[#F2E4D6] hover:border-[#B05A26] transition-colors flex items-center justify-between cursor-pointer group"
-              >
-                <span className="flex items-center gap-2.5 text-xs text-[#4A2A1C] font-medium">
-                  <Package className="w-4 h-4 text-[#B05A26]" />
-                  <span>Total Orders</span>
-                </span>
-                <span className="flex items-center gap-1 text-xs font-bold text-[#B05A26]">
-                  <span>{stats.ordersCount}</span>
-                  <ChevronRight className="w-3.5 h-3.5 text-[#C9B3A5] group-hover:text-[#B05A26]" />
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => onNavigateTab('addresses')}
-                className="w-full p-3 rounded-md bg-[#FFFBF5] border border-[#F2E4D6] hover:border-[#B05A26] transition-colors flex items-center justify-between cursor-pointer group"
-              >
-                <span className="flex items-center gap-2.5 text-xs text-[#4A2A1C] font-medium">
-                  <MapPin className="w-4 h-4 text-[#B05A26]" />
-                  <span>Saved Addresses</span>
-                </span>
-                <span className="flex items-center gap-1 text-xs font-bold text-[#B05A26]">
-                  <span>{stats.addressesCount}</span>
-                  <ChevronRight className="w-3.5 h-3.5 text-[#C9B3A5] group-hover:text-[#B05A26]" />
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => onNavigateTab('tickets')}
-                className="w-full p-3 rounded-md bg-[#FFFBF5] border border-[#F2E4D6] hover:border-[#B05A26] transition-colors flex items-center justify-between cursor-pointer group"
-              >
-                <span className="flex items-center gap-2.5 text-xs text-[#4A2A1C] font-medium">
-                  <Calendar className="w-4 h-4 text-[#2A6E37]" />
-                  <span>Workshop Tickets</span>
-                </span>
-                <span className="flex items-center gap-1 text-xs font-bold text-[#2A6E37]">
-                  <span>{stats.ticketsCount}</span>
-                  <ChevronRight className="w-3.5 h-3.5 text-[#C9B3A5] group-hover:text-[#2A6E37]" />
-                </span>
-              </button>
-            </div>
-          </div>
+          <ProfileSnapshotCard
+            displayName={displayName}
+            initials={initials}
+            avatarUrl={profile?.avatarUrl}
+            joinedLabel={joinedLabel}
+            stats={stats}
+            onNavigateTab={onNavigateTab}
+          />
         </div>
       </div>
     </div>

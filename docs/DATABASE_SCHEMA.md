@@ -2,8 +2,8 @@
 # BabyShalls PostgreSQL Architecture
 
 **Engine:** PostgreSQL 16  
-**ORM Tooling:** Prisma ORM 6.x  
-**File Skema:** `backend/prisma/schema.prisma`
+**ORM Tooling:** Prisma ORM 7.x (`apps/prisma.config.ts`)  
+**File Skema:** `apps/prisma/schema.prisma`
 
 ---
 

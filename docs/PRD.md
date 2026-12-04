@@ -7,8 +7,8 @@
 **Disusun Berdasarkan:** 
 - Proposal Penawaran Pembangunan Website E-Commerce BabyShalls v3 (8 November 2026)
 - Laporan Audit & Roadmap Refokus Arsitektur BabyShalls
-- BabyShalls Fresh Minimalist Boutique Design System (`DESIGN.md` v4.0)
-- Implementasi Frontend Next.js 16 (`frontend/src`) & Skema Prisma (`backend/prisma/schema.prisma`)
+- BabyShalls Warm Cozy Editorial Boutique Design System (`DESIGN.md` `v5.1` & `apps/app/globals.css`)
+- Implementasi Monolith Next.js 16 (`apps/app`, `apps/src`, `apps/server`) & Skema Prisma 7 (`apps/prisma/schema.prisma`)
 
 ---
 
@@ -139,48 +139,39 @@ flowchart TD
 
 ## 6. Spesifikasi Desain & Design Tokens
 
-Mengacu pada [DESIGN.md](./DESIGN.md) v4.0 (**Fresh Minimalist Editorial Boutique**):
-- **Kanvas & Surface**: Pure White `#FFFFFF` (`--color-bg-page`), `#F7F7F5` (`--color-bg-subtle`), `#EFEFED` (`--color-bg-muted`).
-- **Teks & Kontras (WCAG AA)**: `#1A1A1A` (`--color-ink-primary`), `#555555` (`--color-ink-secondary`), `#8C8C8C` (`--color-ink-muted`).
-- **Aksen Utama**: Kuning `#FFD200` (`--color-accent-sun`), Hijau Hutan `#1E543B` (`--color-brand-forest`), Coral `#E04F5F` (`--color-brand-coral`), WhatsApp `#25D366`.
-- **Tipografi**: `Plus Jakarta Sans` (Google Fonts) untuk headings, body, navigasi, dan form.
-- **Zero Ornamental Clutter**: Tanpa dekorasi sparkles, confetti, atau gelombang SVG berlapis.
+Mengacu pada [DESIGN.md](./DESIGN.md) `v5.1` (**Warm Cozy Editorial Boutique** — Single Source of Truth di `apps/app/globals.css`):
+- **Kanvas & Surface**: Cream `#FFF6EA` (`--color-bg-page`), Warm Subtle `#FFFBF5` (`--color-bg-subtle`), Pure White Surface `#FFFFFF` (`--color-bg-surface`, juga untuk halaman editorial `/about`, `/faq`), Warm Highlight `#F9E0C8`.
+- **Teks & Border**: Ink Primary `#4A2A1C` (`--color-brown-900`), Ink Secondary `#7A5644` (`--color-brown-600`), Disabled `#C9B3A5`, Hairline Borders `#F2E4D6` & `#E6D2C0`.
+- **Aksen Utama & Semantik**: Terracotta Primary CTA `#B05A26` (hover `#8E431A`), Soft Terracotta Pill `#FBE6D8`, Mint Success / WhatsApp `#2A6E37` (di `#DDF1E5`), Sunny `#8A5A00` (di `#FFF1C7`), Danger `#C0392B` (di `#FDF0ED`).
+- **Tipografi**: `Quicksand` (`font-heading`) untuk judul/display dan `Poppins` (`font-sans`) untuk body, navigasi, form, dan tombol.
+- **Zero Ornamental Slop**: Tanpa off-brand Tailwind scales, gradien generik `bg-gradient-to-*`, atau emoji pada judul/tombol; wajib lolos penuh `npm run check:ui --prefix apps`.
 
 ---
 
-## 7. Struktur Folder Proyek Next.js (Modular & Scalable)
+## 7. Struktur Folder Proyek Monolith (`apps/`, Feature-Based & Modular `<= 250` Baris/File)
 
 ```text
-frontend/
-├── public/
-│   ├── images/                       # Foto produk, event, hampers, dan butik Malang
-│   └── favicon.ico
+apps/
+├── app/                              # Next.js App Router thin pages & /api/[[...route]] Hono API
+│   ├── layout.tsx                    # Master Layout (Quicksand + Poppins, StorefrontShell)
+│   ├── globals.css                   # Official Design Tokens (Single Source of Truth)
+│   ├── page.tsx, shop/, product/[id]/, cart/, checkout/, order-success/[id]/
+│   ├── events/, events/[id]/, events/[id]/register/, request-a-book/, about/, faq/
+│   ├── login/, account/, admin/
+│   └── api/[[...route]]/route.ts     # Embedded Hono REST API
 ├── src/
-│   ├── app/                          # Next.js App Router (16 routes)
-│   │   ├── layout.tsx                # Master Layout (Header, AnnouncementBar, Footer, CartDrawer)
-│   │   ├── page.tsx                  # Beranda
-│   │   ├── catalog/                  # Katalog Shopee/Tokped-style (Usia, Subkategori, Harga)
-│   │   ├── product/[slug]/           # Detail Produk, Galeri & Spesifikasi
-│   │   ├── wishlist/                 # Halaman Wishlist Pelanggan
-│   │   ├── checkout/                 # Checkout, Multi-Address, Kupon & KiriminAja
-│   │   ├── events/                   # Workshop & Events (+ /events/register)
-│   │   ├── request-book/             # Form Book Request Minimalis
-│   │   ├── about/                    # Tentang BabyShalls (Editorial Clean)
-│   │   ├── faq/                      # FAQ Pelanggan
-│   │   ├── account/                  # Akun Shopee-style, Detail Pesanan & Resi PDF
-│   │   └── admin/                    # Dashboard Admin, Kupon & Semi-CMS
-│   ├── components/                   # Modular Components
-│   │   ├── layout/                   # Header, AnnouncementBar, Footer, MobileDrawer
-│   │   ├── home/                     # Hero, ShopByAge, NewArrivals, Hampers, Events
-│   │   ├── ui/                       # Reusable Atomic UI
-│   │   ├── product/                  # ProductCard (konsisten), ProductGrid
-│   │   └── cart/                     # CartDrawer
-│   ├── context/                      # React Context (CartContext, WishlistContext, SmoothScroll)
-│   ├── data/                         # Katalog & data statis sementara sebelum API live
-│   ├── lib/                          # Utility & Helper Functions (formatIDR, motion, resi PDF)
-│   └── types/                        # TypeScript Interface & Type Definitions
+│   ├── features/                     # Feature Modules (Public + Admin, <= 250 lines/.tsx)
+│   │   ├── about/, account/, auth/, cart/, catalog/, checkout/, events/, faq/, home/, request-book/
+│   │   └── admin/{book-requests,broadcast,cms,dashboard,events,orders,products,shortlinks,users,vouchers}/
+│   ├── services/                     # Pure HTTP transport functions (public + admin/)
+│   ├── hooks/                        # TanStack Query v5 hooks & useAuthGuard
+│   ├── components/                   # Shared primitives (layout, common, home, events, receipt, ui, admin)
+│   ├── context/                      # Modular CartContext & CmsContext providers
+│   ├── lib/                          # query-keys.ts, auth-storage.ts, axios.ts, utils.ts, domain/*
+│   └── types/                        # Strict TypeScript interfaces
+├── server/                           # Hono routes, Prisma 7 helpers, Redis fallback & unit tests
+├── prisma/                           # schema.prisma, migrations & seed.ts
 ├── next.config.ts
-├── tsconfig.json
 └── package.json
 ```
 

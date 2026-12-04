@@ -14,17 +14,16 @@ export const apiClient = axios.create({
 apiClient.interceptors.request.use((config) => {
   if (typeof window !== 'undefined') {
     const reqUrl = (config.url || '').toLowerCase();
-    const isAdminEndpoint = reqUrl === '/admin' || reqUrl.startsWith('/admin/');
+    const isAdminAuthEndpoint = reqUrl.startsWith('/auth/admin');
+    const isAdminEndpoint =
+      reqUrl === '/admin' || reqUrl.startsWith('/admin/') || isAdminAuthEndpoint;
     const isAdminPage = window.location.pathname.startsWith('/admin');
 
     const adminToken = window.localStorage.getItem(ADMIN_TOKEN_STORAGE_KEY);
     const userToken = window.localStorage.getItem(USER_TOKEN_STORAGE_KEY);
 
-    const token = isAdminEndpoint
-      ? adminToken || userToken
-      : isAdminPage
-        ? adminToken || userToken
-        : userToken || adminToken;
+    // Strictly isolate admin and customer tokens (never cross-fallback)
+    const token = isAdminEndpoint || isAdminPage ? adminToken : userToken;
 
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;

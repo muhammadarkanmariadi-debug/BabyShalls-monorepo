@@ -1,140 +1,75 @@
 # TECHNICAL REQUIREMENTS DOCUMENT (TRD)
 # BabyShalls E-Commerce Platform
 
-**Versi:** 1.0.0  
-**Tujuan Dokumen:** Spesifikasi teknis, standar protokol integrasi, kontrak data, kebijakan caching, dan arsitektur dependensi library.
+**Versi:** 2.0.0  
+**Tujuan Dokumen:** Spesifikasi teknis stack monolith (`apps/`), standar dependensi, caching Redis & TanStack Query, kontrak transaksi, serta cakupan unit testing.
 
 ---
 
-## 1. Spesifikasi Teknis & Stack Dependencies
+## 1. Spesifikasi Teknis & Stack Dependencies (`apps/package.json`)
 
-### 1.1 Frontend Dependencies (`frontend/package.json`)
-- **Core Framework**: `next` (v16.4+), `react` (v19.x), `react-dom` (v19.x).
-- **Styling**: `tailwindcss` (v4.x), `@tailwindcss/turbopack`.
-- **UI & Utilities**:
-  - `lucide-react`: Ikon antarmuka seragam (line/outline).
-  - `clsx` & `tailwind-merge`: Utility manajemen kelas dinamis (`cn()`).
-  - `react-hot-toast`: Notifikasi *toast* mengambang yang ringan dan elegan.
-  - `zustand` (opsional untuk *global state* skala besar jika dibutuhkan) / `CartContext` native.
+BabyShalls berjalan sebagai monolith terpadu di dalam folder `apps/`:
 
-### 1.2 Backend Dependencies (`backend/package.json`)
-- **Core Runtime**: `express` (v4.21+), `typescript` (v5.7+), `tsx` (TypeScript execution).
-- **Database & ORM**: `@prisma/client` (v6.2+), `prisma` CLI.
-- **Cache & Key-Value Store**: `ioredis` (v5.4+) untuk koneksi pool Redis non-blocking.
-- **Integrasi Pihak Ketiga**:
-  - `midtrans-client`: Snap API payment gateway.
-  - `axios`: HTTP client untuk integrasi API KiriminAja.
-- **Keamanan & Validasi**:
-  - `jsonwebtoken` & `@types/jsonwebtoken`: Pembuatan dan verifikasi token sesi.
-  - `bcryptjs` & `@types/bcryptjs`: Hashing password aman (salt rounds: 10).
-  - `cors`: Cross-Origin Resource Sharing.
-  - `zod`: Skema validasi runtime untuk payload request API.
-  - `dotenv`: Manajemen environment variable.
+### 1.1 Frontend & UI Layer (`apps/app` & `apps/src`)
+- **Core Framework**: `next` (`16.4.5` — App Router, Turbopack), `react` (`19.3.0`), `react-dom` (`19.3.0`), `typescript` (`^5`).
+- **Styling & Animation**: `tailwindcss` (`^4`), `@tailwindcss/postcss`, `@tailwindcss/turbopack`, `framer-motion`, `gsap`, `clsx`, `tailwind-merge` (`cn()`).
+- **State Management & Data Fetching**:
+  - `@tanstack/react-query` (`^5.107.1`) sebagai standar tunggal data fetching, SSR hydration, dan invalidasi cache terpusat via `apps/src/lib/query-keys.ts`.
+  - React Context modular (`CartContext.tsx` + `CmsContext.tsx`) untuk state lokal UI/keranjang.
+  - *(Catatan: `zustand` sudah dihapus dari dependensi dan `apps/package-lock.json` karena tidak digunakan).*
+- **UI Primitives & Rich Features**:
+  - `lucide-react` untuk seluruh ikon antarmuka.
+  - `react-hot-toast` untuk seluruh notifikasi toast (menggantikan custom toast lama).
+  - `@tiptap/react`, `@tiptap/starter-kit`, `@tiptap/extension-link`, `@tiptap/extension-underline` untuk Rich Text Editor Admin.
+  - `recharts` untuk grafik analitik dashboard Admin.
+  - `qrcode.react` & `html5-qrcode` untuk tiket QR event dan scanner check-in Admin.
+  - `@react-oauth/google` untuk login Google pelanggan.
+  - `axios` melalui instance tunggal `apiClient` di `apps/src/lib/axios.ts` dan dikonsumsi eksklusif oleh `apps/src/services/`.
 
----
-
-## 2. Kebijakan Caching Redis (Cache Contract & TTL)
-
-Redis diintegrasikan di backend untuk mencegah beban berulang pada layanan pihak ketiga (*third-party rate limits*) dan database.
-
-| Kategori Cache | Pola Key Redis | Format Data | Default TTL | Kebijakan Invalidasi |
-| :--- | :--- | :--- | :--- | :--- |
-| **Ongkir KiriminAja** | `shipping:rates:{destId}:{weightGrams}` | JSON Array | 3600 detik (1 Jam) | Otomatis expire (Time-based). |
-| **Katalog Produk Populer** | `catalog:products:featured` | JSON Array | 900 detik (15 Menit) | Dihapus saat Admin update/create produk. |
-| **Katalog Berdasarkan Usia** | `catalog:age:{ageGroup}` | JSON Array | 900 detik (15 Menit) | Dihapus saat Admin update/create produk. |
-| **Detail Produk** | `product:detail:{slug}` | JSON Object | 1800 detik (30 Menit)| Dihapus saat stok / harga produk diubah. |
-| **Konten Semi-CMS** | `cms:content:all` | JSON Key-Value | 7200 detik (2 Jam) | Dihapus seketika saat Admin simpan banner/teks. |
-| **Rate Limiter Auth** | `ratelimit:auth:{ip}` | Integer Counter | 60 detik (1 Menit) | Otomatis expire (Maksimal 10 hit/menit). |
-
-### 2.1 Pola Implementasi Cache (Cache-Aside Pattern)
-Setiap panggilan fungsi kalkulasi ongkir atau pembacaan katalog mengikuti alur:
-1. Cek keberadaan data di Redis dengan `redis.get(key)`.
-2. Jika ada (*Cache Hit*): Parse JSON dan langsung kembalikan respons ke pengguna.
-3. Jika tidak ada (*Cache Miss*): Panggil API KiriminAja / Query PostgreSQL via Prisma.
-4. Simpan hasil ke Redis dengan `redis.setex(key, ttl, JSON.stringify(data))`.
-5. Kembalikan respons ke pengguna.
-6. **Graceful Fallback**: Jika server Redis mati (*unreachable*), sistem secara transparan beralih (*bypass*) langsung ke database/API tanpa memutus alur belanja pelanggan.
+### 1.2 Embedded Backend & Data Layer (`apps/server` & `apps/prisma`)
+- **API Framework**: `hono` (`^4.13.19`) di-mount pada Next.js Catch-All Route Handler (`apps/app/api/[[...route]]/route.ts`).
+- **Database & Prisma 7**: `prisma` (`^7.10.1`), `@prisma/client` (`^7.10.1`), `pg`, `@prisma/adapter-pg`, `@prisma/adapter-neon`, `@neondatabase/serverless`, konfigurasi di `apps/prisma.config.ts`.
+- **Cache & Rate Limit**: `ioredis`, `@upstash/redis`, `@upstash/ratelimit` dengan mode fallback otomatis ke in-memory saat Redis lokal tidak tersedia.
+- **Security, Validation & Email**:
+  - `jose` untuk JWT token signing & verification.
+  - `zod` (`^4.6.7`) untuk skema validasi payload REST API.
+  - `nodemailer` untuk pengiriman OTP, reset password, order receipt, dan email broadcast.
+- **Deployment Adapters**: `@opennextjs/cloudflare` & `wrangler` untuk opsi target Cloudflare, atau Node standalone (`output: 'standalone'`).
 
 ---
 
-## 3. Kontrak Data Transaksi (Payload Structures)
+## 2. Kebijakan Caching (Redis Backend & TanStack Query Frontend)
 
-### 3.1 Kalkulasi Pengiriman (KiriminAja)
-- **Endpoint**: `POST /api/shipping/calculate`
-- **Request Body**:
-  ```json
-  {
-    "destinationSubdistrictId": 1234,
-    "weightInGrams": 850
-  }
-  ```
-- **Response Format**:
-  ```json
-  {
-    "origin": "Kota Malang, Jawa Timur",
-    "weightInGrams": 850,
-    "isFromCache": false,
-    "rates": [
-      {
-        "courier": "J&T Express",
-        "service": "EZ (Reguler)",
-        "cost": 17000,
-        "etd": "1-2 Hari"
-      },
-      {
-        "courier": "SiCepat",
-        "service": "SIUNTUNG",
-        "cost": 16000,
-        "etd": "1-2 Hari"
-      }
-    ]
-  }
-  ```
+### 2.1 Backend Cache-Aside & Idempotency (Redis + Memory Fallback)
+| Kategori | Mekanisme / Key Pattern | Kebijakan Fallback & Keamanan |
+| :--- | :--- | :--- |
+| **Ongkir Kurir (Malang Origin)** | Redis Cache-Aside per destinasi subdistrict & total berat (`apps/server/lib/shipping-calculator.ts`, `shipping-regions.ts`) | Fallback langsung ke API/tarif authoritative + backup JSON lokal jika Redis tidak aktif. |
+| **Checkout & Event Idempotency** | `runWithIdempotency` (`apps/server/lib/idempotency-store.ts`) memakai Redis `SET NX EX` | Fallback transparan ke in-memory store bila Redis `ECONNREFUSED`; memblokir request paralel (`409`) & mismatch payload (`422`), isolasi IDOR per user. |
+| **Rate Limiter Auth & Public Form** | `@upstash/ratelimit` / `ioredis` per IP (`apps/server/lib/redis.ts`) | Graceful bypass dengan warning log bila Redis mati agar alur user tetap berjalan. |
 
-### 3.2 Pembuatan Token Pembayaran (Midtrans Snap)
-- **Endpoint**: `POST /api/orders/create-snap-token`
-- **Request Body**:
-  ```json
-  {
-    "orderNumber": "BS-20261108-001",
-    "grossAmount": 266000,
-    "customerDetails": {
-      "first_name": "Amanda",
-      "email": "amanda@gmail.com",
-      "phone": "081234567890"
-    },
-    "itemDetails": [
-      {
-        "id": "prod-1",
-        "price": 249000,
-        "quantity": 1,
-        "name": "Wooden Rainbow Stacker"
-      },
-      {
-        "id": "shipping-fee",
-        "price": 17000,
-        "quantity": 1,
-        "name": "Ongkir J&T Express (Malang)"
-      }
-    ]
-  }
-  ```
-- **Response Format**:
-  ```json
-  {
-    "token": "d748f2cb-50cb-4654-8c88-xxx",
-    "redirect_url": "https://app.sandbox.midtrans.com/snap/v2/vtweb/d748f2cb-xxx"
-  }
-  ```
+### 2.2 Frontend TanStack Query Key Factory (`apps/src/lib/query-keys.ts`)
+Seluruh hooks (`apps/src/hooks/*.ts`) wajib menggunakan `queryKeys`:
+- Public domains: `queryKeys.products.*`, `queryKeys.events.*`, `queryKeys.cms.*`, `queryKeys.coupons.*`, `queryKeys.shipping.*`, `queryKeys.orders.*`, `queryKeys.account.*`, `queryKeys.auth.*`, `queryKeys.reviews.*`.
+- Admin domains: `queryKeys.admin.*` (`stats`, `analytics`, `products`, `orders`, `events`, `bookRequests`, `coupons`, `cms`, `shortlinks`, `users`, `broadcasts`).
+- Mutasi wajib memanggil `queryClient.invalidateQueries(...)` ke seluruh query key terdampak agar UI selalu konsisten tanpa reload manual.
 
 ---
 
-## 4. Keamanan & Kepatuhan (Security & Standards)
+## 3. Kontrak Keamanan & Validasi Inti
 
-1. **Proteksi Webhook Midtrans**:
-   Verifikasi hash signature `SHA-512(order_id + status_code + gross_amount + ServerKey)` sebelum mengubah status pesanan menjadi `PAID`.
-2. **CORS Whitelist**:
-   Hanya domain resmi toko (misal `https://babyshalls.com` dan `http://localhost:3000` di dev) yang diizinkan mengakses backend API.
-3. **Penyimpanan Kredensial**:
-   Tidak ada API key atau password plain-text dalam repositori git. Seluruh secret dimuat via file `.env` di server.
+1. **Proteksi Webhook Midtrans**: Verifikasi signature `SHA-512` dalam waktu konstan (`verifyMidtransSignature`) sebelum memperbarui status pesanan ke `PAID`.
+2. **Transaksi Stok & Kuota Atomik**: Pengurangan stok produk, kuota kupon, serta restorasi saat pembatalan order dijalankan secara atomik di Prisma transaction (`checkout-hardening`).
+3. **SSRF, XSS & CSV Injection Guard**: Validasi URL target shortlink & SSRF (`isSafePublicHttpUrl`), sanitasi HTML konten/broadcast (`sanitizeBroadcastHtml`), dan escape sel CSV (`escapeCsvCell`).
+4. **Kredensial & Environment**: Tidak ada secret hardcoded di repositori; seluruh environment variable dimuat melalui `.env.local` / environment server (lihat [`docs/DEPLOYMENT_AND_ENV_GUIDE.md`](./DEPLOYMENT_AND_ENV_GUIDE.md)).
 
+---
+
+## 4. Standar Verification & Automated Unit Testing (`tsx --test`)
+
+Setiap perubahan kode diverifikasi dengan 5 unit test suite backend + static guards frontend di `apps/`:
+- `npm run test:idempotency` (`server/lib/__tests__/idempotency.test.ts`): replay, 409 conflict, IDOR isolation, Redis fallback.
+- `npm run test:checkout` (`server/lib/__tests__/checkout-hardening.test.ts`): Midtrans signature, authoritative Malang shipping rates, atomic stock/coupon guards.
+- `npm run test:admin` (`server/lib/__tests__/admin-validation.test.ts`): product/coupon schemas, SSRF/XSS/CSV/rich-text sanitizers.
+- `npm run test:mailer` (`server/lib/__tests__/mailer-receipt.test.ts`): template email HTML OTP/receipt/broadcast & printable A4 receipt.
+- `npm run test:shipping` (`server/lib/__tests__/shipping-regions.test.ts`): normalisasi region & Malang origin backup integrity.
+- Static verification: `npm run check:ui`, `npm run typecheck`, `npm run lint` (`0` error & `0` warning), dan `npm run build` di root.

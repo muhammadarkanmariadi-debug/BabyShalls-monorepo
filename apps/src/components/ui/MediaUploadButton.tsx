@@ -29,9 +29,9 @@ export function MediaUploadButton({
         type="button"
         disabled={disabled}
         onClick={() => setOpen(true)}
-        className={`inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl border border-[#EBDCCB] bg-[#FCF6EC] text-xs font-bold text-[#6B3F2A] hover:bg-[#F5E9D9] transition-colors cursor-pointer disabled:opacity-50 ${className}`}
+        className={`inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-md border border-[#E6D2C0] bg-[#FFFBF5] text-xs font-semibold text-[#4A2A1C] hover:bg-[#FFF6EA] hover:border-[#B05A26] transition-colors cursor-pointer disabled:opacity-50 ${className}`}
       >
-        <UploadCloud className="w-4 h-4 text-[#D9744A]" />
+        <UploadCloud className="w-4 h-4 text-[#B05A26]" />
         <span>{buttonLabel}</span>
       </button>
 

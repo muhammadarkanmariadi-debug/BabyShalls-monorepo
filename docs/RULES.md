@@ -1,9 +1,9 @@
 # DEVELOPMENT RULES & ANTI-BIAS GOVERNANCE
 # BabyShalls Engineering Guardrails
 
-**Dokumen Acuan:** `docs/RULES.md`  
+**Dokumen Acuan:** `docs/RULES.md` (v2.0)  
 **Status:** Wajib Dipatuhi oleh Seluruh Pengembang & AI Agents  
-**Tujuan:** Mencegah *scope creep*, bias arsitektur peninggalan masa lalu (Mojo Indah), dan menjaga kestabilan kode agar rilis tepat waktu dalam 4 minggu.
+**Tujuan:** Mencegah *scope creep*, menjaga arsitektur modular 4-lapisan, konsistensi UI/UX BabyShalls v5.1, serta menjamin kualitas kode produksi.
 
 ---
 
@@ -11,60 +11,73 @@
 
 ### RULE 01: Single-Store Boutique Only (Dilarang Membawa Logika Multi-Tenant)
 - **Larangan Keras:** Dilarang menambahkan entitas `Tenant`, `TenantStaff`, `Store`, `Merchant`, atau alur *multi-seller marketplace* ke dalam codebase BabyShalls.
-- **Prinsip:** BabyShalls adalah toko tunggal milik sendiri di Malang. Semua produk dan pesanan dimiliki secara eksklusif oleh BabyShalls.
-- **Pengecekan:** Jika ada referensi `req.user.tenantId` atau model `tenantId` pada Prisma schema, itu adalah pelanggaran arsitektur dan harus segera dihapus.
+- **Prinsip:** BabyShalls adalah toko tunggal milik sendiri di Kota Malang. Semua produk dan pesanan dimiliki secara eksklusif oleh BabyShalls.
 
 ### RULE 02: Dilarang Menghidupkan Kembali Service AI / Machine Learning di Fase 1
-- **Larangan Keras:** Tidak ada kebutuhan microservice FastAPI, LangChain, ChromaDB, Ollama, model Qwen, atau Voice Assistant di Fase 1 (sesuai Proposal Penawaran v3 Bagian 3).
-- **Prinsip:** Seluruh interaksi pencarian menggunakan PostgreSQL full-text search atau in-memory filter, dan bantuan pelanggan dialihkan langsung via **WhatsApp Direct Button**.
+- **Larangan Keras:** Tidak ada microservice FastAPI, LangChain, ChromaDB, Ollama, model Qwen, atau Voice Assistant di Fase 1.
+- **Prinsip:** Pencarian memakai query/filter terstruktur dan bantuan pelanggan memakai **WhatsApp Direct CTA**.
 
 ### RULE 03: Logistik Mutlak Terkunci di Kota Malang
-- **Prinsip:** Titik awal (*origin*) pengiriman KiriminAja harus selalu bernilai ID Kecamatan di **Kota Malang, Jawa Timur** (lokasi fisik toko BabyShalls).
-- **Larangan Keras:** Dilarang mengimplementasikan multi-origin atau kalkulasi pengiriman dari gudang di luar Malang.
+- **Prinsip:** Titik awal (*origin*) pengiriman harus selalu berasal dari **Kota Malang, Jawa Timur** (lokasi butik fisik BabyShalls).
+- **Larangan Keras:** Dilarang mengimplementasikan multi-origin atau kalkulasi pengiriman dari gudang luar Malang.
 
 ---
 
-## 2. Standar Clean Code & Desain Modular
+## 2. Standar Clean Code, Modularitas & Arsitektur Frontend
 
-### RULE 04: Pemisahan Komponen Atomic (Maksimal 250 Baris per Berkas)
-- Setiap komponen antarmuka harus memiliki tanggung jawab tunggal (*Single Responsibility Principle*).
-- Hindari menyatukan seluruh halaman beranda ke dalam satu file besar. Pisahkan ke folder `components/home/` (contoh: `HeroSection.tsx`, `ShopByAgeSection.tsx`, `HampersSection.tsx`).
-- Seluruh tipe TypeScript (`interface`, `type`) harus disimpan terpusat di `types/index.ts` atau modul domain terkait.
+### RULE 04: Modularitas Berbasis Fitur (`<= 250` Baris per File `.tsx`)
+- **Prinsip:** Setiap komponen dan halaman `.tsx` di `apps/app/` dan `apps/src/` **WAJIB `<= 250` baris** dengan tanggung jawab tunggal (*Single Responsibility Principle*).
+- **Struktur:**
+  - Halaman `apps/app/**/page.tsx` harus tipis dan mendelegasikan tampilan ke `apps/src/features/<domain>/components/`.
+  - Pisahkan komponen beranda ke `apps/src/components/home/` (contoh: `HeroSection.tsx`, `HampersBanner.tsx`, `CampaignBanner.tsx`) dan komponen lintas-fitur ke `apps/src/components/{common,layout,ui,admin,events,receipt}/`.
+  - Seluruh impor lintas direktori wajib memakai alias `@/` (hindari deep relative path `../../`).
+  - Dilarang meninggalkan dead code, mock file tidak terpakai, atau dependensi kosong (contoh: `zustand` sudah dihapus; sinkronkan `apps/package-lock.json` setiap kali `apps/package.json` berubah).
 
-### RULE 05: Konsistensi Desain Visual (*Style Guide Compliance*)
-- Semua warna harus menggunakan token tema BabyShalls yang sudah didefinisikan:
-  - Background: `#FFF8EF` / `#FCF6EC` (hindari putih murni `#FFFFFF` untuk background halaman).
-  - Judul: `Playfair Display` dengan warna `#502E1E`.
-  - Body & tombol: `Nunito` dengan warna `#6B3F2A` dan `#DA7A5B`.
-  - Aksentuasi: `#DCE6C6` (Sage), `#F6C95E` (Mustard), `#F6B79B` (Salmon).
-- Sudut membulat (*border radius*) harus lembut (`rounded-[20px]`, `rounded-[24px]`, `rounded-full`).
+### RULE 05: Konsistensi Desain Visual (*BabyShalls Design System v5.1 & Anti-Slop*)
+- **Single Source of Truth:** [`apps/app/globals.css`](../apps/app/globals.css), [`docs/DESIGN.md`](./DESIGN.md) v5.1, dan [`apps/.agents/skills/babyshalls-ui-guardrails/SKILL.md`](../apps/.agents/skills/babyshalls-ui-guardrails/SKILL.md).
+- **Token Resmi:**
+  - Kanvas & Surface: `#FFF6EA` (page canvas), `#FFFBF5` (subtle strip/header), `#FFFFFF` (cards, modals & editorial canvas), `#F9E0C8` (warm highlight).
+  - Teks & Border: `#4A2A1C` (headings/primary ink), `#7A5644` (body/muted text), `#F2E4D6` & `#E6D2C0` (borders), `#C9B3A5` (disabled).
+  - Aksen Utama: `#B05A26` / hover `#8E431A` (Terracotta CTA).
+  - Semantik: Forest Green `#2A6E37` (WhatsApp CTA & Verified badge di `#DDF1E5`), Danger `#C0392B`, overlay modal hangat `bg-[#4A2A1C]/40`–`85`.
+  - Tipografi: `font-heading` (`Quicksand`) untuk heading dan `font-sans` (`Poppins`) untuk body, form, & navigasi.
+- **Anti-Slop Guardrail:** Dilarang keras warna Tailwind di luar palet (`indigo-*`, `purple-*`, `slate-*`, `zinc-*`, `emerald-*`, dll.), gradien AI `bg-gradient-to-*`, emoji di heading/tombol, maupun hex di luar daftar resmi `apps/app/globals.css`. Wajib lolos penuh `npm run check:ui --prefix apps` (`0` violations).
 
 ---
 
-## 3. Aturan Backend, Database & Caching (Redis)
+## 3. Aturan Data Fetching, React 19, Backend & Caching
 
 ### RULE 06: Redis Graceful Degradation
-- Backend wajib menggunakan wrapper Redis yang aman. Jika koneksi Redis gagal atau Redis server mati, sistem **TIDAK BOLEH CRASH**.
-- Sistem harus mencatat peringatan (*warning log*) dan secara transparan melakukan *fallback* langsung ke database atau API pihak ketiga.
+- Backend (`apps/server/lib/redis.ts` dan `idempotency-store.ts`) wajib memiliki fallback aman ke in-memory / DB jika Redis tidak aktif — **TIDAK BOLEH CRASH**.
 
-### RULE 07: Integritas Migrasi Prisma
-- Dilarang mengedit file migrasi yang sudah pernah di-apply ke database produksi.
-- Selalu gunakan `npx prisma migrate dev` di tahap pengembangan dan `npx prisma migrate deploy` di tahap rilis produksi.
-- Seluruh kolom yang berhubungan dengan kalkulasi mata uang (`price`, `subtotal`, `grandTotal`) wajib menggunakan tipe `Decimal` pada Prisma, bukan `Float`.
+### RULE 07: Integritas Migrasi Prisma 7
+- Dilarang mengedit file migrasi yang sudah diterapkan. Skema berada di `apps/prisma/schema.prisma` (`apps/prisma.config.ts`). Kolom mata uang wajib memakai `Decimal`, bukan `Float`.
 
-### RULE 08: Idempotensi Webhook Pembayaran
-- Endpoint webhook `/api/orders/midtrans-webhook` harus idempoten: memproses notifikasi dengan order ID dan status yang sama lebih dari sekali tidak boleh mengubah data secara duplikat atau memicu error.
+### RULE 08: Idempotensi Transaksi & Webhook Pembayaran
+- Checkout, pendaftaran event, dan webhook `/api/orders/midtrans-webhook` wajib idempoten (`runWithIdempotency` + transaksi stok atomik).
 
-### RULE 09: Full English Localization (Strict Language Governance)
-- **Mandatory Language**: Sesuai kesepakatan MoU klien per 23-24 November 2026, seluruh antarmuka pengguna (*Storefront*, Navigasi, Katalog, Keranjang, *Checkout*, Halaman Akun, *Events & Workshops*, *Request a Book*, serta Dashboard Admin Semi-CMS), pesan sistem, notifikasi/toast, email transaksional, dan error response backend **WAJIB menggunakan Bahasa Inggris**.
-- **Tone & Copywriting**: Pertahankan identitas brand (*warm cozy living storybook*) dalam bahasa Inggris yang elegan, ramah, dan alami bagi keluarga (contoh: *"Curated Children's Books & Wooden Toys"*, *"Shopping Bag"*, *"Event & Workshop Booking"*, *"Book Curation Request"*, dll.).
+### RULE 09: Full English Localization (Strict Language Governance — MoU)
+- Seluruh antarmuka publik, akun, dan admin, nama komponen/simbol TypeScript (contoh: `BackButton`, `HampersBanner`), pesan validasi, notifikasi toast, email transaksional, dan error response API **WAJIB menggunakan Bahasa Inggris**.
+
+### RULE 10: Pemisahan 4-Lapisan Data Fetching & TanStack Query v5
+- Dilarang keras memanggil `apiClient` langsung di komponen UI atau halaman Next.js. Alur wajib: `UI Component -> Hook -> Service (apps/src/services/) -> apiClient`.
+- Seluruh query dan invalidasi mutasi wajib menggunakan `queryKeys` terpusat di `apps/src/lib/query-keys.ts`, serta menggunakan `QueryStateBoundary` untuk state loading/error/empty dan `auth-storage.ts` / `useAuthGuard.ts` untuk sesi auth.
+
+### RULE 11: Keamanan Hook React 19, TypeScript Ketat & Nol Warning ESLint
+- **Zero explicit `any`**: Dilarang menulis `: any` atau `as any` di `apps/app/` dan `apps/src/`.
+- **Zero ESLint warnings/errors**: Patuhi `react-hooks/set-state-in-effect` (gunakan `useSyncExternalStore` untuk hydration/auth, derived state untuk sinkronisasi props, atau `queueMicrotask` + cancellation flag untuk state eksternal), gunakan `useRouter().push()` alih-alih `window.location.href` untuk rute internal, serta standarisasi notifikasi pada `react-hot-toast` dan format rupiah pada `formatIDR` (`@/lib/utils`).
 
 ---
 
-## 4. Protokol Verifikasi Sebelum Commit & Deploy
+## 4. Protokol Verifikasi Wajib Sebelum Commit & Deploy
 
-Setiap perubahan kode harus lolos checklist verifikasi berikut:
-1. `npm run build` di folder `frontend/` berhasil dengan **0 TypeScript / Turbopack error**.
-2. `npm run build` di folder `backend/` berhasil dengan **0 TypeScript compilation error**.
-3. Tidak ada penambahan paket `node_modules` yang tidak memiliki fungsi nyata bagi 6 modul Fase 1.
-
+Setiap perubahan kode wajib lolos seluruh perintah verifikasi berikut tanpa exception:
+```powershell
+cd apps
+npm run check:ui      # 0 violations di seluruh .tsx
+npm run typecheck     # 0 TypeScript errors
+npm run lint          # 0 ESLint errors AND 0 warnings
+npm run test:idempotency; npm run test:checkout; npm run test:admin; npm run test:mailer; npm run test:shipping
+cd ..
+npm run build         # 0 production build errors
+```

@@ -10,16 +10,10 @@ import {
   Loader2,
   ShieldCheck,
 } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { useChangeAccountPassword } from '@/hooks/useAccount';
-import type { ToastState } from './ToastNotification';
 
-interface ChangePasswordTabProps {
-  onToast: (toast: ToastState) => void;
-}
-
-export const ChangePasswordTab: React.FC<ChangePasswordTabProps> = ({
-  onToast,
-}) => {
+export const ChangePasswordTab: React.FC = () => {
   const changePasswordMutation = useChangeAccountPassword();
 
   const [currentPassword, setCurrentPassword] = useState('');
@@ -62,10 +56,7 @@ export const ChangePasswordTab: React.FC<ChangePasswordTabProps> = ({
       setNewPassword('');
       setConfirmPassword('');
       setSuccessMsg('Your password has been updated securely.');
-      onToast({
-        type: 'success',
-        message: 'Password updated successfully!',
-      });
+      toast.success('Password updated successfully!');
     } catch (err: unknown) {
       const apiErr = err as { response?: { data?: { error?: string } }; message?: string };
       const rawMessage = apiErr?.response?.data?.error || apiErr?.message || '';

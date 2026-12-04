@@ -4,6 +4,10 @@ config();
 
 import { AgeGroup, DiscountType, Role } from '../server/generated/prisma/client';
 import { hashPassword } from '../server/lib/password';
+import {
+  loadRegionsBackupJson,
+  upsertShippingRegionsToDb,
+} from '../server/lib/shipping-regions';
 
 async function main() {
   const { prisma } = await import('../server/lib/prisma');
@@ -677,7 +681,15 @@ async function main() {
     create: { key: 'about_block_1_image', value: '/images/store-boutique.jpg' },
   });
 
-    console.log('Seed completed: Admin, Demo User, 4 Coupons, 17 Products (Shopee BabyShalls + Kurasi), 2 Events, & 4 Hero Slides.');
+  // 7. Seed Permanent Shipping Regions from local JSON backup (0 external API calls)
+  const backupRegions = loadRegionsBackupJson();
+  if (backupRegions.length > 0) {
+    await upsertShippingRegionsToDb(backupRegions);
+  }
+
+    console.log(
+      `Seed completed: Admin, Demo User, 4 Coupons, 17 Products, 2 Events, 4 Hero Slides & ${backupRegions.length} Shipping Regions.`
+    );
   } finally {
     await prisma.$disconnect();
   }

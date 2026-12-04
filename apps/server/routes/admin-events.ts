@@ -1,164 +1,348 @@
 import { Hono } from 'hono';
-import { z } from 'zod';
+import { Prisma } from '@/server/generated/prisma/client';
 import { prisma } from '../lib/prisma';
+import { dispatchBroadcastToSubscribers } from '../lib/broadcast';
 import { requireAdmin, requireAuth, type AuthVariables } from '../middleware/auth';
+import {
+  adminEventCreateSchema,
+  adminEventRegUpdateSchema,
+  adminEventUpdateSchema,
+  formatZodFieldErrors,
+  sanitizeBroadcastHtml,
+} from '../lib/admin-validation';
 
 const adminEventsRouter = new Hono<{ Variables: AuthVariables }>();
 adminEventsRouter.use('*', requireAuth, requireAdmin);
 
-const eventSchema = z.object({
-  title: z.string().trim().min(3).max(200),
-  slug: z.string().trim().min(2).max(200).optional(),
-  category: z.string().trim().optional().default('Storytelling & Art'),
-  speaker: z.string().trim().optional().nullable(),
-  ageRecommendation: z.string().trim().optional().nullable(),
-  description: z.string().trim().min(5),
-  bannerImage: z.string().trim().min(1),
-  eventDate: z.string(),
-  timeString: z.string().trim().min(2),
-  location: z.string().trim().min(2),
-  price: z.coerce.number().min(0).default(0),
-  quota: z.coerce.number().int().min(1).default(20),
-  isDraft: z.boolean().optional().default(false),
-  isActive: z.boolean().optional().default(true),
-});
+function toNullableJson(
+  value: unknown
+): Prisma.InputJsonValue | Prisma.NullableJsonNullValueInput | undefined {
+  if (value === undefined) return undefined;
+  if (value === null) return Prisma.JsonNull;
+  return value as Prisma.InputJsonValue;
+}
+
+function getPrismaErrorCode(err: unknown): string | undefined {
+  if (typeof err === 'object' && err !== null && 'code' in err) {
+    const code = (err as { code?: unknown }).code;
+    return typeof code === 'string' ? code : undefined;
+  }
+  return undefined;
+}
 
 adminEventsRouter.get('/', async (c) => {
-  const events = await prisma.event.findMany({
-    orderBy: { eventDate: 'desc' },
-    include: { _count: { select: { registrations: true } } },
-  });
-  return c.json({
-    success: true,
-    data: events.map((ev) => ({ ...ev, price: Number(ev.price) })),
-  });
+  try {
+    const events = await prisma.event.findMany({
+      orderBy: { eventDate: 'desc' },
+      include: { _count: { select: { registrations: true } } },
+    });
+    return c.json({
+      success: true,
+      data: events.map((ev) => ({
+        ...ev,
+        price: Number(ev.price),
+        registrationsCount: ev._count.registrations,
+      })),
+    });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Failed to load workshops.';
+    return c.json({ success: false, error: message }, 500);
+  }
 });
 
 adminEventsRouter.post('/', async (c) => {
   try {
     const body = await c.req.json();
-    const parsed = eventSchema.safeParse(body);
+    const parsed = adminEventCreateSchema.safeParse(body);
     if (!parsed.success) {
-      return c.json({ success: false, error: 'Data event tidak valid.' }, 400);
+      return c.json(
+        {
+          success: false,
+          error: parsed.error.issues[0]?.message || 'Invalid event payload.',
+          code: 'VALIDATION_ERROR',
+          fieldErrors: formatZodFieldErrors(parsed.error),
+        },
+        400
+      );
     }
 
-    const slug =
-      parsed.data.slug ||
-      parsed.data.title
+    const { agenda, broadcastEmail, description, ...rest } = parsed.data;
+    const baseSlug =
+      rest.slug ||
+      rest.title
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-|-$/g, '') +
-        '-' +
-        Date.now().toString().slice(-4);
+        .replace(/^-|-$/g, '') ||
+      'workshop';
+    const slug = rest.slug ? baseSlug : `${baseSlug}-${Date.now().toString().slice(-4)}`;
 
-    const shortCode = Array.from(crypto.getRandomValues(new Uint8Array(3)))
-      .map((b) => b.toString(16).padStart(2, '0'))
-      .join('')
-      .toUpperCase();
+    const sanitizedDescription = sanitizeBroadcastHtml(description);
 
     const created = await prisma.event.create({
       data: {
-        ...parsed.data,
+        ...rest,
+        description: sanitizedDescription,
         slug,
-        shortCode,
-        eventDate: new Date(parsed.data.eventDate),
+        eventDate: new Date(rest.eventDate),
+        agenda: toNullableJson(agenda),
       },
     });
 
-    return c.json({ success: true, data: { ...created, price: Number(created.price) } }, 201);
+    if (broadcastEmail && !rest.isDraft) {
+      const siteUrl = (process.env.FRONTEND_URL || 'http://localhost:3000').replace(/\/+$/, '');
+      const eventUrl = `${siteUrl}/events/${encodeURIComponent(created.slug || created.id)}`;
+      const formattedEventDesc = /<[a-z]/i.test(created.description)
+        ? created.description
+        : `<p>${created.description}</p>`;
+      await dispatchBroadcastToSubscribers({
+        type: 'EVENT',
+        referenceId: created.id,
+        subject: `[BabyShalls Workshop] New Event: ${created.title}`,
+        badgeText: 'UPCOMING WORKSHOP',
+        headline: created.title,
+        messageHtml: `${formattedEventDesc}<p><strong>Schedule:</strong> ${created.eventDate.toLocaleDateString('en-US', { dateStyle: 'medium' })} (${created.timeString})<br /><strong>Location:</strong> ${created.location}</p>`,
+        ctaLabel: 'Reserve Workshop Seat',
+        ctaUrl: eventUrl,
+      }).catch(() => null);
+    }
+
+    return c.json(
+      {
+        success: true,
+        data: {
+          ...created,
+          price: Number(created.price),
+          registrationsCount: 0,
+        },
+      },
+      201
+    );
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Gagal membuat event.';
+    if (getPrismaErrorCode(err) === 'P2002') {
+      return c.json(
+        { success: false, error: 'An event with this slug already exists.' },
+        409
+      );
+    }
+    const message = err instanceof Error ? err.message : 'Failed to create event.';
     return c.json({ success: false, error: message }, 500);
   }
 });
 
 adminEventsRouter.get('/:id', async (c) => {
-  const id = c.req.param('id');
-  const event = await prisma.event.findUnique({ where: { id } });
-  if (!event) return c.json({ success: false, error: 'Event tidak ditemukan.' }, 404);
-  return c.json({ success: true, data: { ...event, price: Number(event.price) } });
+  try {
+    const id = c.req.param('id');
+    const event = await prisma.event.findUnique({
+      where: { id },
+      include: { _count: { select: { registrations: true } } },
+    });
+    if (!event) return c.json({ success: false, error: 'Event not found.' }, 404);
+    return c.json({
+      success: true,
+      data: {
+        ...event,
+        price: Number(event.price),
+        registrationsCount: event._count.registrations,
+      },
+    });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Failed to load event details.';
+    return c.json({ success: false, error: message }, 500);
+  }
 });
 
 adminEventsRouter.patch('/:id', async (c) => {
   try {
     const id = c.req.param('id');
     const body = await c.req.json();
-    const parsed = eventSchema.partial().safeParse(body);
+    const parsed = adminEventUpdateSchema.safeParse(body);
     if (!parsed.success) {
-      return c.json({ success: false, error: 'Data pembaruan event tidak valid.' }, 400);
+      return c.json(
+        {
+          success: false,
+          error: parsed.error.issues[0]?.message || 'Invalid event update payload.',
+          code: 'VALIDATION_ERROR',
+          fieldErrors: formatZodFieldErrors(parsed.error),
+        },
+        400
+      );
     }
+
+    const { agenda, broadcastEmail: _ignoredBroadcast, eventDate, description, ...rest } = parsed.data;
+    void _ignoredBroadcast;
 
     const updated = await prisma.event.update({
       where: { id },
       data: {
-        ...parsed.data,
-        eventDate: parsed.data.eventDate ? new Date(parsed.data.eventDate) : undefined,
+        ...rest,
+        ...(description !== undefined ? { description: sanitizeBroadcastHtml(description) } : {}),
+        ...(eventDate !== undefined ? { eventDate: new Date(eventDate) } : {}),
+        ...(agenda !== undefined ? { agenda: toNullableJson(agenda) } : {}),
       },
+      include: { _count: { select: { registrations: true } } },
     });
 
-    return c.json({ success: true, data: { ...updated, price: Number(updated.price) } });
+    return c.json({
+      success: true,
+      data: {
+        ...updated,
+        price: Number(updated.price),
+        registrationsCount: updated._count.registrations,
+      },
+    });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Gagal memperbarui event.';
+    const code = getPrismaErrorCode(err);
+    if (code === 'P2025') {
+      return c.json({ success: false, error: 'Event not found.' }, 404);
+    }
+    if (code === 'P2002') {
+      return c.json(
+        { success: false, error: 'An event with this slug already exists.' },
+        409
+      );
+    }
+    const message = err instanceof Error ? err.message : 'Failed to update event.';
     return c.json({ success: false, error: message }, 500);
   }
 });
 
 adminEventsRouter.delete('/:id', async (c) => {
-  const id = c.req.param('id');
-  await prisma.event.delete({ where: { id } });
-  return c.json({ success: true, message: 'Event berhasil dihapus.' });
+  try {
+    const id = c.req.param('id');
+    await prisma.event.delete({ where: { id } });
+    return c.json({ success: true, message: 'Workshop deleted successfully.' });
+  } catch (err: unknown) {
+    if (getPrismaErrorCode(err) === 'P2025') {
+      return c.json({ success: false, error: 'Event not found.' }, 404);
+    }
+    const message = err instanceof Error ? err.message : 'Failed to delete workshop.';
+    return c.json({ success: false, error: message }, 500);
+  }
 });
 
 adminEventsRouter.get('/:id/registrations', async (c) => {
-  const id = c.req.param('id');
-  const regs = await prisma.eventRegistration.findMany({
-    where: { eventId: id },
-    orderBy: { createdAt: 'desc' },
-  });
-  return c.json({ success: true, data: regs });
+  try {
+    const id = c.req.param('id');
+    const regs = await prisma.eventRegistration.findMany({
+      where: { eventId: id },
+      orderBy: { createdAt: 'desc' },
+    });
+    return c.json({ success: true, data: regs });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Failed to load attendee registrations.';
+    return c.json({ success: false, error: message }, 500);
+  }
 });
 
 adminEventsRouter.post('/check-in', async (c) => {
   try {
     const body = (await c.req.json()) as { ticketCode?: string };
     const ticketCode = String(body.ticketCode || '').trim().toUpperCase();
-    if (!ticketCode) return c.json({ success: false, error: 'Kode tiket wajib diisi.' }, 400);
+    if (!ticketCode) {
+      return c.json({ success: false, error: 'Ticket code is required.' }, 400);
+    }
 
     const reg = await prisma.eventRegistration.findUnique({
       where: { ticketCode },
-      include: { event: { select: { title: true } } },
+      include: {
+        event: {
+          select: { id: true, title: true, eventDate: true, timeString: true, location: true },
+        },
+      },
     });
 
-    if (!reg) return c.json({ success: false, error: 'Tiket tidak ditemukan.' }, 404);
-    if (reg.status === 'CHECKED_IN') {
-      return c.json({ success: false, error: 'Tiket sudah di-check-in sebelumnya.', data: reg }, 409);
+    if (!reg) {
+      return c.json({ success: false, error: 'Ticket not found.' }, 404);
     }
 
-    const updated = await prisma.eventRegistration.update({
-      where: { id: reg.id },
+    if (reg.paymentStatus === 'PENDING') {
+      return c.json(
+        {
+          success: false,
+          error: 'This paid ticket has not been settled yet (payment status: PENDING).',
+        },
+        400
+      );
+    }
+
+    if (reg.status === 'CHECKED_IN') {
+      return c.json({
+        success: true,
+        alreadyCheckedIn: true,
+        message: 'Ticket has already been checked in previously.',
+        data: reg,
+      });
+    }
+
+    const claim = await prisma.eventRegistration.updateMany({
+      where: { id: reg.id, status: { not: 'CHECKED_IN' } },
       data: { status: 'CHECKED_IN' },
-      include: { event: { select: { title: true } } },
     });
 
-    return c.json({ success: true, data: updated, message: 'Check-in peserta berhasil!' });
+    const latest = await prisma.eventRegistration.findUnique({
+      where: { id: reg.id },
+      include: {
+        event: {
+          select: { id: true, title: true, eventDate: true, timeString: true, location: true },
+        },
+      },
+    });
+
+    if (claim.count === 0) {
+      return c.json({
+        success: true,
+        alreadyCheckedIn: true,
+        message: 'Ticket has already been checked in previously.',
+        data: latest ?? reg,
+      });
+    }
+
+    return c.json({
+      success: true,
+      alreadyCheckedIn: false,
+      data: latest ?? { ...reg, status: 'CHECKED_IN' },
+      message: 'Attendee check-in successful!',
+    });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Gagal melakukan check-in.';
+    const message = err instanceof Error ? err.message : 'Failed to process ticket check-in.';
     return c.json({ success: false, error: message }, 500);
   }
 });
 
 adminEventsRouter.patch('/registrations/:regId', async (c) => {
-  const regId = c.req.param('regId');
-  const body = (await c.req.json()) as { status?: string; paymentStatus?: string };
-  const updated = await prisma.eventRegistration.update({
-    where: { id: regId },
-    data: {
-      status: body.status,
-      paymentStatus: body.paymentStatus,
-    },
-  });
-  return c.json({ success: true, data: updated });
+  try {
+    const regId = c.req.param('regId');
+    const body = await c.req.json();
+    const parsed = adminEventRegUpdateSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json(
+        {
+          success: false,
+          error: parsed.error.issues[0]?.message || 'Invalid registration update payload.',
+          code: 'VALIDATION_ERROR',
+          fieldErrors: formatZodFieldErrors(parsed.error),
+        },
+        400
+      );
+    }
+
+    const updated = await prisma.eventRegistration.update({
+      where: { id: regId },
+      data: {
+        ...(parsed.data.status !== undefined ? { status: parsed.data.status } : {}),
+        ...(parsed.data.paymentStatus !== undefined
+          ? { paymentStatus: parsed.data.paymentStatus }
+          : {}),
+      },
+    });
+    return c.json({ success: true, data: updated });
+  } catch (err: unknown) {
+    if (getPrismaErrorCode(err) === 'P2025') {
+      return c.json({ success: false, error: 'Registration record not found.' }, 404);
+    }
+    const message = err instanceof Error ? err.message : 'Failed to update registration status.';
+    return c.json({ success: false, error: message }, 500);
+  }
 });
 
 export default adminEventsRouter;
-

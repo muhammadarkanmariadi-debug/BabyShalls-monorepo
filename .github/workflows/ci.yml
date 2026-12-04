@@ -44,8 +44,8 @@ jobs:
       - name: Run ESLint
         run: npm run lint --prefix apps
 
-      - name: Run unit tests (idempotency & checkout hardening)
-        run: npm run test:idempotency --prefix apps && npm run test:checkout --prefix apps
+      - name: Run unit tests (idempotency, checkout, admin, mailer & shipping regions)
+        run: npm run test:idempotency --prefix apps && npm run test:checkout --prefix apps && npm run test:admin --prefix apps && npm run test:mailer --prefix apps && npm run test:shipping --prefix apps
 
       - name: Build monolith production bundle
         env:

@@ -30,7 +30,7 @@ export const FloatingWhatsApp: React.FC = () => {
         href={waUrl}
         target="_blank"
         rel="noopener noreferrer"
-        className="flex items-center justify-center w-[52px] h-[52px] bg-[#25D366] hover:bg-[#20ba5a] text-white rounded-full shadow-lg hover:shadow-xl transition-all duration-200 hover:scale-105 active:scale-95"
+        className="flex items-center justify-center w-[52px] h-[52px] bg-[#2A6E37] hover:bg-[#2A6E37]/90 text-white rounded-full shadow-lg hover:shadow-xl transition-all duration-200 hover:scale-105 active:scale-95"
         aria-label="Chat via WhatsApp"
         title="Chat via WhatsApp"
       >

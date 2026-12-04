@@ -1,8 +1,15 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
 import { Product, CartItem, GiftWrappingState } from '../types';
-import { formatIDR } from '@/lib/utils';
+import {
+  GIFT_PRICES,
+  initialGiftWrapping,
+  buildWhatsAppOrderUrl,
+} from './cart-whatsapp';
+
+export { GIFT_PRICES };
 
 interface CartContextType {
   items: CartItem[];
@@ -40,29 +47,20 @@ interface CartContextType {
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
-const initialGiftWrapping: GiftWrappingState = {
-  birthdayCard: false,
-  cardMessage: '',
-  customRibbon: false,
-  signatureBox: false
-};
-
-const GIFT_PRICES = {
-  birthdayCard: 15000,
-  customRibbon: 10000,
-  signatureBox: 35000
-};
-
 export const CartProvider = ({ children }: { children: ReactNode }) => {
+  const router = useRouter();
   const [items, setItems] = useState<CartItem[]>([]);
   const [isHydrated, setIsHydrated] = useState(false);
   const [giftWrapping, setGiftWrapping] = useState<GiftWrappingState>(initialGiftWrapping);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null);
+  const [isStoreInfoOpen, setIsStoreInfoOpen] = useState(false);
+  const [isWorkshopModalOpen, setIsWorkshopModalOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+
   const openCart = () => {
-    if (typeof window !== 'undefined') {
-      window.location.href = '/cart';
-    }
+    router.push('/cart');
   };
   const dismissToast = () => setToastMessage(null);
   const showToast = (msg: string) => {
@@ -71,25 +69,26 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
       setToastMessage((cur) => (cur === msg ? null : cur));
     }, 4000);
   };
-  const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null);
-  const [isStoreInfoOpen, setIsStoreInfoOpen] = useState(false);
-  const [isWorkshopModalOpen, setIsWorkshopModalOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
 
-  // Hydrate cart from localStorage on client mount
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem('babyshalls_cart');
-      if (saved) {
-        setItems(JSON.parse(saved));
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      try {
+        const saved = localStorage.getItem('babyshalls_cart');
+        if (saved) {
+          setItems(JSON.parse(saved));
+        }
+      } catch {
+        // Ignore fallback
       }
-    } catch {
-      // Ignore fallback
-    }
-    setIsHydrated(true);
+      setIsHydrated(true);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  // Save cart to localStorage only after hydration
   useEffect(() => {
     if (!isHydrated) return;
     try {
@@ -118,15 +117,11 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
         if (maxStock !== null && nextQty > maxStock) {
           cappedReached = true;
           return prev.map((item) =>
-            item.product.id === product.id
-              ? { ...item, product, quantity: maxStock }
-              : item
+            item.product.id === product.id ? { ...item, product, quantity: maxStock } : item
           );
         }
         return prev.map((item) =>
-          item.product.id === product.id
-            ? { ...item, product, quantity: nextQty }
-            : item
+          item.product.id === product.id ? { ...item, product, quantity: nextQty } : item
         );
       }
 
@@ -186,11 +181,7 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const totalItemsCount = items.reduce((sum, item) => sum + item.quantity, 0);
-
-  const subtotal = items.reduce(
-    (sum, item) => sum + item.product.price * item.quantity,
-    0
-  );
+  const subtotal = items.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
 
   let giftWrappingCost = 0;
   if (giftWrapping.birthdayCard) giftWrappingCost += GIFT_PRICES.birthdayCard;
@@ -199,55 +190,20 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
 
   const grandTotal = subtotal + giftWrappingCost;
 
-  const generateWhatsAppOrderUrl = ({
-    customerName,
-    deliveryMethod,
-    deliveryAddress,
-    customerPhone
-  }: {
+  const generateWhatsAppOrderUrl = (details: {
     customerName: string;
     deliveryMethod: string;
     deliveryAddress?: string;
     customerPhone?: string;
-  }): string => {
-    const waNumber = '6281234567890'; // Babyshalls WhatsApp store number
-
-    let text = `Hello BabyShalls! 🌿✨\nI would like to place an order for children's books & toys:\n\n`;
-
-    if (items.length === 0) {
-      text += `(No products selected yet)\n\n`;
-    } else {
-      items.forEach((item, idx) => {
-        text += `${idx + 1}. *${item.product.title}* (${item.quantity}x) — ${formatIDR(item.product.price * item.quantity)}\n`;
-      });
-      text += `\n*Product Subtotal:* ${formatIDR(subtotal)}\n`;
-    }
-
-    const giftsChosen: string[] = [];
-    if (giftWrapping.birthdayCard) giftsChosen.push(`Birthday Card (+${formatIDR(GIFT_PRICES.birthdayCard)})`);
-    if (giftWrapping.customRibbon) giftsChosen.push(`Custom Gift Ribbon (+${formatIDR(GIFT_PRICES.customRibbon)})`);
-    if (giftWrapping.signatureBox) giftsChosen.push(`Signature Hamper Box (+${formatIDR(GIFT_PRICES.signatureBox)})`);
-
-    if (giftsChosen.length > 0) {
-      text += `\n🎁 *Gift Wrapping Add-ons:* ${giftsChosen.join(', ')}\n`;
-      text += `*Gift Wrapping Fee:* ${formatIDR(giftWrappingCost)}\n`;
-      if (giftWrapping.cardMessage) {
-        text += `*Card Greeting Note:*\n"${giftWrapping.cardMessage}"\n`;
-      }
-    }
-
-    text += `\n💰 *Estimated Total:* ${formatIDR(grandTotal)}\n\n`;
-    text += `👤 *Customer Name:* ${customerName || '-'}\n`;
-    if (customerPhone) text += `📞 *WhatsApp:* ${customerPhone}\n`;
-    text += `📍 *Delivery Method:* ${deliveryMethod}\n`;
-    if (deliveryAddress && deliveryMethod !== 'Self Pick-up (Citraland Puncak Tidar)') {
-      text += `🏠 *Delivery Address:* ${deliveryAddress}\n`;
-    }
-
-    text += `\nPlease confirm stock availability & payment details. Thank you! 🤍`;
-
-    return `https://wa.me/${waNumber}?text=${encodeURIComponent(text)}`;
-  };
+  }) =>
+    buildWhatsAppOrderUrl({
+      items,
+      subtotal,
+      giftWrapping,
+      giftWrappingCost,
+      grandTotal,
+      ...details,
+    });
 
   return (
     <CartContext.Provider
@@ -277,7 +233,7 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
         setIsWorkshopModalOpen,
         searchQuery,
         setSearchQuery,
-        generateWhatsAppOrderUrl
+        generateWhatsAppOrderUrl,
       }}
     >
       {children}
@@ -292,4 +248,3 @@ export const useCart = () => {
   }
   return context;
 };
-

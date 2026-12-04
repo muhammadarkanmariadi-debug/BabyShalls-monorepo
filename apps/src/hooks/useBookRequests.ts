@@ -1,35 +1,25 @@
 'use client';
 
-import { useMutation } from '@tanstack/react-query';
-import { apiClient } from '../lib/axios';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '../lib/query-keys';
+import {
+  type CreateBookRequestPayload,
+  type CreateBookRequestResult,
+  createBookRequest,
+} from '../services/book-requests.service';
 
-export interface CreateBookRequestPayload {
-  title: string;
-  authorPublisher?: string;
-  customerName?: string;
-  email?: string;
-  whatsappNumber: string;
-  notes?: string;
-  referenceImageUrl?: string;
-  turnstileToken?: string;
-}
-
-export interface CreateBookRequestResult {
-  requestId: string;
-  title: string;
-  status: string;
-}
+export type { CreateBookRequestPayload, CreateBookRequestResult };
 
 export function useCreateBookRequest() {
-  return useMutation<CreateBookRequestResult, unknown, CreateBookRequestPayload & { idempotencyKey?: string }>({
-    mutationFn: async ({ idempotencyKey, ...payload }) => {
-      const response = await apiClient.post<{ success: boolean; data: CreateBookRequestResult }>(
-        '/book-requests',
-        payload,
-        idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : undefined
-      );
-      return response.data.data;
+  const queryClient = useQueryClient();
+  return useMutation<
+    CreateBookRequestResult,
+    unknown,
+    CreateBookRequestPayload & { idempotencyKey?: string }
+  >({
+    mutationFn: ({ idempotencyKey, ...payload }) => createBookRequest(payload, idempotencyKey),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.account.bookRequests });
     },
   });
 }
-

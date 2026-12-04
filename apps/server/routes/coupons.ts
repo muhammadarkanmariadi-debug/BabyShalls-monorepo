@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { DiscountType } from '@/server/generated/prisma/client';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
+import { calculateCouponDiscount, resolveEffectiveUnitPrice } from '../lib/order-pricing';
 
 const couponsRouter = new Hono();
 
@@ -9,6 +10,14 @@ const validateCouponSchema = z.object({
   code: z.string().trim().min(1, 'Coupon code is required.'),
   subtotal: z.coerce.number().min(0),
   shippingCost: z.coerce.number().min(0).optional().default(0),
+  items: z
+    .array(
+      z.object({
+        productId: z.string().trim().min(1),
+        quantity: z.coerce.number().int().min(1).max(999),
+      })
+    )
+    .optional(),
 });
 
 function formatCouponDto(c: {
@@ -81,7 +90,7 @@ couponsRouter.post('/validate', async (c) => {
     }
 
     const normalizedCode = parsed.data.code.toUpperCase();
-    const { subtotal, shippingCost } = parsed.data;
+    const { subtotal, shippingCost, items } = parsed.data;
 
     const coupon = await prisma.coupon.findUnique({ where: { code: normalizedCode } });
     if (!coupon || !coupon.isActive) {
@@ -102,8 +111,40 @@ couponsRouter.post('/validate', async (c) => {
       );
     }
 
+    let effectiveSubtotal = subtotal;
+    let productDiscountWaived = 0;
+
+    if (items && items.length > 0) {
+      const requestedIds = Array.from(new Set(items.map((i) => i.productId)));
+      const dbProducts = await prisma.product.findMany({
+        where: {
+          OR: [{ id: { in: requestedIds } }, { slug: { in: requestedIds } }],
+        },
+        select: { id: true, slug: true, price: true, originalPrice: true },
+      });
+
+      let regularSum = 0;
+      let saleSum = 0;
+      let matchedCount = 0;
+
+      for (const item of items) {
+        const dbProd = dbProducts.find(
+          (p) => p.id === item.productId || p.slug === item.productId
+        );
+        if (!dbProd) continue;
+        matchedCount += 1;
+        regularSum += resolveEffectiveUnitPrice(dbProd, true) * item.quantity;
+        saleSum += resolveEffectiveUnitPrice(dbProd, false) * item.quantity;
+      }
+
+      if (matchedCount > 0) {
+        effectiveSubtotal = regularSum;
+        productDiscountWaived = Math.max(0, regularSum - saleSum);
+      }
+    }
+
     const minOrder = Number(coupon.minOrder);
-    if (subtotal < minOrder) {
+    if (effectiveSubtotal < minOrder) {
       return c.json(
         {
           success: false,
@@ -116,17 +157,13 @@ couponsRouter.post('/validate', async (c) => {
 
     const discountValue = Number(coupon.discountValue);
     const maxDiscount = coupon.maxDiscount !== null ? Number(coupon.maxDiscount) : null;
-
-    let discountAmount = 0;
-    if (coupon.discountType === DiscountType.PERCENTAGE) {
-      const rawDiscount = Math.round((subtotal * discountValue) / 100);
-      const capped = maxDiscount !== null ? Math.min(rawDiscount, maxDiscount) : rawDiscount;
-      discountAmount = Math.min(capped, subtotal);
-    } else if (coupon.discountType === DiscountType.SHIPPING_SUBSIDY) {
-      discountAmount = Math.min(discountValue, shippingCost);
-    } else {
-      discountAmount = Math.min(discountValue, subtotal);
-    }
+    const discountAmount = calculateCouponDiscount({
+      discountType: coupon.discountType,
+      discountValue,
+      maxDiscount,
+      subtotal: effectiveSubtotal,
+      shippingCost,
+    });
 
     return c.json({
       success: true,
@@ -134,6 +171,8 @@ couponsRouter.post('/validate', async (c) => {
         valid: true,
         coupon: formatCouponDto(coupon),
         discountAmount,
+        effectiveSubtotal,
+        productDiscountWaived,
       },
       message: `Coupon ${coupon.code} applied successfully.`,
     });

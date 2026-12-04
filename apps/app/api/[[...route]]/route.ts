@@ -3,6 +3,8 @@ import { handle } from 'hono/vercel';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { isRedisReady, redis } from '@/server/lib/redis';
+import { isSafePublicHttpUrl } from '@/server/lib/admin-validation';
+import { requireAdmin, requireAuth, type AuthVariables } from '@/server/middleware/auth';
 import productsRouter from '@/server/routes/products';
 import cmsRouter from '@/server/routes/cms';
 import reviewsRouter from '@/server/routes/reviews';
@@ -19,8 +21,14 @@ import adminShortlinksRouter from '@/server/routes/admin-shortlinks';
 import adminEventsRouter from '@/server/routes/admin-events';
 import adminAnalyticsRouter from '@/server/routes/admin-analytics';
 import adminDashboardRouter from '@/server/routes/admin-dashboard';
+import adminUsersRouter from '@/server/routes/admin-users';
+import adminImportExportRouter from '@/server/routes/admin-import-export';
 
-const app = new Hono().basePath('/api');
+const app = new Hono<{ Variables: AuthVariables }>().basePath('/api');
+
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+const ALLOWED_UPLOAD_EXTENSIONS = new Set(['webp', 'png', 'jpg', 'jpeg', 'avif']);
+const ALLOWED_UPLOAD_MIMES = new Set(['image/webp', 'image/png', 'image/jpeg', 'image/avif']);
 
 const memoryRateMap = new Map<string, { count: number; resetAt: number }>();
 
@@ -66,7 +74,7 @@ app.use('/auth/*', async (c, next) => {
     return c.json(
       {
         success: false,
-        error: 'Terlalu banyak percobaan. Silakan coba lagi beberapa saat.',
+        error: 'Too many requests. Please try again in a few moments.',
         code: 'RATE_LIMITED',
       },
       429
@@ -89,17 +97,27 @@ app.get('/health', (c) => {
 /**
  * Local VPS Image Upload Endpoint (saves pre-compressed WebP to public/uploads/).
  */
-app.post('/admin/upload', async (c) => {
+app.post('/admin/upload', requireAuth, requireAdmin, async (c) => {
   try {
     const formData = await c.req.formData();
     const file = formData.get('file');
     const folder = String(formData.get('folder') || 'products').replace(/[^a-zA-Z0-9_-]/g, '') || 'products';
 
     if (!(file instanceof File)) {
-      return c.json({ success: false, error: 'File gambar tidak ditemukan.' }, 400);
+      return c.json({ success: false, error: 'Image file is required.' }, 400);
     }
 
-    const ext = (file.name.split('.').pop() || 'webp').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+    if (file.size <= 0 || file.size > MAX_UPLOAD_BYTES) {
+      return c.json({ success: false, error: 'Image file size must be between 1 byte and 5 MB.' }, 400);
+    }
+
+    const mime = (file.type || '').toLowerCase();
+    if (mime && !ALLOWED_UPLOAD_MIMES.has(mime)) {
+      return c.json({ success: false, error: 'Only WebP, PNG, JPEG, and AVIF image files are allowed.' }, 400);
+    }
+
+    const rawExt = (file.name.split('.').pop() || 'webp').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+    const ext = ALLOWED_UPLOAD_EXTENSIONS.has(rawExt) ? rawExt : 'webp';
     const filename = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
     const uploadDir = path.join(process.cwd(), 'public', 'uploads', folder);
     await mkdir(uploadDir, { recursive: true });
@@ -115,7 +133,7 @@ app.post('/admin/upload', async (c) => {
       },
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Gagal menyimpan file gambar di server.';
+    const message = err instanceof Error ? err.message : 'Failed to store uploaded image on server.';
     return c.json({ success: false, error: message }, 500);
   }
 });
@@ -131,40 +149,24 @@ function normalizeExternalImageUrl(rawUrl: string): string {
     return `https://drive.google.com/uc?export=download&id=${gdriveOpen[1]}`;
   }
   if (clean.includes('dropbox.com/')) {
-    const u = new URL(clean);
-    u.searchParams.delete('dl');
-    u.searchParams.set('raw', '1');
-    return u.toString();
+    try {
+      const u = new URL(clean);
+      if (u.hostname.toLowerCase().endsWith('dropbox.com')) {
+        u.searchParams.delete('dl');
+        u.searchParams.set('raw', '1');
+        return u.toString();
+      }
+    } catch {
+      return clean;
+    }
   }
   return clean;
-}
-
-function isSafePublicHttpsUrl(urlStr: string): boolean {
-  try {
-    const u = new URL(urlStr);
-    if (u.protocol !== 'https:' && u.protocol !== 'http:') return false;
-    const host = u.hostname.toLowerCase();
-    if (
-      host === 'localhost' ||
-      host === '127.0.0.1' ||
-      host === '0.0.0.0' ||
-      host.startsWith('10.') ||
-      host.startsWith('192.168.') ||
-      host.startsWith('169.254.') ||
-      host.endsWith('.local')
-    ) {
-      return false;
-    }
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 /**
  * Import image from external URL / Google Drive / Dropbox and save locally to public/uploads/.
  */
-app.post('/admin/upload-from-url', async (c) => {
+app.post('/admin/upload-from-url', requireAuth, requireAdmin, async (c) => {
   try {
     const body = (await c.req.json()) as {
       url?: string;
@@ -176,12 +178,12 @@ app.post('/admin/upload-from-url', async (c) => {
       String(body.folder || 'products').replace(/[^a-zA-Z0-9_-]/g, '') || 'products';
 
     if (!rawUrl) {
-      return c.json({ success: false, error: 'URL gambar wajib diisi.' }, 400);
+      return c.json({ success: false, error: 'Image URL is required.' }, 400);
     }
 
     const targetUrl = normalizeExternalImageUrl(rawUrl);
-    if (!isSafePublicHttpsUrl(targetUrl)) {
-      return c.json({ success: false, error: 'URL tidak valid atau tidak diizinkan.' }, 400);
+    if (!isSafePublicHttpUrl(targetUrl)) {
+      return c.json({ success: false, error: 'Invalid or disallowed image URL.' }, 400);
     }
 
     const headers: Record<string, string> = {};
@@ -190,9 +192,12 @@ app.post('/admin/upload-from-url', async (c) => {
     }
 
     const res = await fetch(targetUrl, { headers, redirect: 'follow' });
+    if (res.url && !isSafePublicHttpUrl(res.url)) {
+      return c.json({ success: false, error: 'Redirect target URL is not allowed.' }, 400);
+    }
     if (!res.ok) {
       return c.json(
-        { success: false, error: `Gagal mengunduh gambar dari URL (HTTP ${res.status}).` },
+        { success: false, error: `Failed to download image from URL (HTTP ${res.status}).` },
         400
       );
     }
@@ -202,7 +207,7 @@ app.post('/admin/upload-from-url', async (c) => {
       return c.json(
         {
           success: false,
-          error: 'Link tersebut tidak mengarah ke file gambar langsung (pastikan akses link bersifat publik).',
+          error: 'The provided link does not return a direct image file (ensure sharing access is public).',
         },
         400
       );
@@ -210,7 +215,7 @@ app.post('/admin/upload-from-url', async (c) => {
 
     const arrayBuf = await res.arrayBuffer();
     if (arrayBuf.byteLength > 10 * 1024 * 1024) {
-      return c.json({ success: false, error: 'Ukuran gambar maksimal 10 MB.' }, 400);
+      return c.json({ success: false, error: 'Maximum image size is 10 MB.' }, 400);
     }
 
     let ext = 'webp';
@@ -231,7 +236,7 @@ app.post('/admin/upload-from-url', async (c) => {
       },
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Gagal mengimpor gambar dari URL.';
+    const message = err instanceof Error ? err.message : 'Failed to import image from URL.';
     return c.json({ success: false, error: message }, 500);
   }
 });
@@ -248,6 +253,8 @@ app.route('/admin/coupons', adminCouponsRouter);
 app.route('/admin/shortlinks', adminShortlinksRouter);
 app.route('/admin/events', adminEventsRouter);
 app.route('/admin/analytics', adminAnalyticsRouter);
+app.route('/admin/users', adminUsersRouter);
+app.route('/admin/import-export', adminImportExportRouter);
 app.route('/admin', adminDashboardRouter);
 app.route('/cms', cmsRouter);
 app.route('/reviews', reviewsRouter);

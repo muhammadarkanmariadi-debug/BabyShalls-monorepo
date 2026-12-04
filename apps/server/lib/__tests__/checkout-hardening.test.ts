@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { OrderStatus, type Prisma } from '@/server/generated/prisma/client';
+import { DiscountType, OrderStatus, type Prisma } from '@/server/generated/prisma/client';
 import { verifyMidtransSignature } from '../midtrans';
+import { calculateCouponDiscount, resolveEffectiveUnitPrice } from '../order-pricing';
 import {
   buildFallbackRates,
   resolveAuthoritativeShippingCost,
@@ -227,5 +228,42 @@ test('Atomic stock & coupon quota guards prevent overselling under parallel chec
   assert.equal(couponUsed, 1);
   assert.equal(stock, 1);
   assert.ok(stock >= 0);
+});
+
+test('resolveEffectiveUnitPrice & calculateCouponDiscount: product discount is waived when promo code is used', () => {
+  const discountedBook = { price: 80000, originalPrice: 100000 };
+  const regularToy = { price: 150000, originalPrice: null };
+  const nonDiscountedSameOrig = { price: 120000, originalPrice: 120000 };
+
+  // Without promo code -> discounted book uses sale price (80,000)
+  assert.equal(resolveEffectiveUnitPrice(discountedBook, false), 80000);
+  assert.equal(resolveEffectiveUnitPrice(regularToy, false), 150000);
+  assert.equal(resolveEffectiveUnitPrice(nonDiscountedSameOrig, false), 120000);
+
+  // With promo code -> discounted book reverts to originalPrice (100,000); others unchanged
+  assert.equal(resolveEffectiveUnitPrice(discountedBook, true), 100000);
+  assert.equal(resolveEffectiveUnitPrice(regularToy, true), 150000);
+  assert.equal(resolveEffectiveUnitPrice(nonDiscountedSameOrig, true), 120000);
+
+  // Mixed cart subtotal with promo code: 100,000 * 2 + 150,000 * 1 = 350,000 (not 310,000)
+  const mixedCart = [
+    { prod: discountedBook, qty: 2 },
+    { prod: regularToy, qty: 1 },
+  ];
+  const regularSubtotal = mixedCart.reduce(
+    (sum, entry) => sum + resolveEffectiveUnitPrice(entry.prod, true) * entry.qty,
+    0
+  );
+  assert.equal(regularSubtotal, 350000);
+
+  // 10% coupon applies to regularSubtotal (35,000 off 350,000)
+  const discount = calculateCouponDiscount({
+    discountType: DiscountType.PERCENTAGE,
+    discountValue: 10,
+    maxDiscount: null,
+    subtotal: regularSubtotal,
+    shippingCost: 18000,
+  });
+  assert.equal(discount, 35000);
 });
 

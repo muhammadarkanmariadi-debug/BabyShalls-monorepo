@@ -1,162 +1,66 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { Html5Qrcode } from 'html5-qrcode';
-import { AlertCircle, ArrowLeft, Camera, CameraOff, CheckCircle2, Clock, QrCode } from 'lucide-react';
-import toast from 'react-hot-toast';
-import { ADMIN_TOKEN_STORAGE_KEY, extractApiError } from '@/lib/axios';
-import { EventCheckInResponse, useCheckInEventTicket } from '@/hooks/useAdminEvents';
+import {
+  AlertCircle,
+  ArrowLeft,
+  Camera,
+  CameraOff,
+  CheckCircle2,
+  Clock,
+  QrCode,
+} from 'lucide-react';
+import { useAdminGuard } from '@/hooks/useAuthGuard';
+import { useQrCheckInScanner } from '@/features/admin/events/scan/useQrCheckInScanner';
 
-type ScanState =
-  | { status: 'ready' }
-  | { status: 'success'; code: string; childName: string; eventTitle?: string; message: string }
-  | { status: 'already'; code: string; childName: string; message: string }
-  | { status: 'error'; code: string; message: string };
-
-interface ScanHistoryItem {
-  code: string;
-  status: 'success' | 'already' | 'error';
-  message: string;
-  time: string;
-}
+const QR_READER_ELEMENT_ID = 'bs-mobile-qr-reader';
 
 export default function MobileQrScanPage() {
-  const router = useRouter();
-  const checkInMutation = useCheckInEventTicket();
-  const [ready, setReady] = useState(false);
-  const [cameraActive, setCameraActive] = useState(false);
-  const [manualCode, setManualCode] = useState('');
-  const [scanState, setScanState] = useState<ScanState>({ status: 'ready' });
-  const [history, setHistory] = useState<ScanHistoryItem[]>([]);
-  const scannerRef = useRef<Html5Qrcode | null>(null);
-  const lastScannedRef = useRef<{ code: string; at: number }>({ code: '', at: 0 });
-
-  const stopCameraSafe = async () => {
-    const instance = scannerRef.current;
-    if (!instance) return;
-    scannerRef.current = null;
-    try {
-      if (instance.isScanning) {
-        await instance.stop();
-      }
-      instance.clear();
-    } catch {
-      // ignore cleanup error
-    }
-    setCameraActive(false);
-  };
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    if (!window.localStorage.getItem(ADMIN_TOKEN_STORAGE_KEY)) {
-      router.replace('/admin/login');
-      return;
-    }
-    setReady(true);
-    return () => {
-      void stopCameraSafe();
-    };
-  }, [router]);
-
-  const pushHistory = (item: ScanHistoryItem) => {
-    setHistory((prev) => [item, ...prev].slice(0, 10));
-  };
-
-  const processTicketCode = async (rawCode: string) => {
-    const clean = rawCode.trim().toUpperCase();
-    if (!clean) return;
-    const now = Date.now();
-    if (lastScannedRef.current.code === clean && now - lastScannedRef.current.at < 3000) return;
-    lastScannedRef.current = { code: clean, at: now };
-
-    const time = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-
-    try {
-      const res: EventCheckInResponse = await checkInMutation.mutateAsync({ ticketCode: clean });
-      if (res.alreadyCheckedIn) {
-        const msg = res.message || 'Ticket has already been used for check-in.';
-        setScanState({
-          status: 'already',
-          code: clean,
-          childName: res.data?.childName || 'Participant',
-          message: msg,
-        });
-        pushHistory({ code: clean, status: 'already', message: msg, time });
-      } else {
-        const msg = res.message || 'Check-in successful!';
-        setScanState({
-          status: 'success',
-          code: clean,
-          childName: res.data?.childName || 'Participant',
-          eventTitle: res.data?.event?.title,
-          message: msg,
-        });
-        pushHistory({ code: clean, status: 'success', message: `${res.data?.childName || 'Participant'} — ${msg}`, time });
-      }
-    } catch (err) {
-      const msg = extractApiError(err, 'Invalid ticket code or ticket not found.');
-      setScanState({ status: 'error', code: clean, message: msg });
-      pushHistory({ code: clean, status: 'error', message: msg, time });
-    }
-  };
-
-  const toggleCamera = async () => {
-    if (cameraActive) {
-      await stopCameraSafe();
-      return;
-    }
-
-    try {
-      await stopCameraSafe();
-      const qr = new Html5Qrcode('bs-mobile-qr-reader');
-      scannerRef.current = qr;
-      setCameraActive(true);
-      await qr.start(
-        { facingMode: 'environment' },
-        { fps: 10, qrbox: { width: 220, height: 220 } },
-        (text: string) => void processTicketCode(text),
-        () => {}
-      );
-    } catch {
-      setCameraActive(false);
-      scannerRef.current = null;
-      toast.error('Camera unavailable or permission denied. Please use manual code entry.');
-    }
-  };
+  const { isReady: ready } = useAdminGuard();
+  const {
+    cameraActive,
+    manualCode,
+    setManualCode,
+    scanState,
+    history,
+    isVerifying,
+    processTicketCode,
+    toggleCamera,
+  } = useQrCheckInScanner(QR_READER_ELEMENT_ID);
 
   if (!ready) return null;
 
   const borderClass =
     scanState.status === 'success'
-      ? 'border-emerald-500'
+      ? 'border-[#2A6E37]'
       : scanState.status === 'already'
-        ? 'border-amber-400'
+        ? 'border-[#F7C94B]'
         : scanState.status === 'error'
-          ? 'border-red-500'
+          ? 'border-[#C0392B]'
           : 'border-[#B05A26]';
 
   return (
-    <div className="min-h-screen bg-[#FFFDF9] text-[#4A2A1C] font-sans">
-      <header className="h-[64px] bg-white border-b border-[#E6D2C0] px-4 sm:px-8 flex items-center justify-between sticky top-0 z-30">
+    <div className="min-h-screen bg-white text-[#4A2A1C] font-sans">
+      <header className="h-[64px] bg-white border-b border-[#E6D2C0] px-4 sm:px-6 lg:px-8 flex items-center justify-between sticky top-0 z-30">
         <Link
-          href="/admin"
+          href="/admin?tab=workshops"
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#7A5644] hover:text-[#B05A26]"
         >
-          <ArrowLeft className="w-4 h-4" /> Back to Admin
+          <ArrowLeft className="w-4 h-4" /> Back to Workshops
         </Link>
         <span className="text-xs font-semibold uppercase tracking-wider text-[#B05A26]">
           Workshop Check-in Scanner
         </span>
       </header>
 
-      <main className="max-w-4xl mx-auto p-4 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left: Camera Scanner Card */}
-        <div className="lg:col-span-6 bg-[#4A2A1C] text-white rounded-[8px] p-5 space-y-4 shadow-sm">
-          <div className={`relative w-full aspect-square rounded-[6px] border-2 ${borderClass} bg-[#381F14] overflow-hidden`}>
-            {/* Keep this div completely empty so Html5Qrcode owns its DOM children without conflicting with React */}
-            <div id="bs-mobile-qr-reader" className="w-full h-full" />
+      <main className="max-w-4xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="lg:col-span-6 bg-[#4A2A1C] text-white rounded-md p-5 space-y-4 shadow-sm">
+          <div
+            className={`relative w-full aspect-square rounded-md border-2 ${borderClass} bg-[#000000]/30 overflow-hidden`}
+          >
+            {/* Keep empty for Html5Qrcode DOM ownership */}
+            <div id={QR_READER_ELEMENT_ID} className="w-full h-full" />
 
             {!cameraActive && (
               <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-6 space-y-2 pointer-events-none">
@@ -169,34 +73,37 @@ export default function MobileQrScanPage() {
           <button
             type="button"
             onClick={toggleCamera}
-            className="w-full h-10 rounded-[4px] bg-[#B05A26] hover:bg-[#8E431A] text-xs font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full h-10 rounded-md bg-[#B05A26] hover:bg-[#8E431A] text-xs font-semibold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
           >
             {cameraActive ? <CameraOff className="w-4 h-4" /> : <Camera className="w-4 h-4" />}
             <span>{cameraActive ? 'Turn Off Camera' : 'Activate QR Camera'}</span>
           </button>
         </div>
 
-        {/* Right: Result + Manual Input + Scan History */}
         <div className="lg:col-span-6 space-y-4">
-          <div className="bg-white border border-[#E6D2C0] rounded-[6px] p-5 space-y-4">
-            <h2 className="text-base font-semibold text-[#4A2A1C]">Participant Ticket Verification</h2>
+          <div className="bg-white border border-[#F2E4D6] rounded-md p-5 space-y-4 shadow-xs">
+            <h2 className="font-heading text-base font-bold text-[#4A2A1C]">
+              Participant Ticket Verification
+            </h2>
 
             {scanState.status === 'ready' && (
-              <div className="p-3 rounded-[4px] bg-[#FFF6EA] border border-[#E6D2C0] text-xs text-[#7A5644]">
+              <div className="p-3 rounded-md bg-[#FFF6EA] border border-[#E6D2C0] text-xs text-[#7A5644]">
                 Ready to scan workshop tickets (format <code>BS-EVT-...</code>).
               </div>
             )}
             {scanState.status === 'success' && (
-              <div className="p-3 rounded-[4px] bg-[#E9F3E4] text-[#1E543B] flex items-start gap-2.5 text-xs">
+              <div className="p-3 rounded-md bg-[#DDF1E5] border border-[#82BC85] text-[#2A6E37] flex items-start gap-2.5 text-xs">
                 <CheckCircle2 className="w-5 h-5 shrink-0" />
                 <div>
                   <p className="font-bold">Check-in Successful ({scanState.code})</p>
-                  <p>{scanState.childName} — {scanState.message}</p>
+                  <p>
+                    {scanState.childName} — {scanState.message}
+                  </p>
                 </div>
               </div>
             )}
             {scanState.status === 'already' && (
-              <div className="p-3 rounded-[4px] bg-amber-50 text-amber-800 flex items-start gap-2.5 text-xs">
+              <div className="p-3 rounded-md bg-[#FFF1C7] border border-[#F7C94B] text-[#8A5A00] flex items-start gap-2.5 text-xs">
                 <AlertCircle className="w-5 h-5 shrink-0" />
                 <div>
                   <p className="font-bold">Ticket Already Used ({scanState.code})</p>
@@ -205,7 +112,7 @@ export default function MobileQrScanPage() {
               </div>
             )}
             {scanState.status === 'error' && (
-              <div className="p-3 rounded-[4px] bg-red-50 text-red-700 flex items-start gap-2.5 text-xs">
+              <div className="p-3 rounded-md bg-[#FDF0ED] border border-[#F5C2B8] text-[#C0392B] flex items-start gap-2.5 text-xs">
                 <AlertCircle className="w-5 h-5 shrink-0" />
                 <div>
                   <p className="font-bold">Invalid Ticket ({scanState.code})</p>
@@ -226,19 +133,20 @@ export default function MobileQrScanPage() {
                 value={manualCode}
                 onChange={(e) => setManualCode(e.target.value.toUpperCase())}
                 placeholder="Manual entry: BS-EVT-..."
-                className="flex-1 h-10 px-3 rounded-[4px] border border-[#E6D2C0] text-xs font-mono uppercase"
+                aria-label="Ticket code"
+                className="flex-1 h-10 px-3 rounded-md border border-[#E6D2C0] bg-white text-xs font-mono uppercase text-[#4A2A1C] focus:outline-none focus:border-[#B05A26]"
               />
               <button
                 type="submit"
-                disabled={checkInMutation.isPending}
-                className="h-10 px-5 rounded-[4px] bg-[#B05A26] hover:bg-[#8E431A] text-white text-xs font-semibold cursor-pointer"
+                disabled={isVerifying}
+                className="h-10 px-5 rounded-md bg-[#B05A26] hover:bg-[#8E431A] text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
               >
                 Verify
               </button>
             </form>
           </div>
 
-          <div className="bg-white border border-[#E6D2C0] rounded-[6px] p-5 space-y-3">
+          <div className="bg-white border border-[#F2E4D6] rounded-md p-5 space-y-3 shadow-xs">
             <div className="flex items-center gap-2 text-sm font-semibold text-[#4A2A1C]">
               <Clock className="w-4 h-4 text-[#B05A26]" />
               <span>Current Session Scan History ({history.length})</span>

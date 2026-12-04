@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { X, Trash2, Loader2, AlertTriangle } from 'lucide-react';
+import { X, Trash2, Loader2 } from 'lucide-react';
 import { AccountAddress } from '@/hooks/useAccount';
 
 interface DeleteAddressModalProps {
@@ -51,7 +51,7 @@ export const DeleteAddressModal: React.FC<DeleteAddressModalProps> = ({
           Are you sure you want to delete the address for recipient <strong>{address.receiverName}</strong> in <em>{address.city}</em>? This action cannot be undone.
         </p>
 
-        <div className="p-3 bg-[#FFFBF7] border border-[#F2E4D6] rounded-[2px] text-[11px] text-[#4A2A1C] mb-5">
+        <div className="p-3 bg-[#FFFBF5] border border-[#F2E4D6] rounded-[2px] text-[11px] text-[#4A2A1C] mb-5">
           <div className="font-semibold">{address.receiverName} ({address.receiverPhone})</div>
           <div className="text-[#7A5644] mt-0.5">{address.streetAddress}, {address.subdistrict}, {address.city} {address.postalCode}</div>
         </div>
@@ -70,7 +70,7 @@ export const DeleteAddressModal: React.FC<DeleteAddressModalProps> = ({
             type="button"
             onClick={onConfirm}
             disabled={isDeleting}
-            className="inline-flex items-center gap-1.5 px-4.5 py-2 bg-[#C0392B] hover:bg-[#A93226] text-white text-xs font-semibold rounded-[2px] transition-colors cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-4.5 py-2 bg-[#C0392B] hover:bg-[#C0392B]/90 text-white text-xs font-semibold rounded-[2px] transition-colors cursor-pointer disabled:opacity-50"
           >
             {isDeleting ? (
               <>

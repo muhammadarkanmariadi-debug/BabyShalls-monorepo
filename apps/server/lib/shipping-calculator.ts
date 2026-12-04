@@ -9,7 +9,7 @@ export const ORIGIN_RAJAONGKIR_ID = (
   '46757'
 ).trim();
 
-const RAJAONGKIR_V2_BASE_URL = (
+export const RAJAONGKIR_V2_BASE_URL = (
   process.env.RAJAONGKIR_V2_BASE_URL || 'https://rajaongkir.komerce.id/api/v1'
 ).replace(/\/+$/, '');
 export const RAJAONGKIR_DAILY_LIMIT = 100;
@@ -178,7 +178,7 @@ export async function calculateMalangShippingRates(params: {
           price: 'lowest',
         });
 
-        const res = await fetch(`${RAJAONGKIR_V2_BASE_URL}/calculate/district/domestic-cost`, {
+        const res = await fetch(`${RAJAONGKIR_V2_BASE_URL}/calculate/domestic-cost`, {
           method: 'POST',
           headers: {
             key: keys[i],

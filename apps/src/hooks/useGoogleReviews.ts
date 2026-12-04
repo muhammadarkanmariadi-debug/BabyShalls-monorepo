@@ -1,39 +1,20 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { apiClient } from '../lib/axios';
+import { queryKeys } from '../lib/query-keys';
+import {
+  type GoogleReviewItem,
+  type GoogleReviewsPayload,
+  fetchGoogleReviews,
+} from '../services/reviews.service';
 
-export interface GoogleReviewItem {
-  id: string;
-  authorName: string;
-  authorAvatar?: string | null;
-  rating: number;
-  text: string;
-  relativeTime: string;
-  authorUri?: string | null;
-}
-
-export interface GoogleReviewsPayload {
-  source: 'google_places_api' | 'curated';
-  placeName: string;
-  rating: number;
-  userRatingCount: number;
-  googleMapsUri: string;
-  reviews: GoogleReviewItem[];
-}
+export type { GoogleReviewItem, GoogleReviewsPayload };
 
 export function useGoogleReviews() {
   return useQuery<GoogleReviewsPayload>({
-    queryKey: ['google-reviews'],
+    queryKey: queryKeys.reviews.google,
     staleTime: 10 * 60_000,
     retry: 1,
-    queryFn: async () => {
-      const res = await apiClient.get<{
-        success: boolean;
-        data: GoogleReviewsPayload;
-      }>('/reviews/google');
-      return res.data.data;
-    },
+    queryFn: fetchGoogleReviews,
   });
 }
-

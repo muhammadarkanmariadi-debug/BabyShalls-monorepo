@@ -57,7 +57,7 @@ export function AdminConfirmDialog({
 
         <div className="px-6 py-5 text-sm text-[#7A5644] leading-relaxed">{description}</div>
 
-        <div className="px-6 py-4 bg-[#FFFDF9] border-t border-[#E6D2C0] flex items-center justify-end gap-2.5">
+        <div className="px-6 py-4 bg-[#FFFBF5] border-t border-[#E6D2C0] flex items-center justify-end gap-2.5">
           <button
             type="button"
             onClick={onClose}
@@ -70,8 +70,11 @@ export function AdminConfirmDialog({
             type="button"
             onClick={onConfirm}
             disabled={isLoading}
-            className={`px-4 py-2 rounded-[4px] text-xs font-semibold text-white cursor-pointer disabled:opacity-60 ${danger ? 'bg-[#C0392B] hover:bg-[#A93226]' : 'bg-[#B05A26] hover:bg-[#8E431A]'
-              }`}
+            className={`px-4 py-2 rounded-md text-xs font-semibold text-white cursor-pointer disabled:opacity-60 transition-colors ${
+              danger
+                ? 'bg-[#C0392B] hover:bg-[#B83246]'
+                : 'bg-[#B05A26] hover:bg-[#8E431A]'
+            }`}
           >
             {isLoading ? 'Processing...' : confirmLabel}
           </button>

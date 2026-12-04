@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { X, Truck, CheckCircle2, Clock, MapPin, PackageCheck, AlertCircle, Loader2 } from 'lucide-react';
+import { X, Truck, MapPin, PackageCheck, AlertCircle, Loader2 } from 'lucide-react';
 import { useOrderTracking } from '@/hooks/useAccount';
 
 interface OrderTrackingModalProps {
@@ -57,7 +57,7 @@ export const OrderTrackingModal: React.FC<OrderTrackingModalProps> = ({
         ) : data ? (
           <div className="flex-1 overflow-y-auto pr-1 space-y-4 text-xs">
             {/* Courier summary banner */}
-            <div className="p-4 bg-[#FFF8EF] border border-[#F2E4D6] rounded-[2px] flex flex-wrap items-center justify-between gap-3">
+            <div className="p-4 bg-[#FFFBF5] border border-[#F2E4D6] rounded-[2px] flex flex-wrap items-center justify-between gap-3">
               <div>
                 <span className="text-[#7A5644] block text-[11px]">Courier &amp; Service</span>
                 <span className="font-semibold text-[#4A2A1C] uppercase">
@@ -76,7 +76,7 @@ export const OrderTrackingModal: React.FC<OrderTrackingModalProps> = ({
                     data.isDelivered
                       ? 'bg-[#DDF1E5] text-[#2A6E37]'
                       : data.waybillNumber
-                      ? 'bg-[#E3EDF9] text-[#2C5282]'
+                      ? 'bg-[#E4ECFB] text-[#3F5FA0]'
                       : 'bg-[#FFF6EA] text-[#B05A26]'
                   }`}
                 >
@@ -104,13 +104,13 @@ export const OrderTrackingModal: React.FC<OrderTrackingModalProps> = ({
                         className={`absolute -left-6 top-0 w-4.5 h-4.5 rounded-full flex items-center justify-center border-2 bg-white ${
                           idx === 0
                             ? 'border-[#B05A26] text-[#B05A26]'
-                            : 'border-[#A89080] text-[#7A5644]'
+                            : 'border-[#C9B3A5] text-[#7A5644]'
                         }`}
                       >
                         {idx === 0 ? (
                           <PackageCheck className="w-2.5 h-2.5" />
                         ) : (
-                          <div className="w-1.5 h-1.5 bg-[#A89080] rounded-full" />
+                          <div className="w-1.5 h-1.5 bg-[#C9B3A5] rounded-full" />
                         )}
                       </div>
 
@@ -143,7 +143,7 @@ export const OrderTrackingModal: React.FC<OrderTrackingModalProps> = ({
                   ))}
                 </div>
               ) : (
-                <div className="p-4 bg-[#FFFBF7] border border-[#F2E4D6] rounded-[2px] text-center text-xs text-[#7A5644]">
+                <div className="p-4 bg-[#FFFBF5] border border-[#F2E4D6] rounded-[2px] text-center text-xs text-[#7A5644]">
                   No tracking checkpoints recorded yet.
                 </div>
               )}
@@ -155,7 +155,7 @@ export const OrderTrackingModal: React.FC<OrderTrackingModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-5 py-2 bg-[#B05A26] hover:bg-[#964B1F] text-white text-xs font-semibold rounded-[2px] cursor-pointer transition-colors"
+            className="px-5 py-2 bg-[#B05A26] hover:bg-[#8E431A] text-white text-xs font-semibold rounded-[2px] cursor-pointer transition-colors"
           >
             Close
           </button>

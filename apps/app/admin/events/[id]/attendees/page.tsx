@@ -1,39 +1,36 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
-import { ArrowLeft, ScanLine, Search } from 'lucide-react';
-import toast from 'react-hot-toast';
-import { ADMIN_TOKEN_STORAGE_KEY, extractApiError } from '@/lib/axios';
+import { useParams } from 'next/navigation';
+import { ArrowLeft, ScanLine } from 'lucide-react';
 import { formatIDR } from '@/lib/utils';
-import {
-  EventRegistrationDto,
-  useAdminEvent,
-  useAdminEventRegistrations,
-  useUpdateEventRegistrationStatus,
-} from '@/hooks/useAdminEvents';
+import { useAdminGuard } from '@/hooks/useAuthGuard';
+import { useAdminEvent, useAdminEventRegistrations } from '@/hooks/useAdminEvents';
+import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary';
+import { DataTableToolbar } from '@/components/admin/DataTableToolbar';
+import { AdminPagination, usePaginatedList } from '@/components/admin/ui/AdminPagination';
 import { CsvExportButton } from '@/components/admin/ui/CsvExportButton';
+import { AttendeesTable } from '@/features/admin/events/attendees/AttendeesTable';
 
 export default function AdminEventAttendeesPage() {
-  const router = useRouter();
   const params = useParams<{ id: string }>();
   const eventId = params?.id || null;
-  const [ready, setReady] = useState(false);
-  const [search, setSearch] = useState('');
+  const { isReady: ready } = useAdminGuard();
 
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    if (!window.localStorage.getItem(ADMIN_TOKEN_STORAGE_KEY)) {
-      router.replace('/admin/login');
-      return;
-    }
-    setReady(true);
-  }, [router]);
+  const [search, setSearch] = useState('');
+  const [paymentFilter, setPaymentFilter] = useState('ALL');
+  const [attendanceFilter, setAttendanceFilter] = useState('ALL');
+  const [sortBy, setSortBy] = useState('newest');
 
   const { data: event } = useAdminEvent(ready ? eventId : null);
-  const { data: registrations = [], isLoading } = useAdminEventRegistrations(ready ? eventId : null);
-  const updateRegMutation = useUpdateEventRegistrationStatus();
+  const {
+    data: registrations = [],
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useAdminEventRegistrations(ready ? eventId : null);
 
   const stats = useMemo(() => {
     let totalTickets = 0;
@@ -58,29 +55,59 @@ export default function AdminEventAttendeesPage() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return registrations;
-    return registrations.filter(
-      (r) =>
-        r.childName.toLowerCase().includes(q) ||
-        r.participantName.toLowerCase().includes(q) ||
-        (r.ticketCode || '').toLowerCase().includes(q)
-    );
-  }, [registrations, search]);
+    const list = registrations.filter((r) => {
+      if (paymentFilter !== 'ALL' && r.paymentStatus !== paymentFilter) return false;
+      if (attendanceFilter !== 'ALL' && r.status !== attendanceFilter) return false;
+      if (q) {
+        const match =
+          r.childName.toLowerCase().includes(q) ||
+          r.participantName.toLowerCase().includes(q) ||
+          (r.ticketCode || '').toLowerCase().includes(q);
+        if (!match) return false;
+      }
+      return true;
+    });
+
+    return [...list].sort((a, b) => {
+      if (sortBy === 'child_asc') return a.childName.localeCompare(b.childName);
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    });
+  }, [registrations, search, paymentFilter, attendanceFilter, sortBy]);
+
+  const {
+    page,
+    setPage,
+    pageSize,
+    setPageSize,
+    totalItems,
+    totalPages,
+    paginatedItems,
+  } = usePaginatedList(filtered, 15);
+
+  const hasActiveFilters = Boolean(search || paymentFilter !== 'ALL' || attendanceFilter !== 'ALL');
+
+  const handleResetFilters = () => {
+    setSearch('');
+    setPaymentFilter('ALL');
+    setAttendanceFilter('ALL');
+    setSortBy('newest');
+    setPage(1);
+  };
 
   if (!ready) return null;
 
   return (
-    <div className="min-h-screen bg-[#FFFDF9] text-[#4A2A1C] font-sans">
-      <header className="h-[68px] bg-white border-b border-[#E6D2C0] px-4 sm:px-8 flex items-center justify-between sticky top-0 z-30">
+    <div className="min-h-screen bg-white text-[#4A2A1C] font-sans">
+      <header className="h-[68px] bg-white border-b border-[#E6D2C0] px-4 sm:px-6 lg:px-8 flex items-center justify-between sticky top-0 z-30">
         <div className="flex items-center gap-3 min-w-0">
           <Link
-            href="/admin"
+            href="/admin?tab=workshops"
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#7A5644] hover:text-[#B05A26] shrink-0"
           >
             <ArrowLeft className="w-4 h-4" /> Back
           </Link>
           <span className="text-[#E6D2C0]">|</span>
-          <h1 className="text-lg font-semibold text-[#4A2A1C] truncate">
+          <h1 className="font-heading text-lg font-bold text-[#4A2A1C] truncate">
             {event?.title || 'Attendees & Check-in'}
           </h1>
         </div>
@@ -94,15 +121,14 @@ export default function AdminEventAttendeesPage() {
           )}
           <Link
             href="/admin/events/scan"
-            className="h-9 px-4 rounded-[4px] bg-[#1E543B] hover:bg-[#163F2C] text-white text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
+            className="h-9 px-4 rounded-md bg-[#2A6E37] hover:bg-[#4A2A1C] text-white text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors"
           >
             <ScanLine className="w-4 h-4" /> Scan QR Check-in
           </Link>
         </div>
       </header>
 
-      <main className="max-w-[1200px] mx-auto p-4 sm:p-8 space-y-6">
-        {/* 4 KPI Cards matching Figma 218:6487 */}
+      <main className="max-w-[1200px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <KpiBox label="Total Registered" value={`${stats.totalTickets} tickets`} />
           <KpiBox label="Checked In" value={`${stats.checkedIn}`} />
@@ -110,92 +136,74 @@ export default function AdminEventAttendeesPage() {
           <KpiBox label="Total Revenue" value={formatIDR(stats.paidRevenue)} />
         </div>
 
-        <div className="bg-white border border-[#E6D2C0] rounded-[6px] p-6 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-base font-semibold text-[#4A2A1C]">
-              Attendees List ({filtered.length})
-            </h2>
-            <div className="relative w-full sm:w-72">
-              <Search className="w-4 h-4 text-[#7A5644] absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search child name, parent, ticket code..."
-                className="w-full h-9 pl-9 pr-3 text-xs rounded-[4px] border border-[#E6D2C0]"
-              />
-            </div>
-          </div>
+        <div className="bg-white border border-[#F2E4D6] rounded-md p-6 space-y-4 shadow-xs">
+          <h2 className="font-heading text-base font-bold text-[#4A2A1C]">
+            Attendees List ({filtered.length}/{registrations.length})
+          </h2>
 
-          {isLoading ? (
-            <p className="text-xs text-[#7A5644]">Loading attendee data...</p>
-          ) : filtered.length === 0 ? (
-            <p className="text-xs text-[#7A5644] py-8 text-center">No attendees registered yet.</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-[#FFF6EA] text-[#4A2A1C] font-semibold border-b border-[#E6D2C0]">
-                  <tr>
-                    <th className="py-3 px-3">Ticket Code</th>
-                    <th className="py-3 px-3">Child &amp; Parent</th>
-                    <th className="py-3 px-3">Tickets</th>
-                    <th className="py-3 px-3">Payment</th>
-                    <th className="py-3 px-3 text-right">Attendance Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#F2E4D6]">
-                  {filtered.map((reg) => (
-                    <tr key={reg.id} className="hover:bg-[#FFFDF9]">
-                      <td className="py-3 px-3 font-mono font-semibold text-[#B05A26]">
-                        {reg.ticketCode || '-'}
-                      </td>
-                      <td className="py-3 px-3">
-                        <div className="font-semibold text-[#4A2A1C]">
-                          {reg.childName} ({reg.childAge})
-                        </div>
-                        <div className="text-[11px] text-[#7A5644]">
-                          {reg.participantName} • {reg.whatsappNumber}
-                        </div>
-                      </td>
-                      <td className="py-3 px-3 font-semibold">{reg.ticketQuantity}</td>
-                      <td className="py-3 px-3">
-                        <span
-                          className={`px-2 py-0.5 rounded-[2px] text-[10px] font-bold ${reg.paymentStatus === 'PAID' || reg.paymentStatus === 'FREE'
-                              ? 'bg-[#E9F3E4] text-[#1E543B]'
-                              : 'bg-amber-100 text-amber-800'
-                            }`}
-                        >
-                          {reg.paymentStatus}
-                        </span>
-                      </td>
-                      <td className="py-3 px-3 text-right">
-                        <select
-                          value={reg.status}
-                          onChange={(e) =>
-                            updateRegMutation.mutate(
-                              {
-                                regId: reg.id,
-                                status: e.target.value as EventRegistrationDto['status'],
-                              },
-                              {
-                                onSuccess: () => toast.success('Attendee status updated.'),
-                                onError: (err) => toast.error(extractApiError(err, 'Failed to update status.')),
-                              }
-                            )
-                          }
-                          className="h-8 px-2.5 rounded-[4px] border border-[#E6D2C0] bg-white font-semibold"
-                        >
-                          <option value="REGISTERED">REGISTERED</option>
-                          <option value="CONFIRMED">CONFIRMED</option>
-                          <option value="CHECKED_IN">CHECKED_IN</option>
-                        </select>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+          <DataTableToolbar
+            searchValue={search}
+            onSearchChange={(val) => {
+              setSearch(val);
+              setPage(1);
+            }}
+            searchPlaceholder="Search child name, parent, or ticket code..."
+            filterValue={attendanceFilter}
+            onFilterChange={(val) => {
+              setAttendanceFilter(val);
+              setPage(1);
+            }}
+            filterOptions={[
+              { label: 'Registered', value: 'REGISTERED' },
+              { label: 'Confirmed', value: 'CONFIRMED' },
+              { label: 'Checked In', value: 'CHECKED_IN' },
+            ]}
+            filterLabel="All Attendance"
+            secondaryFilterValue={paymentFilter}
+            onSecondaryFilterChange={(val) => {
+              setPaymentFilter(val);
+              setPage(1);
+            }}
+            secondaryFilterOptions={[
+              { label: 'Free', value: 'FREE' },
+              { label: 'Paid', value: 'PAID' },
+              { label: 'Pending', value: 'PENDING' },
+            ]}
+            secondaryFilterLabel="All Payments"
+            sortValue={sortBy}
+            onSortChange={(val) => {
+              setSortBy(val);
+              setPage(1);
+            }}
+            sortOptions={[
+              { label: 'Newest Registered', value: 'newest' },
+              { label: 'Child Name (A-Z)', value: 'child_asc' },
+            ]}
+            hasActiveFilters={hasActiveFilters}
+            onResetFilters={handleResetFilters}
+          />
+
+          <QueryStateBoundary
+            isLoading={isLoading}
+            isError={isError}
+            error={error}
+            onRetry={() => void refetch()}
+            empty={filtered.length === 0}
+            emptyTitle="No attendees registered yet."
+            loadingLabel="Loading attendee data..."
+          >
+            <AttendeesTable registrations={paginatedItems} />
+
+            <AdminPagination
+              page={page}
+              totalPages={totalPages}
+              totalItems={totalItems}
+              pageSize={pageSize}
+              onPageChange={setPage}
+              onPageSizeChange={setPageSize}
+              pageSizeOptions={[15, 30, 50]}
+            />
+          </QueryStateBoundary>
         </div>
       </main>
     </div>
@@ -204,10 +212,9 @@ export default function AdminEventAttendeesPage() {
 
 function KpiBox({ label, value }: { label: string; value: string }) {
   return (
-    <div className="bg-white border border-[#E6D2C0] rounded-[6px] p-4">
+    <div className="bg-white border border-[#F2E4D6] rounded-md p-4 shadow-xs">
       <p className="text-xs text-[#7A5644]">{label}</p>
-      <p className="mt-1.5 text-xl font-semibold text-[#4A2A1C]">{value}</p>
+      <p className="mt-1.5 font-heading text-xl font-bold text-[#4A2A1C] tabular-nums">{value}</p>
     </div>
   );
 }
-

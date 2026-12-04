@@ -13,7 +13,7 @@ function createTestApp() {
   return app;
 }
 
-test('Sprint 2 AC-1: Profile & OTP Ganti Email', async (t) => {
+test('Sprint 2 AC-1: Profile & OTP Ganti Email', async () => {
   const app = createTestApp();
   const testEmail = `test-user-${Date.now()}@example.com`;
   const initialPassword = 'password123';

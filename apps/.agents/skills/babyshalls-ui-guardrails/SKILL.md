@@ -6,9 +6,9 @@ description: Mandatory UI/UX design guardrails and anti-slop checklist for all B
 # BabyShalls UI/UX Anti-Slop Design Guardrails
 
 ## 1. When to Use This Skill
-Read and enforce this skill **before** writing or modifying any UI component, page, or modal in `apps/app/**/*.tsx` or `apps/src/**/*.tsx`.
+Read and enforce this skill **before** writing or modifying any UI component, page, or modal in `apps/app/**/*.tsx` or `apps/src/**/*.tsx`. Also read `apps/.agents/skills/babyshalls-architecture-standards/SKILL.md` and `docs/FRONTEND_ARCHITECTURE_GUIDE.md` so data flow, hooks, and modularity standards match visual standards.
 
-The live single source of truth for all colors and fonts is `apps/app/globals.css` (and `docs/DESIGN.md` v5.0).
+The live single source of truth for all colors and fonts is `apps/app/globals.css` (and `docs/DESIGN.md` v5.1).
 
 ---
 
@@ -47,10 +47,11 @@ Use **only** colors defined in `apps/app/globals.css` (or semantic functional ne
 ## 3. Typography, Radius & Layout Archetypes
 - **Fonts:** Use `font-heading` (`Quicksand`) for headings/titles and `font-sans` (`Poppins`) for body, forms, and buttons.
 - **Radii:** Use crisp, warm radii (`rounded-sm`, `rounded-md`, `rounded-lg`, `rounded-full` for pills/avatars). Avoid oversized `rounded-3xl` blobs on standard cards.
-- **Page Archetypes:**
+- **Page Archetypes & Reusable Primitives:**
   1. **Editorial Pages (`/about`, `/faq`, `/request-a-book`):** Pure `#FFFFFF` canvas, optional full-width `#FFF1C7` or `#FFF6EA` header band (`border-b border-[#F2E4D6]`), narrow text measure (`max-w-[660px]`–`920px`), generous vertical spacing (`space-y-16 sm:space-y-24`), unboxed copy & crisp photography.
-  2. **Storefront & Commerce (`/`, `/shop`, `/product/[id]`, `/cart`, `/checkout`):** `#FFF6EA` or `#FFFFFF` canvas (`max-w-[1200px]`), product-first cards, clean terracotta primary CTAs.
-  3. **Dashboards (`/account`, `/admin`):** `#FFF6EA` canvas, structured `#FFFFFF` panels (`border border-[#F2E4D6] rounded-md shadow-xs`), clear active left/bottom terracotta indicators.
+  2. **Storefront & Commerce (`/`, `/shop`, `/product/[id]`, `/cart`, `/checkout`):** `#FFF6EA` or `#FFFFFF` canvas (`max-w-[1200px]`), product-first cards (`WireProductCard`), shared `BackButton` and `HampersBanner`, clean terracotta primary CTAs.
+  3. **Dashboards (`/account`, `/admin`):** `#FFF6EA` canvas, structured `#FFFFFF` panels (`border border-[#F2E4D6] rounded-md shadow-xs`), shared `QueryStateBoundary` and Admin UI primitives (`AdminShell`, `AdminModal`, `AdminDrawer`, `AdminConfirmDialog`, `DataTableToolbar`, `SellerStatusTabs`, `SellerFormRow`, `AdminField`, `CurrencyInput`, `FormattedNumberInput`).
+  4. **Modals, Toasts & Social Icons:** Use warm brown modal backdrops (`bg-[#4A2A1C]/40`–`85`, never `bg-black/*`), brand forest `#2A6E37` for WhatsApp icons (never `#25D366`), and `react-hot-toast` for all notifications.
 
 ---
 
@@ -62,19 +63,22 @@ Do **NOT** ship any of the following in BabyShalls UI:
 4. **Emoji UI clutter:** Never put emojis inside buttons, headings, tabs, or ticket details. Use `lucide-react` icons or clean typography.
 5. **Fake/dead handlers:** Never leave dummy `localStorage` mocks, hardcoded profile names, or `alert()` stubs when a real API endpoint exists.
 6. **Non-English UI copy:** All public and account UI labels, buttons, empty states, toasts, and `aria-label`s must be **100% English** (MoU requirement).
-7. **Loose TypeScript:** Zero `any` in components or hooks.
+7. **Loose TypeScript & File Bloat:** Zero `any` in components or hooks; keep every `.tsx` file `<= 250` lines.
 
 ---
 
 ## 5. Mandatory Pre-Completion Verification Gate
 Before marking any UI task complete, you MUST verify:
-1. **UX States:** Loading skeleton/spinner, warm empty state with next action CTA, and clear error feedback are implemented.
+1. **UX States:** Loading skeleton/spinner, warm empty state with next action CTA (via `QueryStateBoundary` where applicable), and clear error feedback via `react-hot-toast` are implemented.
 2. **Mobile & Accessibility:** No horizontal overflow at `375px`; readable contrast (`#4A2A1C` / `#7A5644` on light surfaces); accessible labels on icon buttons.
-3. **Automated Checks (from `apps/`):**
+3. **Automated Checks (from `apps/`, plus root build):**
    ```powershell
-   npm run check:ui -- <modified-files>
-   npx tsc --noEmit
+   cd apps
+   npm run check:ui
+   npm run typecheck
+   npm run lint
+   cd ..
    npm run build
    ```
-   All commands must pass with **0 errors**.
+   All commands must pass with **0 errors and 0 warnings**.
 

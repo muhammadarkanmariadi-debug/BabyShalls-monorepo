@@ -3,18 +3,10 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { QRCodeSVG } from 'qrcode.react';
-import {
-  Calendar,
-  MapPin,
-  Users,
-  Plus,
-  Loader2,
-  Maximize2,
-  X,
-  Ticket,
-} from 'lucide-react';
+import { Calendar, Loader2, MapPin, Maximize2, Plus, Ticket, Users } from 'lucide-react';
 import type { AccountTicket } from '@/hooks/useAccount';
 import { formatIDR } from '@/lib/utils';
+import { TicketQrModal } from './TicketQrModal';
 
 interface TicketsTabProps {
   tickets: AccountTicket[];
@@ -44,32 +36,19 @@ const getTicketStatusBadge = (status: string) => {
 const getPaymentBadge = (paymentStatus: string) => {
   switch (paymentStatus.toUpperCase()) {
     case 'PAID':
-      return {
-        label: 'Paid',
-        className: 'bg-[#DDF1E5] text-[#2A6E37]',
-      };
+      return { label: 'Paid', className: 'bg-[#DDF1E5] text-[#2A6E37]' };
     case 'PENDING':
-      return {
-        label: 'Payment Pending',
-        className: 'bg-[#FFF1C7] text-[#8A5A00]',
-      };
+      return { label: 'Payment Pending', className: 'bg-[#FFF1C7] text-[#8A5A00]' };
     default:
-      return {
-        label: 'Free Event',
-        className: 'bg-[#FBE6D8] text-[#B05A26]',
-      };
+      return { label: 'Free Event', className: 'bg-[#FBE6D8] text-[#B05A26]' };
   }
 };
 
-export const TicketsTab: React.FC<TicketsTabProps> = ({
-  tickets,
-  isLoading,
-}) => {
+export const TicketsTab: React.FC<TicketsTabProps> = ({ tickets, isLoading }) => {
   const [enlargedTicket, setEnlargedTicket] = useState<AccountTicket | null>(null);
 
   return (
     <div className="bg-white border border-[#F2E4D6] rounded-md shadow-xs overflow-hidden">
-      {/* Header */}
       <div className="px-6 py-5 border-b border-[#F2E4D6] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="font-heading text-lg font-bold text-[#4A2A1C]">
@@ -89,7 +68,6 @@ export const TicketsTab: React.FC<TicketsTabProps> = ({
         </Link>
       </div>
 
-      {/* Body */}
       <div className="p-6">
         {isLoading ? (
           <div className="py-12 flex flex-col items-center justify-center gap-2 text-xs text-[#7A5644]">
@@ -116,7 +94,6 @@ export const TicketsTab: React.FC<TicketsTabProps> = ({
                   key={tkt.id}
                   className="border border-[#E6D2C0] rounded-md bg-[#FFFBF5] overflow-hidden flex flex-col sm:flex-row"
                 >
-                  {/* Left Ticket Details */}
                   <div className="flex-1 p-5 space-y-3">
                     <div className="flex flex-wrap items-center gap-2">
                       <span
@@ -162,8 +139,8 @@ export const TicketsTab: React.FC<TicketsTabProps> = ({
                       <p className="flex items-center gap-2">
                         <Users className="w-3.5 h-3.5 text-[#B05A26] shrink-0" />
                         <span>
-                          Attendee: <strong className="text-[#4A2A1C]">{tkt.childName}</strong>{' '}
-                          ({tkt.childAge}) · Guardian: {tkt.participantName} ·{' '}
+                          Attendee: <strong className="text-[#4A2A1C]">{tkt.childName}</strong> (
+                          {tkt.childAge}) · Guardian: {tkt.participantName} ·{' '}
                           <strong>{tkt.ticketQuantity}</strong> seat
                           {tkt.ticketQuantity > 1 ? 's' : ''}
                         </span>
@@ -171,7 +148,6 @@ export const TicketsTab: React.FC<TicketsTabProps> = ({
                     </div>
                   </div>
 
-                  {/* Perforated Divider + Real QR Code */}
                   <div className="sm:w-48 border-t sm:border-t-0 sm:border-l border-dashed border-[#E6D2C0] bg-white p-4 flex flex-col items-center justify-center text-center shrink-0">
                     <button
                       type="button"
@@ -224,46 +200,7 @@ export const TicketsTab: React.FC<TicketsTabProps> = ({
         )}
       </div>
 
-      {/* QR Code Lightbox Modal */}
-      {enlargedTicket && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-white border border-[#E6D2C0] rounded-md p-6 max-w-sm w-full shadow-2xl relative text-center">
-            <button
-              type="button"
-              onClick={() => setEnlargedTicket(null)}
-              className="absolute top-4 right-4 text-[#7A5644] hover:text-[#4A2A1C] p-1 cursor-pointer"
-              aria-label="Close QR modal"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            <h3 className="font-heading text-base font-bold text-[#4A2A1C] pr-6">
-              {enlargedTicket.event?.title || 'Workshop E-Ticket'}
-            </h3>
-            <p className="text-xs text-[#7A5644] mt-1 mb-5">
-              Attendee: <strong>{enlargedTicket.childName}</strong> ({enlargedTicket.ticketQuantity}{' '}
-              seat{enlargedTicket.ticketQuantity > 1 ? 's' : ''})
-            </p>
-
-            <div className="inline-block p-4 bg-white border-2 border-[#E6D2C0] rounded-md">
-              <QRCodeSVG
-                value={enlargedTicket.ticketCode || enlargedTicket.id}
-                size={210}
-                bgColor="#FFFFFF"
-                fgColor="#4A2A1C"
-                level="M"
-              />
-            </div>
-
-            <p className="mt-3 font-mono text-xs font-bold text-[#B05A26] tracking-wide">
-              {enlargedTicket.ticketCode || enlargedTicket.id}
-            </p>
-            <p className="text-[11px] text-[#7A5644] mt-1">
-              Show this code to our staff at BabyShalls Malang check-in.
-            </p>
-          </div>
-        </div>
-      )}
+      <TicketQrModal ticket={enlargedTicket} onClose={() => setEnlargedTicket(null)} />
     </div>
   );
 };

@@ -1,56 +1,47 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useEditor, EditorContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Underline from '@tiptap/extension-underline';
 import LinkExtension from '@tiptap/extension-link';
-import {
-  Bold,
-  Italic,
-  Underline as UnderlineIcon,
-  Strikethrough,
-  Heading2,
-  List,
-  ListOrdered,
-  Quote,
-  Link2,
-  Undo2,
-  Redo2,
-} from 'lucide-react';
+import { isRichHtml, plainTextToRichHtml, stripHtmlTags } from '@/lib/rich-text';
+import { RichTextToolbar } from './RichTextToolbar';
+
+export interface RichTextTemplate {
+  label: string;
+  html: string;
+}
 
 interface RichTextEditorProps {
   value: string;
   onChange: (html: string) => void;
   placeholder?: string;
+  maxLength?: number;
+  error?: string;
+  templates?: RichTextTemplate[];
+  minHeightClass?: string;
 }
 
-function ToolbarBtn({
-  active,
-  onClick,
-  title,
-  children,
-}: {
-  active?: boolean;
-  onClick: () => void;
-  title: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      title={title}
-      className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
-        active ? 'bg-[#D9744A] text-white' : 'text-[#502E1E] hover:bg-[#F5E9D9]'
-      }`}
-    >
-      {children}
-    </button>
-  );
-}
+export function RichTextEditor({
+  value,
+  onChange,
+  placeholder,
+  maxLength,
+  error,
+  templates,
+  minHeightClass = 'min-h-[180px]',
+}: RichTextEditorProps) {
+  const [linkInputOpen, setLinkInputOpen] = useState(false);
+  const [linkUrlDraft, setLinkUrlDraft] = useState('https://');
+  const lastEmittedRef = useRef<string>(value);
 
-export function RichTextEditor({ value, onChange }: RichTextEditorProps) {
+  const initialHtml = value
+    ? isRichHtml(value)
+      ? value
+      : plainTextToRichHtml(value)
+    : '<p></p>';
+
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
@@ -62,127 +53,110 @@ export function RichTextEditor({ value, onChange }: RichTextEditorProps) {
         HTMLAttributes: {
           rel: 'noopener noreferrer',
           target: '_blank',
-          class: 'text-[#D9744A] underline font-semibold',
+          class: 'text-[#B05A26] underline font-semibold',
         },
       }),
     ],
-    content: value || '<p></p>',
+    content: initialHtml,
     immediatelyRender: false,
     editorProps: {
       attributes: {
-        class:
-          'min-h-[180px] max-h-[360px] overflow-y-auto px-4 py-3 text-xs text-[#1A1A1A] focus:outline-none prose prose-sm max-w-none',
+        class: `${minHeightClass} max-h-[360px] overflow-y-auto px-4 py-3 text-xs text-[#4A2A1C] focus:outline-none [&_p]:mb-2 [&_p:last-child]:mb-0 [&_h2]:font-heading [&_h2]:text-sm [&_h2]:font-bold [&_h2]:text-[#4A2A1C] [&_h2]:mt-2.5 [&_h2]:mb-1 [&_h3]:font-heading [&_h3]:text-xs [&_h3]:font-bold [&_h3]:text-[#4A2A1C] [&_h3]:mt-2 [&_h3]:mb-1 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-1 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:space-y-1 [&_blockquote]:border-l-2 [&_blockquote]:border-[#B05A26] [&_blockquote]:pl-3 [&_blockquote]:italic [&_a]:text-[#B05A26] [&_a]:underline`,
       },
     },
     onUpdate: ({ editor: ed }) => {
-      onChange(ed.getHTML());
+      const nextHtml = ed.getHTML();
+      lastEmittedRef.current = nextHtml;
+      onChange(nextHtml);
     },
   });
 
   useEffect(() => {
-    if (editor && value === '' && editor.getHTML() !== '<p></p>') {
-      editor.commands.setContent('<p></p>');
+    if (!editor) return;
+    if (value === lastEmittedRef.current) return;
+
+    const targetHtml = value
+      ? isRichHtml(value)
+        ? value
+        : plainTextToRichHtml(value)
+      : '<p></p>';
+
+    if (editor.getHTML() !== targetHtml) {
+      editor.commands.setContent(targetHtml, { emitUpdate: false });
+      lastEmittedRef.current = value;
     }
   }, [value, editor]);
 
+  const plainLength = stripHtmlTags(value).length;
+
   if (!editor) {
     return (
-      <div className="min-h-[220px] rounded-xl border border-[#EBDCCB] bg-[#FCF6EC]/40 animate-pulse" />
+      <div className="min-h-[220px] rounded-md border border-[#E6D2C0] bg-[#FFFBF5] animate-pulse" />
     );
   }
 
-  const handleSetLink = () => {
-    const prevUrl = editor.getAttributes('link').href || 'https://';
-    const url = window.prompt('Masukkan URL tautan:', prevUrl);
-    if (url === null) return;
-    if (url.trim() === '') {
-      editor.chain().focus().extendMarkRange('link').unsetLink().run();
-      return;
-    }
-    editor.chain().focus().extendMarkRange('link').setLink({ href: url.trim() }).run();
+  const openLinkPopover = () => {
+    const prevUrl = String(editor.getAttributes('link').href || 'https://');
+    setLinkUrlDraft(prevUrl);
+    setLinkInputOpen((prev) => !prev);
   };
 
+  const applyLink = () => {
+    const trimmed = linkUrlDraft.trim();
+    if (!trimmed) {
+      editor.chain().focus().extendMarkRange('link').unsetLink().run();
+      setLinkInputOpen(false);
+      return;
+    }
+    const safeHref = /^https?:\/\/|^mailto:|^\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+    editor.chain().focus().extendMarkRange('link').setLink({ href: safeHref }).run();
+    setLinkInputOpen(false);
+  };
+
+  const applyTemplate = (templateHtml: string) => {
+    const isEmpty = stripHtmlTags(editor.getHTML()).length === 0;
+    const nextHtml = isEmpty ? templateHtml : `${editor.getHTML()}${templateHtml}`;
+    editor.commands.setContent(nextHtml, { emitUpdate: true });
+    editor.commands.focus('end');
+  };
+
+  const isOverLimit = typeof maxLength === 'number' && plainLength > maxLength;
+
   return (
-    <div className="border border-[#EBDCCB] rounded-2xl overflow-hidden bg-white">
-      <div className="px-3 py-2 bg-[#FCF6EC] border-b border-[#EBDCCB] flex flex-wrap items-center gap-1">
-        <ToolbarBtn
-          active={editor.isActive('bold')}
-          onClick={() => editor.chain().focus().toggleBold().run()}
-          title="Tebal (Bold)"
-        >
-          <Bold className="w-3.5 h-3.5" />
-        </ToolbarBtn>
-        <ToolbarBtn
-          active={editor.isActive('italic')}
-          onClick={() => editor.chain().focus().toggleItalic().run()}
-          title="Miring (Italic)"
-        >
-          <Italic className="w-3.5 h-3.5" />
-        </ToolbarBtn>
-        <ToolbarBtn
-          active={editor.isActive('underline')}
-          onClick={() => editor.chain().focus().toggleUnderline().run()}
-          title="Garis Bawah"
-        >
-          <UnderlineIcon className="w-3.5 h-3.5" />
-        </ToolbarBtn>
-        <ToolbarBtn
-          active={editor.isActive('strike')}
-          onClick={() => editor.chain().focus().toggleStrike().run()}
-          title="Coret"
-        >
-          <Strikethrough className="w-3.5 h-3.5" />
-        </ToolbarBtn>
+    <div
+      className={`border rounded-md overflow-hidden bg-white transition-colors ${
+        error || isOverLimit
+          ? 'border-[#C0392B]'
+          : 'border-[#E6D2C0] focus-within:border-[#B05A26]'
+      }`}
+    >
+      <RichTextToolbar
+        editor={editor}
+        templates={templates}
+        linkInputOpen={linkInputOpen}
+        linkUrlDraft={linkUrlDraft}
+        onToggleLinkPopover={openLinkPopover}
+        onLinkUrlChange={setLinkUrlDraft}
+        onApplyLink={applyLink}
+        onCloseLinkPopover={() => setLinkInputOpen(false)}
+        onApplyTemplate={applyTemplate}
+      />
 
-        <span className="w-px h-4 bg-[#EBDCCB] mx-1" />
-
-        <ToolbarBtn
-          active={editor.isActive('heading', { level: 2 })}
-          onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
-          title="Subjudul"
-        >
-          <Heading2 className="w-3.5 h-3.5" />
-        </ToolbarBtn>
-        <ToolbarBtn
-          active={editor.isActive('bulletList')}
-          onClick={() => editor.chain().focus().toggleBulletList().run()}
-          title="Daftar Poin"
-        >
-          <List className="w-3.5 h-3.5" />
-        </ToolbarBtn>
-        <ToolbarBtn
-          active={editor.isActive('orderedList')}
-          onClick={() => editor.chain().focus().toggleOrderedList().run()}
-          title="Daftar Bernomor"
-        >
-          <ListOrdered className="w-3.5 h-3.5" />
-        </ToolbarBtn>
-        <ToolbarBtn
-          active={editor.isActive('blockquote')}
-          onClick={() => editor.chain().focus().toggleBlockquote().run()}
-          title="Kutipan"
-        >
-          <Quote className="w-3.5 h-3.5" />
-        </ToolbarBtn>
-        <ToolbarBtn
-          active={editor.isActive('link')}
-          onClick={handleSetLink}
-          title="Sisipkan Tautan"
-        >
-          <Link2 className="w-3.5 h-3.5" />
-        </ToolbarBtn>
-
-        <span className="w-px h-4 bg-[#EBDCCB] mx-1" />
-
-        <ToolbarBtn onClick={() => editor.chain().focus().undo().run()} title="Undo">
-          <Undo2 className="w-3.5 h-3.5" />
-        </ToolbarBtn>
-        <ToolbarBtn onClick={() => editor.chain().focus().redo().run()} title="Redo">
-          <Redo2 className="w-3.5 h-3.5" />
-        </ToolbarBtn>
+      <div className="relative">
+        {plainLength === 0 && placeholder && (
+          <div className="pointer-events-none absolute top-3 left-4 right-4 text-xs text-[#C9B3A5]">
+            {placeholder}
+          </div>
+        )}
+        <EditorContent editor={editor} />
       </div>
-      <EditorContent editor={editor} />
+
+      <div className="px-3 py-1.5 bg-[#FFFBF5] border-t border-[#F2E4D6] flex items-center justify-between text-[11px] text-[#7A5644]">
+        <span>Supports headings, bold text, bullet points &amp; links</span>
+        <span className={`tabular-nums font-medium ${isOverLimit ? 'text-[#C0392B]' : ''}`}>
+          {typeof maxLength === 'number' ? `${plainLength}/${maxLength} chars` : `${plainLength} chars`}
+        </span>
+      </div>
     </div>
   );
 }
-

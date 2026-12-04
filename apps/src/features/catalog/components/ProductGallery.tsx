@@ -98,7 +98,7 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
       </div>
 
       {isPreloved && (
-        <div className="mt-4 p-3 bg-[#FFFBF7] border border-[#E6D2C0] rounded-[2px] text-xs text-[#7A5644] flex items-center gap-2">
+        <div className="mt-4 p-3 bg-[#FFFBF5] border border-[#E6D2C0] rounded-[2px] text-xs text-[#7A5644] flex items-center gap-2">
           <Store className="w-4 h-4 text-[#B05A26] shrink-0" />
           <span>
             <strong>Authentic Preloved Photos:</strong> This preloved book has been inspected and UV-sterilized to meet BabyShalls cleanliness and reading-quality standards.
@@ -109,7 +109,7 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
       {/* Image Lightbox Modal */}
       {isImageZoomOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#4A2A1C]/85 flex items-center justify-center p-4"
           onClick={() => setIsImageZoomOpen(false)}
           role="dialog"
           aria-modal="true"

@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { HeroSection } from '@/components/home/HeroSection';
 import { NewArrivalsSection } from '@/components/home/NewArrivalsSection';
 import { CampaignBanner } from '@/components/home/CampaignBanner';
-import { BannerHampers } from '@/components/home/BannerHampers';
+import { HampersBanner } from '@/components/home/HampersBanner';
 import { UpcomingEventsSection } from '@/components/home/UpcomingEventsSection';
 import { GoogleReviewsSection } from '@/components/common/GoogleReviewsSection';
 import { RequestAndVisitSection } from '@/components/home/RequestAndVisitSection';
@@ -33,7 +33,7 @@ export function HomeView({ initialProducts, initialEvents }: HomeViewProps) {
         <HeroSection />
         <NewArrivalsSection initialCategory={selectedCategory} initialProducts={initialProducts} />
         <CampaignBanner onShopAllClick={() => handleCategorySelect('All')} />
-        <BannerHampers />
+        <HampersBanner />
         <UpcomingEventsSection initialEvents={initialEvents} />
         <GoogleReviewsSection variant="home" />
         <RequestAndVisitSection />

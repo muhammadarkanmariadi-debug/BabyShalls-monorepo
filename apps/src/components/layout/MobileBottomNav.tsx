@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -11,7 +11,7 @@ import {
   useTransform,
 } from 'framer-motion';
 import { Home, ShoppingBag, Calendar, BookOpen, User } from 'lucide-react';
-import { USER_TOKEN_STORAGE_KEY } from '@/lib/axios';
+import { hasCustomerToken } from '@/lib/auth-storage';
 
 const BAR_HEIGHT = 64;
 const HORIZONTAL_PADDING = 12;
@@ -53,34 +53,26 @@ function computeTabCenterX(barWidth: number, index: number, totalTabs: number): 
   return HORIZONTAL_PADDING + ((index + 0.5) * usableWidth) / totalTabs;
 }
 
+const emptySubscribe = () => () => {};
+
+function subscribeAuth(onStoreChange: () => void) {
+  window.addEventListener('babyshalls-auth-changed', onStoreChange);
+  window.addEventListener('storage', onStoreChange);
+  return () => {
+    window.removeEventListener('babyshalls-auth-changed', onStoreChange);
+    window.removeEventListener('storage', onStoreChange);
+  };
+}
+
 export const MobileBottomNav: React.FC = () => {
   const pathname = usePathname() || '/';
   const prefersReducedMotion = useReducedMotion();
   const navRef = useRef<HTMLElement>(null);
 
-  const [mounted, setMounted] = useState(false);
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
+  const isLoggedIn = useSyncExternalStore(subscribeAuth, hasCustomerToken, () => false);
   const [barWidth, setBarWidth] = useState(360);
   const hasMeasuredRef = useRef(false);
-
-  useEffect(() => {
-    setMounted(true);
-    const syncAuth = () => {
-      try {
-        setIsLoggedIn(Boolean(window.localStorage.getItem(USER_TOKEN_STORAGE_KEY)));
-      } catch {
-        setIsLoggedIn(false);
-      }
-    };
-    syncAuth();
-
-    window.addEventListener('babyshalls-auth-changed', syncAuth);
-    window.addEventListener('storage', syncAuth);
-    return () => {
-      window.removeEventListener('babyshalls-auth-changed', syncAuth);
-      window.removeEventListener('storage', syncAuth);
-    };
-  }, []);
 
   const accountHref = mounted && isLoggedIn ? '/account' : '/login';
 
@@ -182,7 +174,7 @@ export const MobileBottomNav: React.FC = () => {
       <nav
         ref={navRef}
         aria-label="Mobile bottom navigation"
-        className="pointer-events-auto relative w-full max-w-[440px] h-[64px]"
+        className="pointer-events-auto relative w-full h-[64px]"
       >
         {/* Fluid Concave-Notch SVG Bar */}
         <svg
@@ -192,12 +184,7 @@ export const MobileBottomNav: React.FC = () => {
           className="absolute inset-0 w-full h-full overflow-visible drop-shadow-[0_6px_22px_rgba(74,42,28,0.13)]"
           aria-hidden="true"
         >
-          <motion.path
-            d={notchPath}
-            fill="#FFFFFF"
-            stroke="#E6D2C0"
-            strokeWidth="1"
-          />
+          <motion.path d={notchPath} fill="#FFFFFF" stroke="#E6D2C0" strokeWidth="1" />
         </svg>
 
         {/* Elevated Floating Active Circle Gliding Inside the Notch */}
@@ -234,11 +221,10 @@ export const MobileBottomNav: React.FC = () => {
                   />
                 )}
                 <span
-                  className={`text-[10px] leading-none tracking-tight transition-colors duration-200 ${
-                    item.isActive
+                  className={`text-[10px] leading-none tracking-tight transition-colors duration-200 ${item.isActive
                       ? 'font-semibold text-[#B05A26]'
                       : 'font-medium text-[#7A5644]'
-                  }`}
+                    }`}
                 >
                   {item.label}
                 </span>

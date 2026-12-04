@@ -9,11 +9,11 @@ import {
   Loader2,
   Check,
 } from 'lucide-react';
+import toast from 'react-hot-toast';
 import {
   useUpdateAccountAddress,
   type AccountAddress,
 } from '@/hooks/useAccount';
-import type { ToastState } from './ToastNotification';
 
 interface AddressesTabProps {
   addresses: AccountAddress[];
@@ -21,7 +21,6 @@ interface AddressesTabProps {
   onAddNew: () => void;
   onEdit: (addr: AccountAddress) => void;
   onDelete: (addr: AccountAddress) => void;
-  onToast: (toast: ToastState) => void;
 }
 
 export const AddressesTab: React.FC<AddressesTabProps> = ({
@@ -30,7 +29,6 @@ export const AddressesTab: React.FC<AddressesTabProps> = ({
   onAddNew,
   onEdit,
   onDelete,
-  onToast,
 }) => {
   const updateAddressMutation = useUpdateAccountAddress();
   const [settingDefaultId, setSettingDefaultId] = useState<string | null>(null);
@@ -42,15 +40,11 @@ export const AddressesTab: React.FC<AddressesTabProps> = ({
         id: addr.id,
         isDefault: true,
       });
-      onToast({
-        type: 'success',
-        message: `"${addr.label === 'Rumah' ? 'Home' : addr.label}" set as your default delivery address.`,
-      });
+      toast.success(
+        `"${addr.label === 'Rumah' ? 'Home' : addr.label}" set as your default delivery address.`
+      );
     } catch {
-      onToast({
-        type: 'error',
-        message: 'Failed to set default address. Please try again.',
-      });
+      toast.error('Failed to set default address. Please try again.');
     } finally {
       setSettingDefaultId(null);
     }

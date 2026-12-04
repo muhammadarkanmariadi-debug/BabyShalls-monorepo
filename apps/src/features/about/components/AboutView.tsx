@@ -5,7 +5,6 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { DEFAULT_CMS_VALUES, usePublicCms } from '@/hooks/useCms';
 import { useCms } from '@/context/CmsContext';
-import { GoogleReviewsSection } from '@/components/common/GoogleReviewsSection';
 
 interface EditorialPhotoProps {
   src: string;
@@ -20,11 +19,8 @@ const EditorialPhoto: React.FC<EditorialPhotoProps> = ({
   alt,
   aspectClass,
 }) => {
-  const [imgSrc, setImgSrc] = useState(src || fallbackSrc);
-
-  React.useEffect(() => {
-    setImgSrc(src || fallbackSrc);
-  }, [src, fallbackSrc]);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const imgSrc = !src || failedSrc === src ? fallbackSrc : src;
 
   return (
     <div
@@ -36,8 +32,8 @@ const EditorialPhoto: React.FC<EditorialPhotoProps> = ({
         fill
         sizes="(max-width: 768px) 100vw, 440px"
         onError={() => {
-          if (imgSrc !== fallbackSrc) {
-            setImgSrc(fallbackSrc);
+          if (src && failedSrc !== src) {
+            setFailedSrc(src);
           }
         }}
         className="object-cover"
@@ -115,7 +111,7 @@ export function AboutView({ initialCms }: AboutViewProps) {
       </section>
 
       {/* 3. Alternating Editorial Zig-Zag Story Blocks */}
-      <section className="max-w-[920px] mx-auto w-full px-6 pb-16 sm:pb-24 space-y-16 sm:space-y-24">
+      <section className="max-w-7xl mx-auto w-full px-6 pb-16 sm:pb-24 space-y-16 sm:space-y-24">
         {/* Block 1: Photo Left, Text Right — The Shop */}
         <article className="grid grid-cols-1 md:grid-cols-12 gap-8 sm:gap-14 items-center">
           <div className="md:col-span-6">
@@ -201,8 +197,6 @@ export function AboutView({ initialCms }: AboutViewProps) {
         </article>
       </section>
 
-      {/* 4. Google Maps Reviews */}
-      <GoogleReviewsSection variant="about" />
 
       {/* 5. Minimal Visit Us Section */}
       <section className="w-full bg-[#FFFBF5] border-t border-[#F2E4D6] py-14 sm:py-16 px-6">

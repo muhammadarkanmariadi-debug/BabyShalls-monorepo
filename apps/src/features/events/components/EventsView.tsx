@@ -1,23 +1,11 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import Link from 'next/link';
 import Image from 'next/image';
-import { Calendar, MapPin, Users, Loader2 } from 'lucide-react';
+import { Calendar, Loader2 } from 'lucide-react';
+import { EventCard } from '@/components/events/EventCard';
 import { usePublicEvents } from '@/hooks/useEvents';
 import { PublicEventDto } from '@/lib/event-types';
-import { formatIDR } from '@/lib/utils';
-
-function formatEventDate(rawDate: string): string {
-  const parsed = new Date(rawDate);
-  if (Number.isNaN(parsed.getTime())) return rawDate;
-  return parsed.toLocaleDateString('en-US', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
-}
 
 interface EventsViewProps {
   initialEvents?: PublicEventDto[];
@@ -145,109 +133,9 @@ export function EventsView({ initialEvents }: EventsViewProps) {
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-7">
-                {filteredEvents.map((ev) => {
-                  const price = Number(ev.price || 0);
-                  const isFree = price === 0;
-                  const priceLabel = isFree ? 'FREE' : formatIDR(price);
-                  const seatsLeft = Number(ev.quota ?? 0);
-                  const isFull = seatsLeft <= 0;
-                  const isLimited = seatsLeft > 0 && seatsLeft <= 5;
-                  const eventHref = `/events/${encodeURIComponent(ev.slug || ev.id)}`;
-
-                  return (
-                    <Link
-                      key={ev.id}
-                      href={eventHref}
-                      className="group bg-white border border-[#F2E4D6] rounded-[2px] overflow-hidden flex flex-col hover:border-[#B05A26] transition-all hover:shadow-md cursor-pointer"
-                    >
-                      <div className="relative aspect-video w-full bg-[#F0F0F0] overflow-hidden">
-                        <Image
-                          src={ev.bannerImage || '/images/events/event-workshop-alam.png'}
-                          alt={ev.title}
-                          fill
-                          className="object-cover group-hover:scale-103 transition-transform duration-300"
-                          sizes="(max-width: 768px) 100vw, 384px"
-                        />
-
-                        <div className="absolute top-3 left-3 flex items-center gap-1.5 z-10">
-                          <span className="bg-[#FFF6EA] text-[#B05A26] text-[11px] font-semibold px-2.5 py-0.5 rounded-[2px] border border-[#E6D2C0]">
-                            {ev.category || 'Workshop'}
-                          </span>
-                          {isFree ? (
-                            <span className="bg-[#2A6E37] text-white text-[11px] font-bold px-2 py-0.5 rounded-[2px] shadow-xs">
-                              FREE
-                            </span>
-                          ) : (
-                            <span className="bg-[#B05A26] text-white text-[11px] font-bold px-2 py-0.5 rounded-[2px] shadow-xs">
-                              {priceLabel}
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="absolute top-3 right-3 z-10">
-                          {isFull ? (
-                            <span className="bg-[#7A5644] text-white text-[11px] font-medium px-2 py-0.5 rounded-[2px]">
-                              Fully Booked
-                            </span>
-                          ) : isLimited ? (
-                            <span className="bg-[#C0392B] text-white text-[11px] font-medium px-2 py-0.5 rounded-[2px]">
-                              {seatsLeft} seats left
-                            </span>
-                          ) : (
-                            <span className="bg-[#2A6E37] text-white text-[11px] font-medium px-2 py-0.5 rounded-[2px]">
-                              Available
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="p-5 flex-1 flex flex-col justify-between">
-                        <div>
-                          <div className="flex items-center gap-2 text-xs text-[#7A5644] mb-2 font-medium">
-                            <Calendar className="w-3.5 h-3.5 text-[#B05A26]" />
-                            <span>
-                              {formatEventDate(ev.eventDate)}
-                              {ev.timeString ? ` · ${ev.timeString}` : ''}
-                            </span>
-                          </div>
-
-                          <h3 className="text-base font-semibold text-[#4A2A1C] group-hover:text-[#B05A26] transition-colors leading-snug mb-2">
-                            {ev.title}
-                          </h3>
-
-                          <div className="space-y-1 text-xs text-[#7A5644] mb-3">
-                            <div className="flex items-start gap-1.5">
-                              <MapPin className="w-3.5 h-3.5 text-[#7A5644] shrink-0 mt-0.5" />
-                              <span className="line-clamp-1">{ev.location}</span>
-                            </div>
-                            {ev.ageRecommendation && (
-                              <div className="flex items-center gap-1.5">
-                                <Users className="w-3.5 h-3.5 text-[#7A5644] shrink-0" />
-                                <span>Recommended: {ev.ageRecommendation}</span>
-                              </div>
-                            )}
-                          </div>
-
-                          <p className="text-xs text-[#7A5644] line-clamp-2 leading-relaxed mb-4">
-                            {ev.description}
-                          </p>
-                        </div>
-
-                        <div className="pt-3 border-t border-[#F2E4D6]">
-                          {isFull ? (
-                            <span className="w-full py-2.5 bg-gray-200 text-gray-500 text-xs font-semibold rounded-[2px] text-center block">
-                              Fully Booked · View Details
-                            </span>
-                          ) : (
-                            <span className="w-full py-2.5 bg-[#B05A26] group-hover:bg-[#8E431A] text-white text-xs font-semibold rounded-[2px] transition-colors text-center shadow-xs block">
-                              {isFree ? 'Register for Free' : `Register Now (${priceLabel})`}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </Link>
-                  );
-                })}
+                {filteredEvents.map((ev) => (
+                  <EventCard key={ev.id} event={ev} />
+                ))}
               </div>
             )}
           </div>

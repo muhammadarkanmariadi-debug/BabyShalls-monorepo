@@ -59,8 +59,8 @@ export function AdminDrawer({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-[4px] text-[#7A5644] hover:bg-[#FFF6EA] hover:text-[#4A2A1C] cursor-pointer"
-            aria-label="Tutup Panel"
+            className="p-1.5 rounded-md text-[#7A5644] hover:bg-[#FFF6EA] hover:text-[#4A2A1C] cursor-pointer"
+            aria-label="Close panel"
           >
             <X className="w-4 h-4" />
           </button>
@@ -69,7 +69,7 @@ export function AdminDrawer({
         <div className="flex-1 overflow-y-auto p-6">{children}</div>
 
         {footer && (
-          <div className="px-6 py-4 border-t border-[#E6D2C0] bg-[#FFFDF9] flex items-center justify-end gap-2.5">
+          <div className="px-6 py-4 border-t border-[#E6D2C0] bg-[#FFFBF5] flex items-center justify-end gap-2.5">
             {footer}
           </div>
         )}
