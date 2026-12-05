@@ -113,10 +113,10 @@ export function OrderSuccessSummaryBox({
 
         <div className="w-full flex flex-col sm:flex-row gap-3">
           <Link
-            href="/account"
+            href={orderId ? `/account/orders/${encodeURIComponent(orderId)}` : '/account?tab=orders'}
             className="flex-1 py-3 border border-[#4A2A1C] text-[#4A2A1C] hover:bg-[#FFF6EA] font-medium text-xs rounded-[2px] transition-colors flex items-center justify-center"
           >
-            View Order History
+            {orderId ? 'View Order Details' : 'View Order History'}
           </Link>
 
           <Link

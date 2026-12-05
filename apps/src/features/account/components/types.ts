@@ -3,6 +3,7 @@ export type AccountTabKey =
   | 'password'
   | 'addresses'
   | 'orders'
+  | 'notifications'
   | 'tickets'
   | 'requests'
   | 'wishlist';
@@ -12,6 +13,7 @@ export const ACCOUNT_TAB_LABELS: Record<AccountTabKey, string> = {
   addresses: 'Addresses',
   password: 'Change Password',
   orders: 'My Orders',
+  notifications: 'Notifications',
   tickets: 'Workshop Tickets',
   requests: 'Book Requests',
   wishlist: 'My Wishlist',
@@ -31,6 +33,10 @@ export function normalizeAccountTab(raw: string | null): AccountTabKey {
     case 'orders':
     case 'pesanan':
       return 'orders';
+    case 'notifications':
+    case 'notifikasi':
+    case 'updates':
+      return 'notifications';
     case 'tickets':
     case 'tiket':
       return 'tickets';

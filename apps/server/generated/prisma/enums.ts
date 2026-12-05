@@ -42,10 +42,86 @@ export const OrderStatus = {
   PROCESSING: 'PROCESSING',
   SHIPPED: 'SHIPPED',
   COMPLETED: 'COMPLETED',
-  CANCELLED: 'CANCELLED'
+  CANCELLED: 'CANCELLED',
+  CANCEL_REQUESTED: 'CANCEL_REQUESTED',
+  RETURN_REQUESTED: 'RETURN_REQUESTED',
+  REFUND_PENDING: 'REFUND_PENDING',
+  REFUNDED: 'REFUNDED'
 } as const
 
 export type OrderStatus = (typeof OrderStatus)[keyof typeof OrderStatus]
+
+
+export const ResolutionType = {
+  INSTANT_CANCEL: 'INSTANT_CANCEL',
+  CANCEL_REQUEST: 'CANCEL_REQUEST',
+  REFUND_ONLY: 'REFUND_ONLY',
+  RETURN_AND_REFUND: 'RETURN_AND_REFUND'
+} as const
+
+export type ResolutionType = (typeof ResolutionType)[keyof typeof ResolutionType]
+
+
+export const ResolutionStatus = {
+  PENDING_REVIEW: 'PENDING_REVIEW',
+  APPROVED_AWAITING_RETURN: 'APPROVED_AWAITING_RETURN',
+  RETURN_SHIPPED: 'RETURN_SHIPPED',
+  RETURN_RECEIVED: 'RETURN_RECEIVED',
+  REFUND_PROCESSING: 'REFUND_PROCESSING',
+  REFUNDED: 'REFUNDED',
+  REJECTED: 'REJECTED',
+  EXPIRED: 'EXPIRED',
+  AUTO_REFUND_NEEDED: 'AUTO_REFUND_NEEDED'
+} as const
+
+export type ResolutionStatus = (typeof ResolutionStatus)[keyof typeof ResolutionStatus]
+
+
+export const RefundScope = {
+  FULL: 'FULL',
+  PARTIAL: 'PARTIAL'
+} as const
+
+export type RefundScope = (typeof RefundScope)[keyof typeof RefundScope]
+
+
+export const RefundChannel = {
+  MIDTRANS_DIRECT: 'MIDTRANS_DIRECT',
+  MANUAL_BANK_TRANSFER: 'MANUAL_BANK_TRANSFER',
+  FREE_ORDER_NO_REFUND: 'FREE_ORDER_NO_REFUND'
+} as const
+
+export type RefundChannel = (typeof RefundChannel)[keyof typeof RefundChannel]
+
+
+export const NotificationCategory = {
+  ORDER: 'ORDER',
+  PROMO: 'PROMO',
+  EVENT: 'EVENT',
+  INFO: 'INFO',
+  SYSTEM: 'SYSTEM'
+} as const
+
+export type NotificationCategory = (typeof NotificationCategory)[keyof typeof NotificationCategory]
+
+
+export const BroadcastAudience = {
+  ALL_USERS: 'ALL_USERS',
+  OPTED_IN_USERS: 'OPTED_IN_USERS',
+  CUSTOMERS_WITH_ORDERS: 'CUSTOMERS_WITH_ORDERS'
+} as const
+
+export type BroadcastAudience = (typeof BroadcastAudience)[keyof typeof BroadcastAudience]
+
+
+export const BroadcastStatus = {
+  DRAFT: 'DRAFT',
+  SCHEDULED: 'SCHEDULED',
+  PUBLISHED: 'PUBLISHED',
+  ARCHIVED: 'ARCHIVED'
+} as const
+
+export type BroadcastStatus = (typeof BroadcastStatus)[keyof typeof BroadcastStatus]
 
 
 export const DiscountType = {

@@ -2,12 +2,11 @@
 
 import React from 'react';
 import toast from 'react-hot-toast';
-import type { AccountAddress, AccountOrder, AccountProfile } from '@/hooks/useAccount';
+import type { AccountAddress, AccountProfile } from '@/hooks/useAccount';
 import { AddressFormModal } from './AddressFormModal';
 import { DeleteAddressModal } from './DeleteAddressModal';
 import { EmailChangeModal } from './EmailChangeModal';
 import { LogoutConfirmModal } from './LogoutConfirmModal';
-import { OrderDetailModal } from './OrderDetailModal';
 import { OrderTrackingModal } from './OrderTrackingModal';
 
 interface AccountModalsProps {
@@ -26,11 +25,6 @@ interface AccountModalsProps {
   onConfirmLogout: () => void;
   selectedTrackingOrder: string | null;
   onCloseTrackingOrder: () => void;
-  selectedOrderDetail: AccountOrder | null;
-  onCloseOrderDetail: () => void;
-  onTrackFromDetail: (orderNumber: string) => void;
-  onPayOrderFromModal: (orderNumber: string) => Promise<void>;
-  isPayingModal: boolean;
 }
 
 export function AccountModals({
@@ -49,11 +43,6 @@ export function AccountModals({
   onConfirmLogout,
   selectedTrackingOrder,
   onCloseTrackingOrder,
-  selectedOrderDetail,
-  onCloseOrderDetail,
-  onTrackFromDetail,
-  onPayOrderFromModal,
-  isPayingModal,
 }: AccountModalsProps) {
   return (
     <>
@@ -93,14 +82,6 @@ export function AccountModals({
         isOpen={Boolean(selectedTrackingOrder)}
         onClose={onCloseTrackingOrder}
         orderNumber={selectedTrackingOrder}
-      />
-
-      <OrderDetailModal
-        order={selectedOrderDetail}
-        onClose={onCloseOrderDetail}
-        onTrack={onTrackFromDetail}
-        onPayNow={onPayOrderFromModal}
-        isPaying={isPayingModal}
       />
     </>
   );

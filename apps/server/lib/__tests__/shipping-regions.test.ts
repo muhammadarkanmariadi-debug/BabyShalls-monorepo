@@ -4,8 +4,11 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import {
+  clearLiveRegionFetchCooldownForTests,
   loadRegionsBackupJson,
   normalizeRajaOngkirDestination,
+  normalizeRegionSearchQuery,
+  shouldTriggerLiveRegionFetch,
   sortAndDedupeRegions,
   toTitleCase,
   writeRegionsBackupJson,
@@ -99,9 +102,29 @@ test('writeRegionsBackupJson and loadRegionsBackupJson round-trip cleanly', () =
   }
 });
 
-test('checked-in JSON backup exists and contains Malang region entries', () => {
+test('normalizeRegionSearchQuery and shouldTriggerLiveRegionFetch enforce length and threshold', () => {
+  clearLiveRegionFetchCooldownForTests();
+  assert.equal(normalizeRegionSearchQuery('  Palangka   Raya  '), 'palangka raya');
+  assert.equal(shouldTriggerLiveRegionFetch('ma', 0), false);
+  assert.equal(shouldTriggerLiveRegionFetch('  ab  ', 0), false);
+  assert.equal(shouldTriggerLiveRegionFetch('palu', 0), true);
+  assert.equal(shouldTriggerLiveRegionFetch('palu', 1), true);
+  assert.equal(shouldTriggerLiveRegionFetch('palu', 4), true);
+  assert.equal(shouldTriggerLiveRegionFetch('palu', 5), false);
+  assert.equal(shouldTriggerLiveRegionFetch('palu', 12), false);
+});
+
+test('checked-in JSON backup exists, preserves Malang origin, and covers Indonesia broadly', () => {
   const loaded = loadRegionsBackupJson();
-  assert.ok(loaded.length > 100, `Expected >100 backed-up regions, got ${loaded.length}`);
+  assert.ok(loaded.length > 2500, `Expected >2500 backed-up regions, got ${loaded.length}`);
+  const provinces = new Set(loaded.map((r) => r.provinceName));
+  assert.ok(
+    provinces.size >= 30,
+    `Expected >=30 distinct provinces in backup, got ${provinces.size}`
+  );
+  const origin = loaded.find((r) => r.rajaongkirId === ORIGIN_RAJAONGKIR_ID);
+  assert.ok(origin, 'Expected Malang origin ID to be present in backup');
+  assert.equal(origin.isOrigin, true);
   const hasMalang = loaded.some(
     (r) =>
       r.cityName.toLowerCase().includes('malang') &&

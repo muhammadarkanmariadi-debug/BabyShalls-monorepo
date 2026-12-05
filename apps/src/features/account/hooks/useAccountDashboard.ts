@@ -3,8 +3,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import toast from 'react-hot-toast';
-import { openMidtransSnap } from '@/lib/midtrans-snap';
 import { useCustomerGuard } from '@/hooks/useAuthGuard';
+import { useUnreadNotificationCount } from '@/hooks/useNotifications';
 import { useStorefrontProducts } from '@/hooks/useProducts';
 import {
   useAccountAddresses,
@@ -14,9 +14,7 @@ import {
   useAccountTickets,
   useAccountWishlist,
   useDeleteAccountAddress,
-  useOrderSnapToken,
   type AccountAddress,
-  type AccountOrder,
 } from '@/hooks/useAccount';
 import type { OrderFilterKey } from '../components/OrdersTab';
 import { normalizeAccountTab, type AccountTabKey } from '../components/types';
@@ -27,6 +25,7 @@ function normalizeOrderStatusParam(raw: string | null): OrderFilterKey {
     case 'to_ship':
     case 'shipping':
     case 'completed':
+    case 'return_refund':
     case 'cancelled':
       return raw.toLowerCase() as OrderFilterKey;
     default:
@@ -75,10 +74,10 @@ export function useAccountDashboard() {
     useAccountBookRequests(isAuthenticated);
   const { data: wishlistIds = [], isLoading: isWishlistLoading } =
     useAccountWishlist(isAuthenticated);
+  const { data: unreadNotifData } = useUnreadNotificationCount(isAuthenticated);
 
   const { products: storefrontProducts } = useStorefrontProducts();
   const deleteAddressMutation = useDeleteAccountAddress();
-  const snapTokenMutation = useOrderSnapToken();
 
   useEffect(() => {
     if (isProfileError) {
@@ -91,7 +90,6 @@ export function useAccountDashboard() {
   const [addressToEdit, setAddressToEdit] = useState<AccountAddress | null>(null);
   const [addressToDelete, setAddressToDelete] = useState<AccountAddress | null>(null);
   const [selectedTrackingOrder, setSelectedTrackingOrder] = useState<string | null>(null);
-  const [selectedOrderDetail, setSelectedOrderDetail] = useState<AccountOrder | null>(null);
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
 
   const orderCounts = useMemo(
@@ -109,32 +107,6 @@ export function useAccountDashboard() {
 
   const handleLogout = () => {
     logout('/login');
-  };
-
-  const handlePayOrderFromModal = async (orderNumber: string) => {
-    try {
-      const res = await snapTokenMutation.mutateAsync(orderNumber);
-      const mode = openMidtransSnap(res.snapToken, res.redirectUrl, {
-        onSuccess: () => {
-          toast.success(`Payment completed for order ${orderNumber}!`);
-          setSelectedOrderDetail(null);
-          void refetchOrders();
-        },
-        onPending: () => {
-          toast(`Payment is pending for order ${orderNumber}.`);
-          void refetchOrders();
-        },
-        onError: () => {
-          toast.error('Payment could not be processed. Please try again.');
-        },
-      });
-      if (mode === 'dev') {
-        toast('Midtrans development placeholder active.');
-        void refetchOrders();
-      }
-    } catch {
-      toast.error('Failed to start payment session.');
-    }
   };
 
   const handleConfirmDeleteAddress = async () => {
@@ -170,6 +142,7 @@ export function useAccountDashboard() {
     isRequestsLoading,
     wishlistIds,
     isWishlistLoading,
+    unreadNotificationsCount: unreadNotifData?.unreadCount ?? 0,
     storefrontProducts,
     orderCounts,
     pendingOrdersCount,
@@ -185,13 +158,9 @@ export function useAccountDashboard() {
     handleConfirmDeleteAddress,
     selectedTrackingOrder,
     setSelectedTrackingOrder,
-    selectedOrderDetail,
-    setSelectedOrderDetail,
     isLogoutModalOpen,
     setIsLogoutModalOpen,
     handleLogout,
-    handlePayOrderFromModal,
-    isPayingModal: snapTokenMutation.isPending,
   };
 }
 

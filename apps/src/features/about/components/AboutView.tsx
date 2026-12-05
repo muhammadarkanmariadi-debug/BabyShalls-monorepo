@@ -73,7 +73,7 @@ export function AboutView({ initialCms }: AboutViewProps) {
     content.about_hours_weekend.trim() === content.about_hours_weekday.trim();
 
   return (
-    <div className="min-h-screen bg-[#FFFFFF] flex flex-col font-sans text-[#4A2A1C]">
+    <div className="min-h-screen bg-white flex flex-col font-sans text-[#4A2A1C]">
       {/* 1. Unified Hero Header */}
       <section className="bg-[#FFF6EA] py-12 sm:py-16 border-b border-[#F2E4D6]">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-8">

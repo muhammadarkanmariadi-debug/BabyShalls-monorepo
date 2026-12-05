@@ -48,6 +48,9 @@ export function useOrdersTab({
       to_ship: orders.filter((o) => o.status === 'PAID' || o.status === 'PROCESSING').length,
       shipping: orders.filter((o) => o.status === 'SHIPPED').length,
       completed: orders.filter((o) => o.status === 'COMPLETED').length,
+      return_refund: orders.filter((o) =>
+        ['CANCEL_REQUESTED', 'RETURN_REQUESTED', 'REFUND_PENDING', 'REFUNDED'].includes(o.status)
+      ).length,
       cancelled: orders.filter((o) => o.status === 'CANCELLED').length,
     }),
     [orders]
@@ -62,6 +65,12 @@ export function useOrdersTab({
       }
       if (statusFilter === 'shipping' && ord.status !== 'SHIPPED') return false;
       if (statusFilter === 'completed' && ord.status !== 'COMPLETED') return false;
+      if (
+        statusFilter === 'return_refund' &&
+        !['CANCEL_REQUESTED', 'RETURN_REQUESTED', 'REFUND_PENDING', 'REFUNDED'].includes(ord.status)
+      ) {
+        return false;
+      }
       if (statusFilter === 'cancelled' && ord.status !== 'CANCELLED') return false;
 
       if (!q) return true;

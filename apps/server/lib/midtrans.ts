@@ -83,3 +83,78 @@ export async function verifyMidtransSignature(params: {
 
   return timingSafeEqual(expectedBuf, actualBuf);
 }
+
+const DIRECT_REFUND_METHODS = new Set(['credit_card', 'gopay', 'shopeepay', 'qris']);
+
+export function supportsMidtransDirectRefund(paymentMethod?: string | null): boolean {
+  if (!paymentMethod) return false;
+  return DIRECT_REFUND_METHODS.has(paymentMethod.trim().toLowerCase());
+}
+
+export async function cancelMidtransTransaction(orderId: string): Promise<{
+  ok: boolean;
+  status: number;
+  data: Record<string, unknown> | null;
+}> {
+  const { coreBaseUrl, authHeader } = getMidtransConfig();
+  const res = await fetch(`${coreBaseUrl}/${encodeURIComponent(orderId)}/cancel`, {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      Authorization: authHeader,
+    },
+  });
+
+  let data: Record<string, unknown> | null = null;
+  try {
+    data = (await res.json()) as Record<string, unknown>;
+  } catch {
+    data = null;
+  }
+
+  return { ok: res.ok, status: res.status, data };
+}
+
+export async function refundMidtransTransaction(
+  orderId: string,
+  payload: {
+    refund_key: string;
+    amount: number;
+    reason?: string;
+  }
+): Promise<{
+  ok: boolean;
+  status: number;
+  unsupportedDirectRefund: boolean;
+  data: Record<string, unknown> | null;
+}> {
+  const { coreBaseUrl, authHeader } = getMidtransConfig();
+  const res = await fetch(`${coreBaseUrl}/${encodeURIComponent(orderId)}/refund`, {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      Authorization: authHeader,
+    },
+    body: JSON.stringify({
+      refund_key: payload.refund_key,
+      amount: Math.round(payload.amount),
+      reason: payload.reason || 'Customer refund request',
+    }),
+  });
+
+  let data: Record<string, unknown> | null = null;
+  try {
+    data = (await res.json()) as Record<string, unknown>;
+  } catch {
+    data = null;
+  }
+
+  return {
+    ok: res.ok,
+    status: res.status,
+    unsupportedDirectRefund: res.status === 412,
+    data,
+  };
+}

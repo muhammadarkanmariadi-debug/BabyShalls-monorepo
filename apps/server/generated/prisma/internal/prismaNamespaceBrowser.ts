@@ -54,6 +54,9 @@ export const ModelName = {
   User: 'User',
   OtpCode: 'OtpCode',
   BroadcastLog: 'BroadcastLog',
+  NotificationBroadcast: 'NotificationBroadcast',
+  NotificationBroadcastReceipt: 'NotificationBroadcastReceipt',
+  UserNotification: 'UserNotification',
   Address: 'Address',
   Category: 'Category',
   SubCategory: 'SubCategory',
@@ -64,6 +67,8 @@ export const ModelName = {
   Coupon: 'Coupon',
   Order: 'Order',
   OrderItem: 'OrderItem',
+  OrderResolution: 'OrderResolution',
+  OrderStatusLog: 'OrderStatusLog',
   Event: 'Event',
   EventRegistration: 'EventRegistration',
   BookRequest: 'BookRequest',
@@ -103,6 +108,7 @@ export const UserScalarFieldEnum = {
   childAge: 'childAge',
   emailOptIn: 'emailOptIn',
   role: 'role',
+  notificationsReadBefore: 'notificationsReadBefore',
   createdAt: 'createdAt'
 } as const
 
@@ -135,6 +141,59 @@ export const BroadcastLogScalarFieldEnum = {
 } as const
 
 export type BroadcastLogScalarFieldEnum = (typeof BroadcastLogScalarFieldEnum)[keyof typeof BroadcastLogScalarFieldEnum]
+
+
+export const NotificationBroadcastScalarFieldEnum = {
+  id: 'id',
+  category: 'category',
+  title: 'title',
+  body: 'body',
+  bodyHtml: 'bodyHtml',
+  badgeText: 'badgeText',
+  highlightCode: 'highlightCode',
+  ctaLabel: 'ctaLabel',
+  ctaUrl: 'ctaUrl',
+  audience: 'audience',
+  status: 'status',
+  scheduledAt: 'scheduledAt',
+  publishedAt: 'publishedAt',
+  expiresAt: 'expiresAt',
+  referenceId: 'referenceId',
+  createdById: 'createdById',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type NotificationBroadcastScalarFieldEnum = (typeof NotificationBroadcastScalarFieldEnum)[keyof typeof NotificationBroadcastScalarFieldEnum]
+
+
+export const NotificationBroadcastReceiptScalarFieldEnum = {
+  id: 'id',
+  broadcastId: 'broadcastId',
+  userId: 'userId',
+  readAt: 'readAt',
+  dismissedAt: 'dismissedAt',
+  createdAt: 'createdAt'
+} as const
+
+export type NotificationBroadcastReceiptScalarFieldEnum = (typeof NotificationBroadcastReceiptScalarFieldEnum)[keyof typeof NotificationBroadcastReceiptScalarFieldEnum]
+
+
+export const UserNotificationScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  category: 'category',
+  title: 'title',
+  message: 'message',
+  ctaLabel: 'ctaLabel',
+  ctaUrl: 'ctaUrl',
+  metadata: 'metadata',
+  isRead: 'isRead',
+  readAt: 'readAt',
+  createdAt: 'createdAt'
+} as const
+
+export type UserNotificationScalarFieldEnum = (typeof UserNotificationScalarFieldEnum)[keyof typeof UserNotificationScalarFieldEnum]
 
 
 export const AddressScalarFieldEnum = {
@@ -281,6 +340,12 @@ export const OrderScalarFieldEnum = {
   shippingCost: 'shippingCost',
   grandTotal: 'grandTotal',
   status: 'status',
+  previousStatus: 'previousStatus',
+  shippedAt: 'shippedAt',
+  deliveredAt: 'deliveredAt',
+  completedAt: 'completedAt',
+  cancelledAt: 'cancelledAt',
+  cancelReason: 'cancelReason',
   snapToken: 'snapToken',
   paymentMethod: 'paymentMethod',
   paidAt: 'paidAt',
@@ -305,6 +370,57 @@ export const OrderItemScalarFieldEnum = {
 } as const
 
 export type OrderItemScalarFieldEnum = (typeof OrderItemScalarFieldEnum)[keyof typeof OrderItemScalarFieldEnum]
+
+
+export const OrderResolutionScalarFieldEnum = {
+  id: 'id',
+  resolutionNumber: 'resolutionNumber',
+  orderId: 'orderId',
+  userId: 'userId',
+  type: 'type',
+  status: 'status',
+  refundScope: 'refundScope',
+  reasonCode: 'reasonCode',
+  reasonNote: 'reasonNote',
+  evidenceUrls: 'evidenceUrls',
+  itemsJson: 'itemsJson',
+  requestedAmount: 'requestedAmount',
+  approvedAmount: 'approvedAmount',
+  refundShipping: 'refundShipping',
+  refundChannel: 'refundChannel',
+  bankRefundInfo: 'bankRefundInfo',
+  returnCourier: 'returnCourier',
+  returnWaybill: 'returnWaybill',
+  returnShippedAt: 'returnShippedAt',
+  returnReceivedAt: 'returnReceivedAt',
+  midtransRefundKey: 'midtransRefundKey',
+  midtransRefundResponse: 'midtransRefundResponse',
+  manualTransferRef: 'manualTransferRef',
+  manualTransferProofUrl: 'manualTransferProofUrl',
+  adminNotes: 'adminNotes',
+  resolvedById: 'resolvedById',
+  slaDeadlineAt: 'slaDeadlineAt',
+  resolvedAt: 'resolvedAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type OrderResolutionScalarFieldEnum = (typeof OrderResolutionScalarFieldEnum)[keyof typeof OrderResolutionScalarFieldEnum]
+
+
+export const OrderStatusLogScalarFieldEnum = {
+  id: 'id',
+  orderId: 'orderId',
+  fromStatus: 'fromStatus',
+  toStatus: 'toStatus',
+  actorRole: 'actorRole',
+  actorId: 'actorId',
+  note: 'note',
+  metadata: 'metadata',
+  createdAt: 'createdAt'
+} as const
+
+export type OrderStatusLogScalarFieldEnum = (typeof OrderStatusLogScalarFieldEnum)[keyof typeof OrderStatusLogScalarFieldEnum]
 
 
 export const EventScalarFieldEnum = {

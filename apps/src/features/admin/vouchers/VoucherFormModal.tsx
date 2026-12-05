@@ -177,7 +177,7 @@ function VoucherFormModalInner({ isOpen, editing, onClose }: VoucherFormModalPro
               onChange={(e) => setBroadcastEmail(e.target.checked)}
               className="rounded-sm"
             />
-            <span>Auto-broadcast promo coupon email to opt-in subscribers</span>
+            <span>Send in-app promo notification to customer dashboards</span>
           </label>
         )}
 

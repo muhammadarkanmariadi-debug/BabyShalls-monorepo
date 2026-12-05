@@ -16,6 +16,7 @@ export type OrderFilterKey =
   | 'to_ship'
   | 'shipping'
   | 'completed'
+  | 'return_refund'
   | 'cancelled';
 
 interface OrdersTabProps {
@@ -24,7 +25,6 @@ interface OrdersTabProps {
   storefrontProducts: Product[];
   initialStatusFilter?: OrderFilterKey;
   onTrackOrder: (orderNumber: string) => void;
-  onViewOrderDetail: (order: AccountOrder) => void;
   onRefetchOrders: () => void;
 }
 
@@ -34,7 +34,6 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
   storefrontProducts,
   initialStatusFilter = 'all',
   onTrackOrder,
-  onViewOrderDetail,
   onRefetchOrders,
 }) => {
   const tab = useOrdersTab({ orders, storefrontProducts, initialStatusFilter, onRefetchOrders });
@@ -45,6 +44,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
     { key: 'to_ship', label: 'To Ship', count: tab.counts.to_ship },
     { key: 'shipping', label: 'Shipping', count: tab.counts.shipping },
     { key: 'completed', label: 'Completed', count: tab.counts.completed },
+    { key: 'return_refund', label: 'Return / Refund', count: tab.counts.return_refund },
     { key: 'cancelled', label: 'Cancelled', count: tab.counts.cancelled },
   ];
 
@@ -125,7 +125,6 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                 key={ord.id || ord.orderNumber}
                 order={ord}
                 isPayingThis={tab.payingOrderNumber === ord.orderNumber}
-                onViewDetail={onViewOrderDetail}
                 onTrack={onTrackOrder}
                 onPayNow={tab.handlePayNow}
                 onBuyAgain={tab.handleBuyAgain}

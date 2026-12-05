@@ -3,12 +3,18 @@ import { OrderStatus, Prisma } from '@/server/generated/prisma/client';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { delCacheByPattern } from '../lib/redis';
-import { dispatchBroadcastToSubscribers } from '../lib/broadcast';
+import {
+  createUserNotification,
+  normalizeBroadcastCategory,
+  publishBroadcastNotification,
+} from '../lib/broadcast';
+import { appendOrderStatusLog } from '../lib/order-resolution';
 import { requireAdmin, requireAuth, type AuthVariables } from '../middleware/auth';
 import { cancelOrderAndRestoreInventory } from './orders';
 import {
   adminBookRequestUpdateSchema,
   adminBroadcastSchema,
+  adminBroadcastUpdateSchema,
   adminOrderStatusSchema,
   adminOrderWaybillSchema,
   adminProductCreateSchema,
@@ -142,27 +148,51 @@ adminDashboardRouter.patch('/orders/:id/waybill', async (c) => {
 
     const existing = await prisma.order.findUnique({
       where: { id },
-      select: { id: true, status: true },
+      select: { id: true, userId: true, orderNumber: true, status: true, shippedAt: true },
     });
     if (!existing) {
       return c.json({ success: false, error: 'Order not found.' }, 404);
     }
-    if (existing.status === OrderStatus.CANCELLED) {
+    if (existing.status === OrderStatus.CANCELLED || existing.status === OrderStatus.REFUNDED) {
       return c.json(
-        { success: false, error: 'Cannot assign a waybill to a cancelled order.' },
+        { success: false, error: 'Cannot assign a waybill to a cancelled or refunded order.' },
         400
       );
     }
 
-    const updated = await prisma.order.update({
-      where: { id },
-      data: {
-        courierCode: parsed.data.courierCode.toLowerCase(),
-        courierService: parsed.data.courierService || undefined,
-        waybillNumber: parsed.data.waybillNumber.toUpperCase(),
-        status: existing.status === OrderStatus.COMPLETED ? OrderStatus.COMPLETED : OrderStatus.SHIPPED,
-      },
+    const nextStatus =
+      existing.status === OrderStatus.COMPLETED ? OrderStatus.COMPLETED : OrderStatus.SHIPPED;
+    const now = new Date();
+    const updated = await prisma.$transaction(async (tx) => {
+      const ord = await tx.order.update({
+        where: { id },
+        data: {
+          courierCode: parsed.data.courierCode.toLowerCase(),
+          courierService: parsed.data.courierService || undefined,
+          waybillNumber: parsed.data.waybillNumber.toUpperCase(),
+          status: nextStatus,
+          shippedAt: existing.shippedAt ?? now,
+        },
+      });
+      await appendOrderStatusLog(tx, {
+        orderId: id,
+        fromStatus: existing.status,
+        toStatus: nextStatus,
+        actorRole: 'ADMIN',
+        actorId: c.get('user').id,
+        note: `Waybill assigned: ${parsed.data.waybillNumber.toUpperCase()} (${parsed.data.courierCode.toUpperCase()}).`,
+      });
+      return ord;
     });
+
+    void createUserNotification({
+      userId: existing.userId,
+      category: 'ORDER',
+      title: `Order ${existing.orderNumber} Shipped`,
+      message: `Your package is on the way via ${parsed.data.courierCode.toUpperCase()} (Waybill: ${parsed.data.waybillNumber.toUpperCase()}).`,
+      ctaLabel: 'Track Package',
+      ctaUrl: `/account/orders/${encodeURIComponent(existing.orderNumber)}`,
+    }).catch(() => null);
 
     return c.json({
       success: true,
@@ -199,12 +229,20 @@ adminDashboardRouter.patch('/orders/:id/status', async (c) => {
 
     const existing = await prisma.order.findUnique({
       where: { id },
-      select: { id: true, status: true },
+      select: {
+        id: true,
+        userId: true,
+        orderNumber: true,
+        status: true,
+        shippedAt: true,
+        completedAt: true,
+      },
     });
     if (!existing) {
       return c.json({ success: false, error: 'Order not found.' }, 404);
     }
 
+    const admin = c.get('user');
     if (parsed.data.status === OrderStatus.CANCELLED) {
       if (existing.status === OrderStatus.CANCELLED) {
         const current = await prisma.order.findUnique({ where: { id } });
@@ -217,19 +255,44 @@ adminDashboardRouter.patch('/orders/:id/status', async (c) => {
         OrderStatus.PROCESSING,
         OrderStatus.SHIPPED,
         OrderStatus.COMPLETED,
+        OrderStatus.CANCEL_REQUESTED,
       ];
-      await prisma.$transaction((tx) =>
-        cancelOrderAndRestoreInventory(tx, id, cancellableStatuses)
-      );
+      await prisma.$transaction(async (tx) => {
+        const ok = await cancelOrderAndRestoreInventory(tx, id, cancellableStatuses);
+        if (ok) {
+          await tx.order.update({
+            where: { id },
+            data: { cancelledAt: new Date(), cancelReason: 'ADMIN_CANCELLED' },
+          });
+          await appendOrderStatusLog(tx, {
+            orderId: id,
+            fromStatus: existing.status,
+            toStatus: OrderStatus.CANCELLED,
+            actorRole: 'ADMIN',
+            actorId: admin.id,
+            note: 'Order cancelled by admin.',
+          });
+        }
+      });
       const updated = await prisma.order.findUnique({ where: { id } });
+
+      void createUserNotification({
+        userId: existing.userId,
+        category: 'ORDER',
+        title: `Order ${existing.orderNumber} Cancelled`,
+        message: 'Your order has been cancelled and reserved stock has been restored.',
+        ctaLabel: 'View Order',
+        ctaUrl: `/account/orders/${encodeURIComponent(existing.orderNumber)}`,
+      }).catch(() => null);
+
       return c.json({ success: true, data: updated });
     }
 
-    if (existing.status === OrderStatus.CANCELLED) {
+    if (existing.status === OrderStatus.CANCELLED || existing.status === OrderStatus.REFUNDED) {
       return c.json(
         {
           success: false,
-          error: 'Cancelled orders cannot be transitioned back to an active status.',
+          error: 'Cancelled or refunded orders cannot be transitioned back to an active status.',
         },
         400
       );
@@ -242,13 +305,68 @@ adminDashboardRouter.patch('/orders/:id/status', async (c) => {
           ? parsed.data.waybillNumber.toUpperCase()
           : null;
 
-    const updated = await prisma.order.update({
-      where: { id },
-      data: {
-        status: parsed.data.status,
-        ...(waybillUpdate !== undefined ? { waybillNumber: waybillUpdate } : {}),
-      },
+    const now = new Date();
+    const updated = await prisma.$transaction(async (tx) => {
+      const ord = await tx.order.update({
+        where: { id },
+        data: {
+          status: parsed.data.status,
+          ...(waybillUpdate !== undefined ? { waybillNumber: waybillUpdate } : {}),
+          ...(parsed.data.status === OrderStatus.SHIPPED && !existing.shippedAt
+            ? { shippedAt: now }
+            : {}),
+          ...(parsed.data.status === OrderStatus.COMPLETED && !existing.completedAt
+            ? { completedAt: now, deliveredAt: now }
+            : {}),
+        },
+      });
+      if (ord.status !== existing.status) {
+        await appendOrderStatusLog(tx, {
+          orderId: id,
+          fromStatus: existing.status,
+          toStatus: ord.status,
+          actorRole: 'ADMIN',
+          actorId: admin.id,
+          note: `Status updated to ${ord.status} by admin.`,
+        });
+      }
+      return ord;
     });
+
+    if (
+      updated.status !== existing.status &&
+      (updated.status === OrderStatus.PROCESSING ||
+        updated.status === OrderStatus.SHIPPED ||
+        updated.status === OrderStatus.COMPLETED)
+    ) {
+      const statusCopy: Record<string, { title: string; message: string }> = {
+        PROCESSING: {
+          title: `Packing Order ${existing.orderNumber}`,
+          message: 'Our Malang boutique team is carefully packing your curated order.',
+        },
+        SHIPPED: {
+          title: `Order ${existing.orderNumber} Shipped`,
+          message: updated.waybillNumber
+            ? `Your order has been handed to the courier (Waybill: ${updated.waybillNumber}).`
+            : 'Your order has been dispatched from Malang.',
+        },
+        COMPLETED: {
+          title: `Order ${existing.orderNumber} Completed`,
+          message: 'Your order has been marked as delivered and completed. Thank you for shopping with BabyShalls!',
+        },
+      };
+      const copy = statusCopy[updated.status];
+      if (copy) {
+        void createUserNotification({
+          userId: existing.userId,
+          category: 'ORDER',
+          title: copy.title,
+          message: copy.message,
+          ctaLabel: 'View Order',
+          ctaUrl: `/account/orders/${encodeURIComponent(existing.orderNumber)}`,
+        }).catch(() => null);
+      }
+    }
 
     return c.json({
       success: true,
@@ -529,6 +647,16 @@ adminDashboardRouter.patch('/book-requests/:id', async (c) => {
         adminNotes: parsed.data.adminNotes ?? null,
       },
     });
+    if (updated.userId) {
+      void createUserNotification({
+        userId: updated.userId,
+        category: 'INFO',
+        title: `Book Request Updated: ${updated.title}`,
+        message: `Your jastip book request status is now ${updated.status}.${updated.adminNotes ? ` Note: ${updated.adminNotes}` : ''}`,
+        ctaLabel: 'View Book Requests',
+        ctaUrl: '/account?tab=requests',
+      }).catch(() => null);
+    }
     return c.json({ success: true, data: updated });
   } catch (err: unknown) {
     if (getPrismaErrorCode(err) === 'P2025') {
@@ -588,23 +716,60 @@ adminDashboardRouter.put('/cms', async (c) => {
 
 adminDashboardRouter.get('/broadcasts', async (c) => {
   try {
-    const logs = await prisma.broadcastLog.findMany({ orderBy: { createdAt: 'desc' }, take: 200 });
-    return c.json({ success: true, data: logs });
+    const now = new Date();
+    const rows = await prisma.notificationBroadcast.findMany({
+      include: {
+        _count: {
+          select: {
+            receipts: { where: { readAt: { not: null } } },
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 200,
+    });
+
+    return c.json({
+      success: true,
+      data: rows.map((row) => {
+        const effectiveStatus =
+          row.status === 'SCHEDULED' && row.publishedAt <= now ? 'PUBLISHED' : row.status;
+        return {
+          id: row.id,
+          category: row.category,
+          title: row.title,
+          body: row.body,
+          badgeText: row.badgeText,
+          highlightCode: row.highlightCode,
+          ctaLabel: row.ctaLabel,
+          ctaUrl: row.ctaUrl,
+          audience: row.audience,
+          status: row.status,
+          effectiveStatus,
+          scheduledAt: row.scheduledAt ? row.scheduledAt.toISOString() : null,
+          publishedAt: row.publishedAt.toISOString(),
+          expiresAt: row.expiresAt ? row.expiresAt.toISOString() : null,
+          readCount: row._count.receipts,
+          createdAt: row.createdAt.toISOString(),
+        };
+      }),
+    });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Failed to load broadcast logs.';
+    const message = err instanceof Error ? err.message : 'Failed to load broadcast notifications.';
     return c.json({ success: false, error: message }, 500);
   }
 });
 
 adminDashboardRouter.post('/broadcast', async (c) => {
   try {
+    const authUser = c.get('user');
     const body = await c.req.json();
     const parsed = adminBroadcastSchema.safeParse(body);
     if (!parsed.success) {
       return c.json(
         {
           success: false,
-          error: parsed.error.issues[0]?.message || 'Subject and message body are required.',
+          error: parsed.error.issues[0]?.message || 'Notification title and message are required.',
           code: 'VALIDATION_ERROR',
           fieldErrors: formatZodFieldErrors(parsed.error),
         },
@@ -612,29 +777,111 @@ adminDashboardRouter.post('/broadcast', async (c) => {
       );
     }
 
-    const messageHtml =
-      parsed.data.messageBody || parsed.data.html || parsed.data.bodyHtml || '';
-    const { log, sentCount, recipientCount } = await dispatchBroadcastToSubscribers({
-      type: parsed.data.type,
-      subject: parsed.data.subject,
-      badgeText: parsed.data.badgeText,
-      headline: parsed.data.headline,
-      messageHtml,
-      highlightCode: parsed.data.highlightCode,
-      ctaLabel: 'Browse BabyShalls Catalog',
-      ctaUrl: `${process.env.FRONTEND_URL || 'http://localhost:3000'}/shop`,
+    const d = parsed.data;
+    const category = normalizeBroadcastCategory(d.category ?? d.type);
+    const title = (d.title || d.headline || d.subject || '').trim();
+    const rawHtml = d.messageBody || d.html || d.bodyHtml || '';
+    const scheduledAt = d.scheduledAt ? new Date(d.scheduledAt) : null;
+    const expiresAt = d.expiresAt ? new Date(d.expiresAt) : null;
+
+    const { broadcast, isScheduled } = await publishBroadcastNotification({
+      category,
+      title,
+      body: d.body?.trim() || undefined,
+      bodyHtml: rawHtml || null,
+      badgeText: d.badgeText ?? null,
+      highlightCode: d.highlightCode ?? null,
+      ctaLabel: d.ctaLabel?.trim() || 'Explore BabyShalls',
+      ctaUrl: d.ctaUrl?.trim() || '/shop',
+      audience: d.audience,
+      scheduledAt,
+      expiresAt,
+      createdById: authUser.id,
     });
 
-    return c.json({
-      success: true,
-      data: log,
-      message:
-        recipientCount === 0
-          ? 'Broadcast saved (no opt-in subscribers found).'
-          : `Email broadcast sent to ${sentCount}/${recipientCount} subscriber(s).`,
-    });
+    return c.json(
+      {
+        success: true,
+        data: {
+          ...broadcast,
+          effectiveStatus: broadcast.status,
+          readCount: 0,
+        },
+        message: isScheduled
+          ? 'Broadcast notification scheduled for customer dashboards.'
+          : 'Broadcast notification published to customer dashboards.',
+      },
+      201
+    );
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Failed to send email broadcast.';
+    const message =
+      err instanceof Error ? err.message : 'Failed to publish broadcast notification.';
+    return c.json({ success: false, error: message }, 500);
+  }
+});
+
+adminDashboardRouter.patch('/broadcasts/:id', async (c) => {
+  try {
+    const id = c.req.param('id');
+    const body = await c.req.json();
+    const parsed = adminBroadcastUpdateSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json(
+        {
+          success: false,
+          error: parsed.error.issues[0]?.message || 'Invalid broadcast update payload.',
+          code: 'VALIDATION_ERROR',
+          fieldErrors: formatZodFieldErrors(parsed.error),
+        },
+        400
+      );
+    }
+
+    const { scheduledAt, expiresAt, highlightCode, ...rest } = parsed.data;
+    const nextScheduledAt =
+      scheduledAt === undefined ? undefined : scheduledAt ? new Date(scheduledAt) : null;
+    const nextExpiresAt =
+      expiresAt === undefined ? undefined : expiresAt ? new Date(expiresAt) : null;
+
+    const updated = await prisma.notificationBroadcast.update({
+      where: { id },
+      data: {
+        ...rest,
+        ...(highlightCode !== undefined
+          ? { highlightCode: highlightCode ? highlightCode.toUpperCase() : null }
+          : {}),
+        ...(nextScheduledAt !== undefined
+          ? {
+              scheduledAt: nextScheduledAt,
+              ...(nextScheduledAt ? { publishedAt: nextScheduledAt } : {}),
+            }
+          : {}),
+        ...(nextExpiresAt !== undefined ? { expiresAt: nextExpiresAt } : {}),
+      },
+    });
+
+    await delCacheByPattern('notif:unread:*');
+    return c.json({ success: true, data: updated, message: 'Broadcast notification updated.' });
+  } catch (err: unknown) {
+    if (getPrismaErrorCode(err) === 'P2025') {
+      return c.json({ success: false, error: 'Broadcast notification not found.' }, 404);
+    }
+    const message = err instanceof Error ? err.message : 'Failed to update broadcast.';
+    return c.json({ success: false, error: message }, 500);
+  }
+});
+
+adminDashboardRouter.delete('/broadcasts/:id', async (c) => {
+  try {
+    const id = c.req.param('id');
+    await prisma.notificationBroadcast.delete({ where: { id } });
+    await delCacheByPattern('notif:unread:*');
+    return c.json({ success: true, message: 'Broadcast notification deleted.' });
+  } catch (err: unknown) {
+    if (getPrismaErrorCode(err) === 'P2025') {
+      return c.json({ success: false, error: 'Broadcast notification not found.' }, 404);
+    }
+    const message = err instanceof Error ? err.message : 'Failed to delete broadcast.';
     return c.json({ success: false, error: message }, 500);
   }
 });

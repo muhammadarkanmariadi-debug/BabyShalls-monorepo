@@ -3,13 +3,13 @@
 import React, { Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
+  Bell,
   BookOpen,
   CalendarCheck,
   FileText,
   LayoutDashboard,
   Link2,
   Loader2,
-  Mail,
   Package,
   ShoppingBag,
   TicketPercent,
@@ -60,7 +60,7 @@ const TAB_TITLES: Record<AdminTab, string> = {
   products: 'Product Catalog',
   workshops: 'Events & Check-in',
   vouchers: 'Vouchers & Coupons',
-  broadcast: 'Email Broadcast',
+  broadcast: 'Notification Broadcast',
   shortlinks: 'Shortlinks & QR',
   requests: 'Book Procurement Requests',
   cms: 'Content (CMS)',
@@ -161,8 +161,8 @@ function AdminDashboardContent() {
     },
     {
       id: 'broadcast',
-      label: 'Email Broadcast',
-      icon: Mail,
+      label: 'Notifications',
+      icon: Bell,
       group: 'ACTIVITIES & BOOK REQUESTS',
     },
     {

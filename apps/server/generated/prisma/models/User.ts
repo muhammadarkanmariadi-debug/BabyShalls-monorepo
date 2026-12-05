@@ -36,6 +36,7 @@ export type UserMinAggregateOutputType = {
   childAge: string | null
   emailOptIn: boolean | null
   role: $Enums.Role | null
+  notificationsReadBefore: Date | null
   createdAt: Date | null
 }
 
@@ -51,6 +52,7 @@ export type UserMaxAggregateOutputType = {
   childAge: string | null
   emailOptIn: boolean | null
   role: $Enums.Role | null
+  notificationsReadBefore: Date | null
   createdAt: Date | null
 }
 
@@ -66,6 +68,7 @@ export type UserCountAggregateOutputType = {
   childAge: number
   emailOptIn: number
   role: number
+  notificationsReadBefore: number
   createdAt: number
   _all: number
 }
@@ -83,6 +86,7 @@ export type UserMinAggregateInputType = {
   childAge?: true
   emailOptIn?: true
   role?: true
+  notificationsReadBefore?: true
   createdAt?: true
 }
 
@@ -98,6 +102,7 @@ export type UserMaxAggregateInputType = {
   childAge?: true
   emailOptIn?: true
   role?: true
+  notificationsReadBefore?: true
   createdAt?: true
 }
 
@@ -113,6 +118,7 @@ export type UserCountAggregateInputType = {
   childAge?: true
   emailOptIn?: true
   role?: true
+  notificationsReadBefore?: true
   createdAt?: true
   _all?: true
 }
@@ -201,6 +207,7 @@ export type UserGroupByOutputType = {
   childAge: string | null
   emailOptIn: boolean
   role: $Enums.Role
+  notificationsReadBefore: Date | null
   createdAt: Date
   _count: UserCountAggregateOutputType | null
   _min: UserMinAggregateOutputType | null
@@ -237,6 +244,7 @@ export type UserWhereInput = {
   childAge?: Prisma.StringNullableFilter<"User"> | string | null
   emailOptIn?: Prisma.BoolFilter<"User"> | boolean
   role?: Prisma.EnumRoleFilter<"User"> | $Enums.Role
+  notificationsReadBefore?: Prisma.DateTimeNullableFilter<"User"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"User"> | Date | string
   addresses?: Prisma.AddressListRelationFilter
   orders?: Prisma.OrderListRelationFilter
@@ -245,6 +253,9 @@ export type UserWhereInput = {
   cartItems?: Prisma.CartItemListRelationFilter
   wishlists?: Prisma.WishlistListRelationFilter
   otpCodes?: Prisma.OtpCodeListRelationFilter
+  notifications?: Prisma.UserNotificationListRelationFilter
+  broadcastReceipts?: Prisma.NotificationBroadcastReceiptListRelationFilter
+  orderResolutions?: Prisma.OrderResolutionListRelationFilter
 }
 
 export type UserOrderByWithRelationInput = {
@@ -259,6 +270,7 @@ export type UserOrderByWithRelationInput = {
   childAge?: Prisma.SortOrderInput | Prisma.SortOrder
   emailOptIn?: Prisma.SortOrder
   role?: Prisma.SortOrder
+  notificationsReadBefore?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   addresses?: Prisma.AddressOrderByRelationAggregateInput
   orders?: Prisma.OrderOrderByRelationAggregateInput
@@ -267,6 +279,9 @@ export type UserOrderByWithRelationInput = {
   cartItems?: Prisma.CartItemOrderByRelationAggregateInput
   wishlists?: Prisma.WishlistOrderByRelationAggregateInput
   otpCodes?: Prisma.OtpCodeOrderByRelationAggregateInput
+  notifications?: Prisma.UserNotificationOrderByRelationAggregateInput
+  broadcastReceipts?: Prisma.NotificationBroadcastReceiptOrderByRelationAggregateInput
+  orderResolutions?: Prisma.OrderResolutionOrderByRelationAggregateInput
 }
 
 export type UserWhereUniqueInput = Prisma.AtLeast<{
@@ -284,6 +299,7 @@ export type UserWhereUniqueInput = Prisma.AtLeast<{
   childAge?: Prisma.StringNullableFilter<"User"> | string | null
   emailOptIn?: Prisma.BoolFilter<"User"> | boolean
   role?: Prisma.EnumRoleFilter<"User"> | $Enums.Role
+  notificationsReadBefore?: Prisma.DateTimeNullableFilter<"User"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"User"> | Date | string
   addresses?: Prisma.AddressListRelationFilter
   orders?: Prisma.OrderListRelationFilter
@@ -292,6 +308,9 @@ export type UserWhereUniqueInput = Prisma.AtLeast<{
   cartItems?: Prisma.CartItemListRelationFilter
   wishlists?: Prisma.WishlistListRelationFilter
   otpCodes?: Prisma.OtpCodeListRelationFilter
+  notifications?: Prisma.UserNotificationListRelationFilter
+  broadcastReceipts?: Prisma.NotificationBroadcastReceiptListRelationFilter
+  orderResolutions?: Prisma.OrderResolutionListRelationFilter
 }, "id" | "email">
 
 export type UserOrderByWithAggregationInput = {
@@ -306,6 +325,7 @@ export type UserOrderByWithAggregationInput = {
   childAge?: Prisma.SortOrderInput | Prisma.SortOrder
   emailOptIn?: Prisma.SortOrder
   role?: Prisma.SortOrder
+  notificationsReadBefore?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   _count?: Prisma.UserCountOrderByAggregateInput
   _max?: Prisma.UserMaxOrderByAggregateInput
@@ -327,6 +347,7 @@ export type UserScalarWhereWithAggregatesInput = {
   childAge?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
   emailOptIn?: Prisma.BoolWithAggregatesFilter<"User"> | boolean
   role?: Prisma.EnumRoleWithAggregatesFilter<"User"> | $Enums.Role
+  notificationsReadBefore?: Prisma.DateTimeNullableWithAggregatesFilter<"User"> | Date | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"User"> | Date | string
 }
 
@@ -342,6 +363,7 @@ export type UserCreateInput = {
   childAge?: string | null
   emailOptIn?: boolean
   role?: $Enums.Role
+  notificationsReadBefore?: Date | string | null
   createdAt?: Date | string
   addresses?: Prisma.AddressCreateNestedManyWithoutUserInput
   orders?: Prisma.OrderCreateNestedManyWithoutUserInput
@@ -350,6 +372,9 @@ export type UserCreateInput = {
   cartItems?: Prisma.CartItemCreateNestedManyWithoutUserInput
   wishlists?: Prisma.WishlistCreateNestedManyWithoutUserInput
   otpCodes?: Prisma.OtpCodeCreateNestedManyWithoutUserInput
+  notifications?: Prisma.UserNotificationCreateNestedManyWithoutUserInput
+  broadcastReceipts?: Prisma.NotificationBroadcastReceiptCreateNestedManyWithoutUserInput
+  orderResolutions?: Prisma.OrderResolutionCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateInput = {
@@ -364,6 +389,7 @@ export type UserUncheckedCreateInput = {
   childAge?: string | null
   emailOptIn?: boolean
   role?: $Enums.Role
+  notificationsReadBefore?: Date | string | null
   createdAt?: Date | string
   addresses?: Prisma.AddressUncheckedCreateNestedManyWithoutUserInput
   orders?: Prisma.OrderUncheckedCreateNestedManyWithoutUserInput
@@ -372,6 +398,9 @@ export type UserUncheckedCreateInput = {
   cartItems?: Prisma.CartItemUncheckedCreateNestedManyWithoutUserInput
   wishlists?: Prisma.WishlistUncheckedCreateNestedManyWithoutUserInput
   otpCodes?: Prisma.OtpCodeUncheckedCreateNestedManyWithoutUserInput
+  notifications?: Prisma.UserNotificationUncheckedCreateNestedManyWithoutUserInput
+  broadcastReceipts?: Prisma.NotificationBroadcastReceiptUncheckedCreateNestedManyWithoutUserInput
+  orderResolutions?: Prisma.OrderResolutionUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserUpdateInput = {
@@ -386,6 +415,7 @@ export type UserUpdateInput = {
   childAge?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
+  notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   addresses?: Prisma.AddressUpdateManyWithoutUserNestedInput
   orders?: Prisma.OrderUpdateManyWithoutUserNestedInput
@@ -394,6 +424,9 @@ export type UserUpdateInput = {
   cartItems?: Prisma.CartItemUpdateManyWithoutUserNestedInput
   wishlists?: Prisma.WishlistUpdateManyWithoutUserNestedInput
   otpCodes?: Prisma.OtpCodeUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.UserNotificationUpdateManyWithoutUserNestedInput
+  broadcastReceipts?: Prisma.NotificationBroadcastReceiptUpdateManyWithoutUserNestedInput
+  orderResolutions?: Prisma.OrderResolutionUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateInput = {
@@ -408,6 +441,7 @@ export type UserUncheckedUpdateInput = {
   childAge?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
+  notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   addresses?: Prisma.AddressUncheckedUpdateManyWithoutUserNestedInput
   orders?: Prisma.OrderUncheckedUpdateManyWithoutUserNestedInput
@@ -416,6 +450,9 @@ export type UserUncheckedUpdateInput = {
   cartItems?: Prisma.CartItemUncheckedUpdateManyWithoutUserNestedInput
   wishlists?: Prisma.WishlistUncheckedUpdateManyWithoutUserNestedInput
   otpCodes?: Prisma.OtpCodeUncheckedUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.UserNotificationUncheckedUpdateManyWithoutUserNestedInput
+  broadcastReceipts?: Prisma.NotificationBroadcastReceiptUncheckedUpdateManyWithoutUserNestedInput
+  orderResolutions?: Prisma.OrderResolutionUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateManyInput = {
@@ -430,6 +467,7 @@ export type UserCreateManyInput = {
   childAge?: string | null
   emailOptIn?: boolean
   role?: $Enums.Role
+  notificationsReadBefore?: Date | string | null
   createdAt?: Date | string
 }
 
@@ -445,6 +483,7 @@ export type UserUpdateManyMutationInput = {
   childAge?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
+  notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -460,6 +499,7 @@ export type UserUncheckedUpdateManyInput = {
   childAge?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
+  notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -475,6 +515,7 @@ export type UserCountOrderByAggregateInput = {
   childAge?: Prisma.SortOrder
   emailOptIn?: Prisma.SortOrder
   role?: Prisma.SortOrder
+  notificationsReadBefore?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -490,6 +531,7 @@ export type UserMaxOrderByAggregateInput = {
   childAge?: Prisma.SortOrder
   emailOptIn?: Prisma.SortOrder
   role?: Prisma.SortOrder
+  notificationsReadBefore?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -505,6 +547,7 @@ export type UserMinOrderByAggregateInput = {
   childAge?: Prisma.SortOrder
   emailOptIn?: Prisma.SortOrder
   role?: Prisma.SortOrder
+  notificationsReadBefore?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -534,6 +577,10 @@ export type EnumRoleFieldUpdateOperationsInput = {
   set?: $Enums.Role
 }
 
+export type NullableDateTimeFieldUpdateOperationsInput = {
+  set?: Date | string | null
+}
+
 export type DateTimeFieldUpdateOperationsInput = {
   set?: Date | string
 }
@@ -550,6 +597,34 @@ export type UserUpdateOneRequiredWithoutOtpCodesNestedInput = {
   upsert?: Prisma.UserUpsertWithoutOtpCodesInput
   connect?: Prisma.UserWhereUniqueInput
   update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutOtpCodesInput, Prisma.UserUpdateWithoutOtpCodesInput>, Prisma.UserUncheckedUpdateWithoutOtpCodesInput>
+}
+
+export type UserCreateNestedOneWithoutBroadcastReceiptsInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutBroadcastReceiptsInput, Prisma.UserUncheckedCreateWithoutBroadcastReceiptsInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutBroadcastReceiptsInput
+  connect?: Prisma.UserWhereUniqueInput
+}
+
+export type UserUpdateOneRequiredWithoutBroadcastReceiptsNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutBroadcastReceiptsInput, Prisma.UserUncheckedCreateWithoutBroadcastReceiptsInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutBroadcastReceiptsInput
+  upsert?: Prisma.UserUpsertWithoutBroadcastReceiptsInput
+  connect?: Prisma.UserWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutBroadcastReceiptsInput, Prisma.UserUpdateWithoutBroadcastReceiptsInput>, Prisma.UserUncheckedUpdateWithoutBroadcastReceiptsInput>
+}
+
+export type UserCreateNestedOneWithoutNotificationsInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutNotificationsInput, Prisma.UserUncheckedCreateWithoutNotificationsInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutNotificationsInput
+  connect?: Prisma.UserWhereUniqueInput
+}
+
+export type UserUpdateOneRequiredWithoutNotificationsNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutNotificationsInput, Prisma.UserUncheckedCreateWithoutNotificationsInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutNotificationsInput
+  upsert?: Prisma.UserUpsertWithoutNotificationsInput
+  connect?: Prisma.UserWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutNotificationsInput, Prisma.UserUpdateWithoutNotificationsInput>, Prisma.UserUncheckedUpdateWithoutNotificationsInput>
 }
 
 export type UserCreateNestedOneWithoutAddressesInput = {
@@ -608,6 +683,20 @@ export type UserUpdateOneRequiredWithoutOrdersNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutOrdersInput, Prisma.UserUpdateWithoutOrdersInput>, Prisma.UserUncheckedUpdateWithoutOrdersInput>
 }
 
+export type UserCreateNestedOneWithoutOrderResolutionsInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutOrderResolutionsInput, Prisma.UserUncheckedCreateWithoutOrderResolutionsInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutOrderResolutionsInput
+  connect?: Prisma.UserWhereUniqueInput
+}
+
+export type UserUpdateOneRequiredWithoutOrderResolutionsNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutOrderResolutionsInput, Prisma.UserUncheckedCreateWithoutOrderResolutionsInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutOrderResolutionsInput
+  upsert?: Prisma.UserUpsertWithoutOrderResolutionsInput
+  connect?: Prisma.UserWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutOrderResolutionsInput, Prisma.UserUpdateWithoutOrderResolutionsInput>, Prisma.UserUncheckedUpdateWithoutOrderResolutionsInput>
+}
+
 export type UserCreateNestedOneWithoutEventRegsInput = {
   create?: Prisma.XOR<Prisma.UserCreateWithoutEventRegsInput, Prisma.UserUncheckedCreateWithoutEventRegsInput>
   connectOrCreate?: Prisma.UserCreateOrConnectWithoutEventRegsInput
@@ -652,6 +741,7 @@ export type UserCreateWithoutOtpCodesInput = {
   childAge?: string | null
   emailOptIn?: boolean
   role?: $Enums.Role
+  notificationsReadBefore?: Date | string | null
   createdAt?: Date | string
   addresses?: Prisma.AddressCreateNestedManyWithoutUserInput
   orders?: Prisma.OrderCreateNestedManyWithoutUserInput
@@ -659,6 +749,9 @@ export type UserCreateWithoutOtpCodesInput = {
   bookRequests?: Prisma.BookRequestCreateNestedManyWithoutUserInput
   cartItems?: Prisma.CartItemCreateNestedManyWithoutUserInput
   wishlists?: Prisma.WishlistCreateNestedManyWithoutUserInput
+  notifications?: Prisma.UserNotificationCreateNestedManyWithoutUserInput
+  broadcastReceipts?: Prisma.NotificationBroadcastReceiptCreateNestedManyWithoutUserInput
+  orderResolutions?: Prisma.OrderResolutionCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutOtpCodesInput = {
@@ -673,6 +766,7 @@ export type UserUncheckedCreateWithoutOtpCodesInput = {
   childAge?: string | null
   emailOptIn?: boolean
   role?: $Enums.Role
+  notificationsReadBefore?: Date | string | null
   createdAt?: Date | string
   addresses?: Prisma.AddressUncheckedCreateNestedManyWithoutUserInput
   orders?: Prisma.OrderUncheckedCreateNestedManyWithoutUserInput
@@ -680,6 +774,9 @@ export type UserUncheckedCreateWithoutOtpCodesInput = {
   bookRequests?: Prisma.BookRequestUncheckedCreateNestedManyWithoutUserInput
   cartItems?: Prisma.CartItemUncheckedCreateNestedManyWithoutUserInput
   wishlists?: Prisma.WishlistUncheckedCreateNestedManyWithoutUserInput
+  notifications?: Prisma.UserNotificationUncheckedCreateNestedManyWithoutUserInput
+  broadcastReceipts?: Prisma.NotificationBroadcastReceiptUncheckedCreateNestedManyWithoutUserInput
+  orderResolutions?: Prisma.OrderResolutionUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutOtpCodesInput = {
@@ -710,6 +807,7 @@ export type UserUpdateWithoutOtpCodesInput = {
   childAge?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
+  notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   addresses?: Prisma.AddressUpdateManyWithoutUserNestedInput
   orders?: Prisma.OrderUpdateManyWithoutUserNestedInput
@@ -717,6 +815,9 @@ export type UserUpdateWithoutOtpCodesInput = {
   bookRequests?: Prisma.BookRequestUpdateManyWithoutUserNestedInput
   cartItems?: Prisma.CartItemUpdateManyWithoutUserNestedInput
   wishlists?: Prisma.WishlistUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.UserNotificationUpdateManyWithoutUserNestedInput
+  broadcastReceipts?: Prisma.NotificationBroadcastReceiptUpdateManyWithoutUserNestedInput
+  orderResolutions?: Prisma.OrderResolutionUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutOtpCodesInput = {
@@ -731,6 +832,7 @@ export type UserUncheckedUpdateWithoutOtpCodesInput = {
   childAge?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
+  notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   addresses?: Prisma.AddressUncheckedUpdateManyWithoutUserNestedInput
   orders?: Prisma.OrderUncheckedUpdateManyWithoutUserNestedInput
@@ -738,6 +840,241 @@ export type UserUncheckedUpdateWithoutOtpCodesInput = {
   bookRequests?: Prisma.BookRequestUncheckedUpdateManyWithoutUserNestedInput
   cartItems?: Prisma.CartItemUncheckedUpdateManyWithoutUserNestedInput
   wishlists?: Prisma.WishlistUncheckedUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.UserNotificationUncheckedUpdateManyWithoutUserNestedInput
+  broadcastReceipts?: Prisma.NotificationBroadcastReceiptUncheckedUpdateManyWithoutUserNestedInput
+  orderResolutions?: Prisma.OrderResolutionUncheckedUpdateManyWithoutUserNestedInput
+}
+
+export type UserCreateWithoutBroadcastReceiptsInput = {
+  id?: string
+  email: string
+  passwordHash: string
+  name: string
+  avatarUrl?: string | null
+  phone?: string | null
+  parentName?: string | null
+  childName?: string | null
+  childAge?: string | null
+  emailOptIn?: boolean
+  role?: $Enums.Role
+  notificationsReadBefore?: Date | string | null
+  createdAt?: Date | string
+  addresses?: Prisma.AddressCreateNestedManyWithoutUserInput
+  orders?: Prisma.OrderCreateNestedManyWithoutUserInput
+  eventRegs?: Prisma.EventRegistrationCreateNestedManyWithoutUserInput
+  bookRequests?: Prisma.BookRequestCreateNestedManyWithoutUserInput
+  cartItems?: Prisma.CartItemCreateNestedManyWithoutUserInput
+  wishlists?: Prisma.WishlistCreateNestedManyWithoutUserInput
+  otpCodes?: Prisma.OtpCodeCreateNestedManyWithoutUserInput
+  notifications?: Prisma.UserNotificationCreateNestedManyWithoutUserInput
+  orderResolutions?: Prisma.OrderResolutionCreateNestedManyWithoutUserInput
+}
+
+export type UserUncheckedCreateWithoutBroadcastReceiptsInput = {
+  id?: string
+  email: string
+  passwordHash: string
+  name: string
+  avatarUrl?: string | null
+  phone?: string | null
+  parentName?: string | null
+  childName?: string | null
+  childAge?: string | null
+  emailOptIn?: boolean
+  role?: $Enums.Role
+  notificationsReadBefore?: Date | string | null
+  createdAt?: Date | string
+  addresses?: Prisma.AddressUncheckedCreateNestedManyWithoutUserInput
+  orders?: Prisma.OrderUncheckedCreateNestedManyWithoutUserInput
+  eventRegs?: Prisma.EventRegistrationUncheckedCreateNestedManyWithoutUserInput
+  bookRequests?: Prisma.BookRequestUncheckedCreateNestedManyWithoutUserInput
+  cartItems?: Prisma.CartItemUncheckedCreateNestedManyWithoutUserInput
+  wishlists?: Prisma.WishlistUncheckedCreateNestedManyWithoutUserInput
+  otpCodes?: Prisma.OtpCodeUncheckedCreateNestedManyWithoutUserInput
+  notifications?: Prisma.UserNotificationUncheckedCreateNestedManyWithoutUserInput
+  orderResolutions?: Prisma.OrderResolutionUncheckedCreateNestedManyWithoutUserInput
+}
+
+export type UserCreateOrConnectWithoutBroadcastReceiptsInput = {
+  where: Prisma.UserWhereUniqueInput
+  create: Prisma.XOR<Prisma.UserCreateWithoutBroadcastReceiptsInput, Prisma.UserUncheckedCreateWithoutBroadcastReceiptsInput>
+}
+
+export type UserUpsertWithoutBroadcastReceiptsInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutBroadcastReceiptsInput, Prisma.UserUncheckedUpdateWithoutBroadcastReceiptsInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutBroadcastReceiptsInput, Prisma.UserUncheckedCreateWithoutBroadcastReceiptsInput>
+  where?: Prisma.UserWhereInput
+}
+
+export type UserUpdateToOneWithWhereWithoutBroadcastReceiptsInput = {
+  where?: Prisma.UserWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutBroadcastReceiptsInput, Prisma.UserUncheckedUpdateWithoutBroadcastReceiptsInput>
+}
+
+export type UserUpdateWithoutBroadcastReceiptsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  passwordHash?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  avatarUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  parentName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  childName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  childAge?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
+  notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  addresses?: Prisma.AddressUpdateManyWithoutUserNestedInput
+  orders?: Prisma.OrderUpdateManyWithoutUserNestedInput
+  eventRegs?: Prisma.EventRegistrationUpdateManyWithoutUserNestedInput
+  bookRequests?: Prisma.BookRequestUpdateManyWithoutUserNestedInput
+  cartItems?: Prisma.CartItemUpdateManyWithoutUserNestedInput
+  wishlists?: Prisma.WishlistUpdateManyWithoutUserNestedInput
+  otpCodes?: Prisma.OtpCodeUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.UserNotificationUpdateManyWithoutUserNestedInput
+  orderResolutions?: Prisma.OrderResolutionUpdateManyWithoutUserNestedInput
+}
+
+export type UserUncheckedUpdateWithoutBroadcastReceiptsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  passwordHash?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  avatarUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  parentName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  childName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  childAge?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
+  notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  addresses?: Prisma.AddressUncheckedUpdateManyWithoutUserNestedInput
+  orders?: Prisma.OrderUncheckedUpdateManyWithoutUserNestedInput
+  eventRegs?: Prisma.EventRegistrationUncheckedUpdateManyWithoutUserNestedInput
+  bookRequests?: Prisma.BookRequestUncheckedUpdateManyWithoutUserNestedInput
+  cartItems?: Prisma.CartItemUncheckedUpdateManyWithoutUserNestedInput
+  wishlists?: Prisma.WishlistUncheckedUpdateManyWithoutUserNestedInput
+  otpCodes?: Prisma.OtpCodeUncheckedUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.UserNotificationUncheckedUpdateManyWithoutUserNestedInput
+  orderResolutions?: Prisma.OrderResolutionUncheckedUpdateManyWithoutUserNestedInput
+}
+
+export type UserCreateWithoutNotificationsInput = {
+  id?: string
+  email: string
+  passwordHash: string
+  name: string
+  avatarUrl?: string | null
+  phone?: string | null
+  parentName?: string | null
+  childName?: string | null
+  childAge?: string | null
+  emailOptIn?: boolean
+  role?: $Enums.Role
+  notificationsReadBefore?: Date | string | null
+  createdAt?: Date | string
+  addresses?: Prisma.AddressCreateNestedManyWithoutUserInput
+  orders?: Prisma.OrderCreateNestedManyWithoutUserInput
+  eventRegs?: Prisma.EventRegistrationCreateNestedManyWithoutUserInput
+  bookRequests?: Prisma.BookRequestCreateNestedManyWithoutUserInput
+  cartItems?: Prisma.CartItemCreateNestedManyWithoutUserInput
+  wishlists?: Prisma.WishlistCreateNestedManyWithoutUserInput
+  otpCodes?: Prisma.OtpCodeCreateNestedManyWithoutUserInput
+  broadcastReceipts?: Prisma.NotificationBroadcastReceiptCreateNestedManyWithoutUserInput
+  orderResolutions?: Prisma.OrderResolutionCreateNestedManyWithoutUserInput
+}
+
+export type UserUncheckedCreateWithoutNotificationsInput = {
+  id?: string
+  email: string
+  passwordHash: string
+  name: string
+  avatarUrl?: string | null
+  phone?: string | null
+  parentName?: string | null
+  childName?: string | null
+  childAge?: string | null
+  emailOptIn?: boolean
+  role?: $Enums.Role
+  notificationsReadBefore?: Date | string | null
+  createdAt?: Date | string
+  addresses?: Prisma.AddressUncheckedCreateNestedManyWithoutUserInput
+  orders?: Prisma.OrderUncheckedCreateNestedManyWithoutUserInput
+  eventRegs?: Prisma.EventRegistrationUncheckedCreateNestedManyWithoutUserInput
+  bookRequests?: Prisma.BookRequestUncheckedCreateNestedManyWithoutUserInput
+  cartItems?: Prisma.CartItemUncheckedCreateNestedManyWithoutUserInput
+  wishlists?: Prisma.WishlistUncheckedCreateNestedManyWithoutUserInput
+  otpCodes?: Prisma.OtpCodeUncheckedCreateNestedManyWithoutUserInput
+  broadcastReceipts?: Prisma.NotificationBroadcastReceiptUncheckedCreateNestedManyWithoutUserInput
+  orderResolutions?: Prisma.OrderResolutionUncheckedCreateNestedManyWithoutUserInput
+}
+
+export type UserCreateOrConnectWithoutNotificationsInput = {
+  where: Prisma.UserWhereUniqueInput
+  create: Prisma.XOR<Prisma.UserCreateWithoutNotificationsInput, Prisma.UserUncheckedCreateWithoutNotificationsInput>
+}
+
+export type UserUpsertWithoutNotificationsInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutNotificationsInput, Prisma.UserUncheckedUpdateWithoutNotificationsInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutNotificationsInput, Prisma.UserUncheckedCreateWithoutNotificationsInput>
+  where?: Prisma.UserWhereInput
+}
+
+export type UserUpdateToOneWithWhereWithoutNotificationsInput = {
+  where?: Prisma.UserWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutNotificationsInput, Prisma.UserUncheckedUpdateWithoutNotificationsInput>
+}
+
+export type UserUpdateWithoutNotificationsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  passwordHash?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  avatarUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  parentName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  childName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  childAge?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
+  notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  addresses?: Prisma.AddressUpdateManyWithoutUserNestedInput
+  orders?: Prisma.OrderUpdateManyWithoutUserNestedInput
+  eventRegs?: Prisma.EventRegistrationUpdateManyWithoutUserNestedInput
+  bookRequests?: Prisma.BookRequestUpdateManyWithoutUserNestedInput
+  cartItems?: Prisma.CartItemUpdateManyWithoutUserNestedInput
+  wishlists?: Prisma.WishlistUpdateManyWithoutUserNestedInput
+  otpCodes?: Prisma.OtpCodeUpdateManyWithoutUserNestedInput
+  broadcastReceipts?: Prisma.NotificationBroadcastReceiptUpdateManyWithoutUserNestedInput
+  orderResolutions?: Prisma.OrderResolutionUpdateManyWithoutUserNestedInput
+}
+
+export type UserUncheckedUpdateWithoutNotificationsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  passwordHash?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  avatarUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  parentName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  childName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  childAge?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
+  notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  addresses?: Prisma.AddressUncheckedUpdateManyWithoutUserNestedInput
+  orders?: Prisma.OrderUncheckedUpdateManyWithoutUserNestedInput
+  eventRegs?: Prisma.EventRegistrationUncheckedUpdateManyWithoutUserNestedInput
+  bookRequests?: Prisma.BookRequestUncheckedUpdateManyWithoutUserNestedInput
+  cartItems?: Prisma.CartItemUncheckedUpdateManyWithoutUserNestedInput
+  wishlists?: Prisma.WishlistUncheckedUpdateManyWithoutUserNestedInput
+  otpCodes?: Prisma.OtpCodeUncheckedUpdateManyWithoutUserNestedInput
+  broadcastReceipts?: Prisma.NotificationBroadcastReceiptUncheckedUpdateManyWithoutUserNestedInput
+  orderResolutions?: Prisma.OrderResolutionUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateWithoutAddressesInput = {
@@ -752,6 +1089,7 @@ export type UserCreateWithoutAddressesInput = {
   childAge?: string | null
   emailOptIn?: boolean
   role?: $Enums.Role
+  notificationsReadBefore?: Date | string | null
   createdAt?: Date | string
   orders?: Prisma.OrderCreateNestedManyWithoutUserInput
   eventRegs?: Prisma.EventRegistrationCreateNestedManyWithoutUserInput
@@ -759,6 +1097,9 @@ export type UserCreateWithoutAddressesInput = {
   cartItems?: Prisma.CartItemCreateNestedManyWithoutUserInput
   wishlists?: Prisma.WishlistCreateNestedManyWithoutUserInput
   otpCodes?: Prisma.OtpCodeCreateNestedManyWithoutUserInput
+  notifications?: Prisma.UserNotificationCreateNestedManyWithoutUserInput
+  broadcastReceipts?: Prisma.NotificationBroadcastReceiptCreateNestedManyWithoutUserInput
+  orderResolutions?: Prisma.OrderResolutionCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutAddressesInput = {
@@ -773,6 +1114,7 @@ export type UserUncheckedCreateWithoutAddressesInput = {
   childAge?: string | null
   emailOptIn?: boolean
   role?: $Enums.Role
+  notificationsReadBefore?: Date | string | null
   createdAt?: Date | string
   orders?: Prisma.OrderUncheckedCreateNestedManyWithoutUserInput
   eventRegs?: Prisma.EventRegistrationUncheckedCreateNestedManyWithoutUserInput
@@ -780,6 +1122,9 @@ export type UserUncheckedCreateWithoutAddressesInput = {
   cartItems?: Prisma.CartItemUncheckedCreateNestedManyWithoutUserInput
   wishlists?: Prisma.WishlistUncheckedCreateNestedManyWithoutUserInput
   otpCodes?: Prisma.OtpCodeUncheckedCreateNestedManyWithoutUserInput
+  notifications?: Prisma.UserNotificationUncheckedCreateNestedManyWithoutUserInput
+  broadcastReceipts?: Prisma.NotificationBroadcastReceiptUncheckedCreateNestedManyWithoutUserInput
+  orderResolutions?: Prisma.OrderResolutionUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutAddressesInput = {
@@ -810,6 +1155,7 @@ export type UserUpdateWithoutAddressesInput = {
   childAge?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
+  notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   orders?: Prisma.OrderUpdateManyWithoutUserNestedInput
   eventRegs?: Prisma.EventRegistrationUpdateManyWithoutUserNestedInput
@@ -817,6 +1163,9 @@ export type UserUpdateWithoutAddressesInput = {
   cartItems?: Prisma.CartItemUpdateManyWithoutUserNestedInput
   wishlists?: Prisma.WishlistUpdateManyWithoutUserNestedInput
   otpCodes?: Prisma.OtpCodeUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.UserNotificationUpdateManyWithoutUserNestedInput
+  broadcastReceipts?: Prisma.NotificationBroadcastReceiptUpdateManyWithoutUserNestedInput
+  orderResolutions?: Prisma.OrderResolutionUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutAddressesInput = {
@@ -831,6 +1180,7 @@ export type UserUncheckedUpdateWithoutAddressesInput = {
   childAge?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
+  notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   orders?: Prisma.OrderUncheckedUpdateManyWithoutUserNestedInput
   eventRegs?: Prisma.EventRegistrationUncheckedUpdateManyWithoutUserNestedInput
@@ -838,6 +1188,9 @@ export type UserUncheckedUpdateWithoutAddressesInput = {
   cartItems?: Prisma.CartItemUncheckedUpdateManyWithoutUserNestedInput
   wishlists?: Prisma.WishlistUncheckedUpdateManyWithoutUserNestedInput
   otpCodes?: Prisma.OtpCodeUncheckedUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.UserNotificationUncheckedUpdateManyWithoutUserNestedInput
+  broadcastReceipts?: Prisma.NotificationBroadcastReceiptUncheckedUpdateManyWithoutUserNestedInput
+  orderResolutions?: Prisma.OrderResolutionUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateWithoutCartItemsInput = {
@@ -852,6 +1205,7 @@ export type UserCreateWithoutCartItemsInput = {
   childAge?: string | null
   emailOptIn?: boolean
   role?: $Enums.Role
+  notificationsReadBefore?: Date | string | null
   createdAt?: Date | string
   addresses?: Prisma.AddressCreateNestedManyWithoutUserInput
   orders?: Prisma.OrderCreateNestedManyWithoutUserInput
@@ -859,6 +1213,9 @@ export type UserCreateWithoutCartItemsInput = {
   bookRequests?: Prisma.BookRequestCreateNestedManyWithoutUserInput
   wishlists?: Prisma.WishlistCreateNestedManyWithoutUserInput
   otpCodes?: Prisma.OtpCodeCreateNestedManyWithoutUserInput
+  notifications?: Prisma.UserNotificationCreateNestedManyWithoutUserInput
+  broadcastReceipts?: Prisma.NotificationBroadcastReceiptCreateNestedManyWithoutUserInput
+  orderResolutions?: Prisma.OrderResolutionCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutCartItemsInput = {
@@ -873,6 +1230,7 @@ export type UserUncheckedCreateWithoutCartItemsInput = {
   childAge?: string | null
   emailOptIn?: boolean
   role?: $Enums.Role
+  notificationsReadBefore?: Date | string | null
   createdAt?: Date | string
   addresses?: Prisma.AddressUncheckedCreateNestedManyWithoutUserInput
   orders?: Prisma.OrderUncheckedCreateNestedManyWithoutUserInput
@@ -880,6 +1238,9 @@ export type UserUncheckedCreateWithoutCartItemsInput = {
   bookRequests?: Prisma.BookRequestUncheckedCreateNestedManyWithoutUserInput
   wishlists?: Prisma.WishlistUncheckedCreateNestedManyWithoutUserInput
   otpCodes?: Prisma.OtpCodeUncheckedCreateNestedManyWithoutUserInput
+  notifications?: Prisma.UserNotificationUncheckedCreateNestedManyWithoutUserInput
+  broadcastReceipts?: Prisma.NotificationBroadcastReceiptUncheckedCreateNestedManyWithoutUserInput
+  orderResolutions?: Prisma.OrderResolutionUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutCartItemsInput = {
@@ -910,6 +1271,7 @@ export type UserUpdateWithoutCartItemsInput = {
   childAge?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
+  notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   addresses?: Prisma.AddressUpdateManyWithoutUserNestedInput
   orders?: Prisma.OrderUpdateManyWithoutUserNestedInput
@@ -917,6 +1279,9 @@ export type UserUpdateWithoutCartItemsInput = {
   bookRequests?: Prisma.BookRequestUpdateManyWithoutUserNestedInput
   wishlists?: Prisma.WishlistUpdateManyWithoutUserNestedInput
   otpCodes?: Prisma.OtpCodeUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.UserNotificationUpdateManyWithoutUserNestedInput
+  broadcastReceipts?: Prisma.NotificationBroadcastReceiptUpdateManyWithoutUserNestedInput
+  orderResolutions?: Prisma.OrderResolutionUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutCartItemsInput = {
@@ -931,6 +1296,7 @@ export type UserUncheckedUpdateWithoutCartItemsInput = {
   childAge?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
+  notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   addresses?: Prisma.AddressUncheckedUpdateManyWithoutUserNestedInput
   orders?: Prisma.OrderUncheckedUpdateManyWithoutUserNestedInput
@@ -938,6 +1304,9 @@ export type UserUncheckedUpdateWithoutCartItemsInput = {
   bookRequests?: Prisma.BookRequestUncheckedUpdateManyWithoutUserNestedInput
   wishlists?: Prisma.WishlistUncheckedUpdateManyWithoutUserNestedInput
   otpCodes?: Prisma.OtpCodeUncheckedUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.UserNotificationUncheckedUpdateManyWithoutUserNestedInput
+  broadcastReceipts?: Prisma.NotificationBroadcastReceiptUncheckedUpdateManyWithoutUserNestedInput
+  orderResolutions?: Prisma.OrderResolutionUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateWithoutWishlistsInput = {
@@ -952,6 +1321,7 @@ export type UserCreateWithoutWishlistsInput = {
   childAge?: string | null
   emailOptIn?: boolean
   role?: $Enums.Role
+  notificationsReadBefore?: Date | string | null
   createdAt?: Date | string
   addresses?: Prisma.AddressCreateNestedManyWithoutUserInput
   orders?: Prisma.OrderCreateNestedManyWithoutUserInput
@@ -959,6 +1329,9 @@ export type UserCreateWithoutWishlistsInput = {
   bookRequests?: Prisma.BookRequestCreateNestedManyWithoutUserInput
   cartItems?: Prisma.CartItemCreateNestedManyWithoutUserInput
   otpCodes?: Prisma.OtpCodeCreateNestedManyWithoutUserInput
+  notifications?: Prisma.UserNotificationCreateNestedManyWithoutUserInput
+  broadcastReceipts?: Prisma.NotificationBroadcastReceiptCreateNestedManyWithoutUserInput
+  orderResolutions?: Prisma.OrderResolutionCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutWishlistsInput = {
@@ -973,6 +1346,7 @@ export type UserUncheckedCreateWithoutWishlistsInput = {
   childAge?: string | null
   emailOptIn?: boolean
   role?: $Enums.Role
+  notificationsReadBefore?: Date | string | null
   createdAt?: Date | string
   addresses?: Prisma.AddressUncheckedCreateNestedManyWithoutUserInput
   orders?: Prisma.OrderUncheckedCreateNestedManyWithoutUserInput
@@ -980,6 +1354,9 @@ export type UserUncheckedCreateWithoutWishlistsInput = {
   bookRequests?: Prisma.BookRequestUncheckedCreateNestedManyWithoutUserInput
   cartItems?: Prisma.CartItemUncheckedCreateNestedManyWithoutUserInput
   otpCodes?: Prisma.OtpCodeUncheckedCreateNestedManyWithoutUserInput
+  notifications?: Prisma.UserNotificationUncheckedCreateNestedManyWithoutUserInput
+  broadcastReceipts?: Prisma.NotificationBroadcastReceiptUncheckedCreateNestedManyWithoutUserInput
+  orderResolutions?: Prisma.OrderResolutionUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutWishlistsInput = {
@@ -1010,6 +1387,7 @@ export type UserUpdateWithoutWishlistsInput = {
   childAge?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
+  notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   addresses?: Prisma.AddressUpdateManyWithoutUserNestedInput
   orders?: Prisma.OrderUpdateManyWithoutUserNestedInput
@@ -1017,6 +1395,9 @@ export type UserUpdateWithoutWishlistsInput = {
   bookRequests?: Prisma.BookRequestUpdateManyWithoutUserNestedInput
   cartItems?: Prisma.CartItemUpdateManyWithoutUserNestedInput
   otpCodes?: Prisma.OtpCodeUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.UserNotificationUpdateManyWithoutUserNestedInput
+  broadcastReceipts?: Prisma.NotificationBroadcastReceiptUpdateManyWithoutUserNestedInput
+  orderResolutions?: Prisma.OrderResolutionUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutWishlistsInput = {
@@ -1031,6 +1412,7 @@ export type UserUncheckedUpdateWithoutWishlistsInput = {
   childAge?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
+  notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   addresses?: Prisma.AddressUncheckedUpdateManyWithoutUserNestedInput
   orders?: Prisma.OrderUncheckedUpdateManyWithoutUserNestedInput
@@ -1038,6 +1420,9 @@ export type UserUncheckedUpdateWithoutWishlistsInput = {
   bookRequests?: Prisma.BookRequestUncheckedUpdateManyWithoutUserNestedInput
   cartItems?: Prisma.CartItemUncheckedUpdateManyWithoutUserNestedInput
   otpCodes?: Prisma.OtpCodeUncheckedUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.UserNotificationUncheckedUpdateManyWithoutUserNestedInput
+  broadcastReceipts?: Prisma.NotificationBroadcastReceiptUncheckedUpdateManyWithoutUserNestedInput
+  orderResolutions?: Prisma.OrderResolutionUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateWithoutOrdersInput = {
@@ -1052,6 +1437,7 @@ export type UserCreateWithoutOrdersInput = {
   childAge?: string | null
   emailOptIn?: boolean
   role?: $Enums.Role
+  notificationsReadBefore?: Date | string | null
   createdAt?: Date | string
   addresses?: Prisma.AddressCreateNestedManyWithoutUserInput
   eventRegs?: Prisma.EventRegistrationCreateNestedManyWithoutUserInput
@@ -1059,6 +1445,9 @@ export type UserCreateWithoutOrdersInput = {
   cartItems?: Prisma.CartItemCreateNestedManyWithoutUserInput
   wishlists?: Prisma.WishlistCreateNestedManyWithoutUserInput
   otpCodes?: Prisma.OtpCodeCreateNestedManyWithoutUserInput
+  notifications?: Prisma.UserNotificationCreateNestedManyWithoutUserInput
+  broadcastReceipts?: Prisma.NotificationBroadcastReceiptCreateNestedManyWithoutUserInput
+  orderResolutions?: Prisma.OrderResolutionCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutOrdersInput = {
@@ -1073,6 +1462,7 @@ export type UserUncheckedCreateWithoutOrdersInput = {
   childAge?: string | null
   emailOptIn?: boolean
   role?: $Enums.Role
+  notificationsReadBefore?: Date | string | null
   createdAt?: Date | string
   addresses?: Prisma.AddressUncheckedCreateNestedManyWithoutUserInput
   eventRegs?: Prisma.EventRegistrationUncheckedCreateNestedManyWithoutUserInput
@@ -1080,6 +1470,9 @@ export type UserUncheckedCreateWithoutOrdersInput = {
   cartItems?: Prisma.CartItemUncheckedCreateNestedManyWithoutUserInput
   wishlists?: Prisma.WishlistUncheckedCreateNestedManyWithoutUserInput
   otpCodes?: Prisma.OtpCodeUncheckedCreateNestedManyWithoutUserInput
+  notifications?: Prisma.UserNotificationUncheckedCreateNestedManyWithoutUserInput
+  broadcastReceipts?: Prisma.NotificationBroadcastReceiptUncheckedCreateNestedManyWithoutUserInput
+  orderResolutions?: Prisma.OrderResolutionUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutOrdersInput = {
@@ -1110,6 +1503,7 @@ export type UserUpdateWithoutOrdersInput = {
   childAge?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
+  notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   addresses?: Prisma.AddressUpdateManyWithoutUserNestedInput
   eventRegs?: Prisma.EventRegistrationUpdateManyWithoutUserNestedInput
@@ -1117,6 +1511,9 @@ export type UserUpdateWithoutOrdersInput = {
   cartItems?: Prisma.CartItemUpdateManyWithoutUserNestedInput
   wishlists?: Prisma.WishlistUpdateManyWithoutUserNestedInput
   otpCodes?: Prisma.OtpCodeUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.UserNotificationUpdateManyWithoutUserNestedInput
+  broadcastReceipts?: Prisma.NotificationBroadcastReceiptUpdateManyWithoutUserNestedInput
+  orderResolutions?: Prisma.OrderResolutionUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutOrdersInput = {
@@ -1131,6 +1528,7 @@ export type UserUncheckedUpdateWithoutOrdersInput = {
   childAge?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
+  notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   addresses?: Prisma.AddressUncheckedUpdateManyWithoutUserNestedInput
   eventRegs?: Prisma.EventRegistrationUncheckedUpdateManyWithoutUserNestedInput
@@ -1138,6 +1536,125 @@ export type UserUncheckedUpdateWithoutOrdersInput = {
   cartItems?: Prisma.CartItemUncheckedUpdateManyWithoutUserNestedInput
   wishlists?: Prisma.WishlistUncheckedUpdateManyWithoutUserNestedInput
   otpCodes?: Prisma.OtpCodeUncheckedUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.UserNotificationUncheckedUpdateManyWithoutUserNestedInput
+  broadcastReceipts?: Prisma.NotificationBroadcastReceiptUncheckedUpdateManyWithoutUserNestedInput
+  orderResolutions?: Prisma.OrderResolutionUncheckedUpdateManyWithoutUserNestedInput
+}
+
+export type UserCreateWithoutOrderResolutionsInput = {
+  id?: string
+  email: string
+  passwordHash: string
+  name: string
+  avatarUrl?: string | null
+  phone?: string | null
+  parentName?: string | null
+  childName?: string | null
+  childAge?: string | null
+  emailOptIn?: boolean
+  role?: $Enums.Role
+  notificationsReadBefore?: Date | string | null
+  createdAt?: Date | string
+  addresses?: Prisma.AddressCreateNestedManyWithoutUserInput
+  orders?: Prisma.OrderCreateNestedManyWithoutUserInput
+  eventRegs?: Prisma.EventRegistrationCreateNestedManyWithoutUserInput
+  bookRequests?: Prisma.BookRequestCreateNestedManyWithoutUserInput
+  cartItems?: Prisma.CartItemCreateNestedManyWithoutUserInput
+  wishlists?: Prisma.WishlistCreateNestedManyWithoutUserInput
+  otpCodes?: Prisma.OtpCodeCreateNestedManyWithoutUserInput
+  notifications?: Prisma.UserNotificationCreateNestedManyWithoutUserInput
+  broadcastReceipts?: Prisma.NotificationBroadcastReceiptCreateNestedManyWithoutUserInput
+}
+
+export type UserUncheckedCreateWithoutOrderResolutionsInput = {
+  id?: string
+  email: string
+  passwordHash: string
+  name: string
+  avatarUrl?: string | null
+  phone?: string | null
+  parentName?: string | null
+  childName?: string | null
+  childAge?: string | null
+  emailOptIn?: boolean
+  role?: $Enums.Role
+  notificationsReadBefore?: Date | string | null
+  createdAt?: Date | string
+  addresses?: Prisma.AddressUncheckedCreateNestedManyWithoutUserInput
+  orders?: Prisma.OrderUncheckedCreateNestedManyWithoutUserInput
+  eventRegs?: Prisma.EventRegistrationUncheckedCreateNestedManyWithoutUserInput
+  bookRequests?: Prisma.BookRequestUncheckedCreateNestedManyWithoutUserInput
+  cartItems?: Prisma.CartItemUncheckedCreateNestedManyWithoutUserInput
+  wishlists?: Prisma.WishlistUncheckedCreateNestedManyWithoutUserInput
+  otpCodes?: Prisma.OtpCodeUncheckedCreateNestedManyWithoutUserInput
+  notifications?: Prisma.UserNotificationUncheckedCreateNestedManyWithoutUserInput
+  broadcastReceipts?: Prisma.NotificationBroadcastReceiptUncheckedCreateNestedManyWithoutUserInput
+}
+
+export type UserCreateOrConnectWithoutOrderResolutionsInput = {
+  where: Prisma.UserWhereUniqueInput
+  create: Prisma.XOR<Prisma.UserCreateWithoutOrderResolutionsInput, Prisma.UserUncheckedCreateWithoutOrderResolutionsInput>
+}
+
+export type UserUpsertWithoutOrderResolutionsInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutOrderResolutionsInput, Prisma.UserUncheckedUpdateWithoutOrderResolutionsInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutOrderResolutionsInput, Prisma.UserUncheckedCreateWithoutOrderResolutionsInput>
+  where?: Prisma.UserWhereInput
+}
+
+export type UserUpdateToOneWithWhereWithoutOrderResolutionsInput = {
+  where?: Prisma.UserWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutOrderResolutionsInput, Prisma.UserUncheckedUpdateWithoutOrderResolutionsInput>
+}
+
+export type UserUpdateWithoutOrderResolutionsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  passwordHash?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  avatarUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  parentName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  childName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  childAge?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
+  notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  addresses?: Prisma.AddressUpdateManyWithoutUserNestedInput
+  orders?: Prisma.OrderUpdateManyWithoutUserNestedInput
+  eventRegs?: Prisma.EventRegistrationUpdateManyWithoutUserNestedInput
+  bookRequests?: Prisma.BookRequestUpdateManyWithoutUserNestedInput
+  cartItems?: Prisma.CartItemUpdateManyWithoutUserNestedInput
+  wishlists?: Prisma.WishlistUpdateManyWithoutUserNestedInput
+  otpCodes?: Prisma.OtpCodeUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.UserNotificationUpdateManyWithoutUserNestedInput
+  broadcastReceipts?: Prisma.NotificationBroadcastReceiptUpdateManyWithoutUserNestedInput
+}
+
+export type UserUncheckedUpdateWithoutOrderResolutionsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  passwordHash?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  avatarUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  parentName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  childName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  childAge?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
+  notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  addresses?: Prisma.AddressUncheckedUpdateManyWithoutUserNestedInput
+  orders?: Prisma.OrderUncheckedUpdateManyWithoutUserNestedInput
+  eventRegs?: Prisma.EventRegistrationUncheckedUpdateManyWithoutUserNestedInput
+  bookRequests?: Prisma.BookRequestUncheckedUpdateManyWithoutUserNestedInput
+  cartItems?: Prisma.CartItemUncheckedUpdateManyWithoutUserNestedInput
+  wishlists?: Prisma.WishlistUncheckedUpdateManyWithoutUserNestedInput
+  otpCodes?: Prisma.OtpCodeUncheckedUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.UserNotificationUncheckedUpdateManyWithoutUserNestedInput
+  broadcastReceipts?: Prisma.NotificationBroadcastReceiptUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateWithoutEventRegsInput = {
@@ -1152,6 +1669,7 @@ export type UserCreateWithoutEventRegsInput = {
   childAge?: string | null
   emailOptIn?: boolean
   role?: $Enums.Role
+  notificationsReadBefore?: Date | string | null
   createdAt?: Date | string
   addresses?: Prisma.AddressCreateNestedManyWithoutUserInput
   orders?: Prisma.OrderCreateNestedManyWithoutUserInput
@@ -1159,6 +1677,9 @@ export type UserCreateWithoutEventRegsInput = {
   cartItems?: Prisma.CartItemCreateNestedManyWithoutUserInput
   wishlists?: Prisma.WishlistCreateNestedManyWithoutUserInput
   otpCodes?: Prisma.OtpCodeCreateNestedManyWithoutUserInput
+  notifications?: Prisma.UserNotificationCreateNestedManyWithoutUserInput
+  broadcastReceipts?: Prisma.NotificationBroadcastReceiptCreateNestedManyWithoutUserInput
+  orderResolutions?: Prisma.OrderResolutionCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutEventRegsInput = {
@@ -1173,6 +1694,7 @@ export type UserUncheckedCreateWithoutEventRegsInput = {
   childAge?: string | null
   emailOptIn?: boolean
   role?: $Enums.Role
+  notificationsReadBefore?: Date | string | null
   createdAt?: Date | string
   addresses?: Prisma.AddressUncheckedCreateNestedManyWithoutUserInput
   orders?: Prisma.OrderUncheckedCreateNestedManyWithoutUserInput
@@ -1180,6 +1702,9 @@ export type UserUncheckedCreateWithoutEventRegsInput = {
   cartItems?: Prisma.CartItemUncheckedCreateNestedManyWithoutUserInput
   wishlists?: Prisma.WishlistUncheckedCreateNestedManyWithoutUserInput
   otpCodes?: Prisma.OtpCodeUncheckedCreateNestedManyWithoutUserInput
+  notifications?: Prisma.UserNotificationUncheckedCreateNestedManyWithoutUserInput
+  broadcastReceipts?: Prisma.NotificationBroadcastReceiptUncheckedCreateNestedManyWithoutUserInput
+  orderResolutions?: Prisma.OrderResolutionUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutEventRegsInput = {
@@ -1210,6 +1735,7 @@ export type UserUpdateWithoutEventRegsInput = {
   childAge?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
+  notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   addresses?: Prisma.AddressUpdateManyWithoutUserNestedInput
   orders?: Prisma.OrderUpdateManyWithoutUserNestedInput
@@ -1217,6 +1743,9 @@ export type UserUpdateWithoutEventRegsInput = {
   cartItems?: Prisma.CartItemUpdateManyWithoutUserNestedInput
   wishlists?: Prisma.WishlistUpdateManyWithoutUserNestedInput
   otpCodes?: Prisma.OtpCodeUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.UserNotificationUpdateManyWithoutUserNestedInput
+  broadcastReceipts?: Prisma.NotificationBroadcastReceiptUpdateManyWithoutUserNestedInput
+  orderResolutions?: Prisma.OrderResolutionUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutEventRegsInput = {
@@ -1231,6 +1760,7 @@ export type UserUncheckedUpdateWithoutEventRegsInput = {
   childAge?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
+  notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   addresses?: Prisma.AddressUncheckedUpdateManyWithoutUserNestedInput
   orders?: Prisma.OrderUncheckedUpdateManyWithoutUserNestedInput
@@ -1238,6 +1768,9 @@ export type UserUncheckedUpdateWithoutEventRegsInput = {
   cartItems?: Prisma.CartItemUncheckedUpdateManyWithoutUserNestedInput
   wishlists?: Prisma.WishlistUncheckedUpdateManyWithoutUserNestedInput
   otpCodes?: Prisma.OtpCodeUncheckedUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.UserNotificationUncheckedUpdateManyWithoutUserNestedInput
+  broadcastReceipts?: Prisma.NotificationBroadcastReceiptUncheckedUpdateManyWithoutUserNestedInput
+  orderResolutions?: Prisma.OrderResolutionUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateWithoutBookRequestsInput = {
@@ -1252,6 +1785,7 @@ export type UserCreateWithoutBookRequestsInput = {
   childAge?: string | null
   emailOptIn?: boolean
   role?: $Enums.Role
+  notificationsReadBefore?: Date | string | null
   createdAt?: Date | string
   addresses?: Prisma.AddressCreateNestedManyWithoutUserInput
   orders?: Prisma.OrderCreateNestedManyWithoutUserInput
@@ -1259,6 +1793,9 @@ export type UserCreateWithoutBookRequestsInput = {
   cartItems?: Prisma.CartItemCreateNestedManyWithoutUserInput
   wishlists?: Prisma.WishlistCreateNestedManyWithoutUserInput
   otpCodes?: Prisma.OtpCodeCreateNestedManyWithoutUserInput
+  notifications?: Prisma.UserNotificationCreateNestedManyWithoutUserInput
+  broadcastReceipts?: Prisma.NotificationBroadcastReceiptCreateNestedManyWithoutUserInput
+  orderResolutions?: Prisma.OrderResolutionCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutBookRequestsInput = {
@@ -1273,6 +1810,7 @@ export type UserUncheckedCreateWithoutBookRequestsInput = {
   childAge?: string | null
   emailOptIn?: boolean
   role?: $Enums.Role
+  notificationsReadBefore?: Date | string | null
   createdAt?: Date | string
   addresses?: Prisma.AddressUncheckedCreateNestedManyWithoutUserInput
   orders?: Prisma.OrderUncheckedCreateNestedManyWithoutUserInput
@@ -1280,6 +1818,9 @@ export type UserUncheckedCreateWithoutBookRequestsInput = {
   cartItems?: Prisma.CartItemUncheckedCreateNestedManyWithoutUserInput
   wishlists?: Prisma.WishlistUncheckedCreateNestedManyWithoutUserInput
   otpCodes?: Prisma.OtpCodeUncheckedCreateNestedManyWithoutUserInput
+  notifications?: Prisma.UserNotificationUncheckedCreateNestedManyWithoutUserInput
+  broadcastReceipts?: Prisma.NotificationBroadcastReceiptUncheckedCreateNestedManyWithoutUserInput
+  orderResolutions?: Prisma.OrderResolutionUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutBookRequestsInput = {
@@ -1310,6 +1851,7 @@ export type UserUpdateWithoutBookRequestsInput = {
   childAge?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
+  notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   addresses?: Prisma.AddressUpdateManyWithoutUserNestedInput
   orders?: Prisma.OrderUpdateManyWithoutUserNestedInput
@@ -1317,6 +1859,9 @@ export type UserUpdateWithoutBookRequestsInput = {
   cartItems?: Prisma.CartItemUpdateManyWithoutUserNestedInput
   wishlists?: Prisma.WishlistUpdateManyWithoutUserNestedInput
   otpCodes?: Prisma.OtpCodeUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.UserNotificationUpdateManyWithoutUserNestedInput
+  broadcastReceipts?: Prisma.NotificationBroadcastReceiptUpdateManyWithoutUserNestedInput
+  orderResolutions?: Prisma.OrderResolutionUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutBookRequestsInput = {
@@ -1331,6 +1876,7 @@ export type UserUncheckedUpdateWithoutBookRequestsInput = {
   childAge?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
+  notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   addresses?: Prisma.AddressUncheckedUpdateManyWithoutUserNestedInput
   orders?: Prisma.OrderUncheckedUpdateManyWithoutUserNestedInput
@@ -1338,6 +1884,9 @@ export type UserUncheckedUpdateWithoutBookRequestsInput = {
   cartItems?: Prisma.CartItemUncheckedUpdateManyWithoutUserNestedInput
   wishlists?: Prisma.WishlistUncheckedUpdateManyWithoutUserNestedInput
   otpCodes?: Prisma.OtpCodeUncheckedUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.UserNotificationUncheckedUpdateManyWithoutUserNestedInput
+  broadcastReceipts?: Prisma.NotificationBroadcastReceiptUncheckedUpdateManyWithoutUserNestedInput
+  orderResolutions?: Prisma.OrderResolutionUncheckedUpdateManyWithoutUserNestedInput
 }
 
 
@@ -1353,6 +1902,9 @@ export type UserCountOutputType = {
   cartItems: number
   wishlists: number
   otpCodes: number
+  notifications: number
+  broadcastReceipts: number
+  orderResolutions: number
 }
 
 export type UserCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -1363,6 +1915,9 @@ export type UserCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.I
   cartItems?: boolean | UserCountOutputTypeCountCartItemsArgs
   wishlists?: boolean | UserCountOutputTypeCountWishlistsArgs
   otpCodes?: boolean | UserCountOutputTypeCountOtpCodesArgs
+  notifications?: boolean | UserCountOutputTypeCountNotificationsArgs
+  broadcastReceipts?: boolean | UserCountOutputTypeCountBroadcastReceiptsArgs
+  orderResolutions?: boolean | UserCountOutputTypeCountOrderResolutionsArgs
 }
 
 /**
@@ -1424,6 +1979,27 @@ export type UserCountOutputTypeCountOtpCodesArgs<ExtArgs extends runtime.Types.E
   where?: Prisma.OtpCodeWhereInput
 }
 
+/**
+ * UserCountOutputType without action
+ */
+export type UserCountOutputTypeCountNotificationsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.UserNotificationWhereInput
+}
+
+/**
+ * UserCountOutputType without action
+ */
+export type UserCountOutputTypeCountBroadcastReceiptsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.NotificationBroadcastReceiptWhereInput
+}
+
+/**
+ * UserCountOutputType without action
+ */
+export type UserCountOutputTypeCountOrderResolutionsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.OrderResolutionWhereInput
+}
+
 
 export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -1437,6 +2013,7 @@ export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   childAge?: boolean
   emailOptIn?: boolean
   role?: boolean
+  notificationsReadBefore?: boolean
   createdAt?: boolean
   addresses?: boolean | Prisma.User$addressesArgs<ExtArgs>
   orders?: boolean | Prisma.User$ordersArgs<ExtArgs>
@@ -1445,6 +2022,9 @@ export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   cartItems?: boolean | Prisma.User$cartItemsArgs<ExtArgs>
   wishlists?: boolean | Prisma.User$wishlistsArgs<ExtArgs>
   otpCodes?: boolean | Prisma.User$otpCodesArgs<ExtArgs>
+  notifications?: boolean | Prisma.User$notificationsArgs<ExtArgs>
+  broadcastReceipts?: boolean | Prisma.User$broadcastReceiptsArgs<ExtArgs>
+  orderResolutions?: boolean | Prisma.User$orderResolutionsArgs<ExtArgs>
   _count?: boolean | Prisma.UserCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["user"]>
 
@@ -1460,6 +2040,7 @@ export type UserSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   childAge?: boolean
   emailOptIn?: boolean
   role?: boolean
+  notificationsReadBefore?: boolean
   createdAt?: boolean
 }, ExtArgs["result"]["user"]>
 
@@ -1475,6 +2056,7 @@ export type UserSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   childAge?: boolean
   emailOptIn?: boolean
   role?: boolean
+  notificationsReadBefore?: boolean
   createdAt?: boolean
 }, ExtArgs["result"]["user"]>
 
@@ -1490,10 +2072,11 @@ export type UserSelectScalar = {
   childAge?: boolean
   emailOptIn?: boolean
   role?: boolean
+  notificationsReadBefore?: boolean
   createdAt?: boolean
 }
 
-export type UserOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "email" | "passwordHash" | "name" | "avatarUrl" | "phone" | "parentName" | "childName" | "childAge" | "emailOptIn" | "role" | "createdAt", ExtArgs["result"]["user"]>
+export type UserOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "email" | "passwordHash" | "name" | "avatarUrl" | "phone" | "parentName" | "childName" | "childAge" | "emailOptIn" | "role" | "notificationsReadBefore" | "createdAt", ExtArgs["result"]["user"]>
 export type UserInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   addresses?: boolean | Prisma.User$addressesArgs<ExtArgs>
   orders?: boolean | Prisma.User$ordersArgs<ExtArgs>
@@ -1502,6 +2085,9 @@ export type UserInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   cartItems?: boolean | Prisma.User$cartItemsArgs<ExtArgs>
   wishlists?: boolean | Prisma.User$wishlistsArgs<ExtArgs>
   otpCodes?: boolean | Prisma.User$otpCodesArgs<ExtArgs>
+  notifications?: boolean | Prisma.User$notificationsArgs<ExtArgs>
+  broadcastReceipts?: boolean | Prisma.User$broadcastReceiptsArgs<ExtArgs>
+  orderResolutions?: boolean | Prisma.User$orderResolutionsArgs<ExtArgs>
   _count?: boolean | Prisma.UserCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type UserIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {}
@@ -1517,6 +2103,9 @@ export type $UserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     cartItems: Prisma.$CartItemPayload<ExtArgs>[]
     wishlists: Prisma.$WishlistPayload<ExtArgs>[]
     otpCodes: Prisma.$OtpCodePayload<ExtArgs>[]
+    notifications: Prisma.$UserNotificationPayload<ExtArgs>[]
+    broadcastReceipts: Prisma.$NotificationBroadcastReceiptPayload<ExtArgs>[]
+    orderResolutions: Prisma.$OrderResolutionPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -1530,6 +2119,7 @@ export type $UserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     childAge: string | null
     emailOptIn: boolean
     role: $Enums.Role
+    notificationsReadBefore: Date | null
     createdAt: Date
   }, ExtArgs["result"]["user"]>
   composites: {}
@@ -1932,6 +2522,9 @@ export interface Prisma__UserClient<T, Null = never, ExtArgs extends runtime.Typ
   cartItems<T extends Prisma.User$cartItemsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$cartItemsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$CartItemPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   wishlists<T extends Prisma.User$wishlistsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$wishlistsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$WishlistPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   otpCodes<T extends Prisma.User$otpCodesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$otpCodesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$OtpCodePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  notifications<T extends Prisma.User$notificationsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$notificationsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$UserNotificationPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  broadcastReceipts<T extends Prisma.User$broadcastReceiptsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$broadcastReceiptsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$NotificationBroadcastReceiptPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  orderResolutions<T extends Prisma.User$orderResolutionsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$orderResolutionsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$OrderResolutionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -1972,6 +2565,7 @@ export interface UserFieldRefs {
   readonly childAge: Prisma.FieldRef<"User", 'String'>
   readonly emailOptIn: Prisma.FieldRef<"User", 'Boolean'>
   readonly role: Prisma.FieldRef<"User", 'Role'>
+  readonly notificationsReadBefore: Prisma.FieldRef<"User", 'DateTime'>
   readonly createdAt: Prisma.FieldRef<"User", 'DateTime'>
 }
     
@@ -2531,6 +3125,78 @@ export type User$otpCodesArgs<ExtArgs extends runtime.Types.Extensions.InternalA
   take?: number
   skip?: number
   distinct?: Prisma.OtpCodeScalarFieldEnum | Prisma.OtpCodeScalarFieldEnum[]
+}
+
+/**
+ * User.notifications
+ */
+export type User$notificationsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the UserNotification
+   */
+  select?: Prisma.UserNotificationSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the UserNotification
+   */
+  omit?: Prisma.UserNotificationOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.UserNotificationInclude<ExtArgs> | null
+  where?: Prisma.UserNotificationWhereInput
+  orderBy?: Prisma.UserNotificationOrderByWithRelationInput | Prisma.UserNotificationOrderByWithRelationInput[]
+  cursor?: Prisma.UserNotificationWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.UserNotificationScalarFieldEnum | Prisma.UserNotificationScalarFieldEnum[]
+}
+
+/**
+ * User.broadcastReceipts
+ */
+export type User$broadcastReceiptsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the NotificationBroadcastReceipt
+   */
+  select?: Prisma.NotificationBroadcastReceiptSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the NotificationBroadcastReceipt
+   */
+  omit?: Prisma.NotificationBroadcastReceiptOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.NotificationBroadcastReceiptInclude<ExtArgs> | null
+  where?: Prisma.NotificationBroadcastReceiptWhereInput
+  orderBy?: Prisma.NotificationBroadcastReceiptOrderByWithRelationInput | Prisma.NotificationBroadcastReceiptOrderByWithRelationInput[]
+  cursor?: Prisma.NotificationBroadcastReceiptWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.NotificationBroadcastReceiptScalarFieldEnum | Prisma.NotificationBroadcastReceiptScalarFieldEnum[]
+}
+
+/**
+ * User.orderResolutions
+ */
+export type User$orderResolutionsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the OrderResolution
+   */
+  select?: Prisma.OrderResolutionSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the OrderResolution
+   */
+  omit?: Prisma.OrderResolutionOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.OrderResolutionInclude<ExtArgs> | null
+  where?: Prisma.OrderResolutionWhereInput
+  orderBy?: Prisma.OrderResolutionOrderByWithRelationInput | Prisma.OrderResolutionOrderByWithRelationInput[]
+  cursor?: Prisma.OrderResolutionWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.OrderResolutionScalarFieldEnum | Prisma.OrderResolutionScalarFieldEnum[]
 }
 
 /**

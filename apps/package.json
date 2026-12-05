@@ -13,6 +13,8 @@
     "test:checkout": "tsx --test server/lib/__tests__/checkout-hardening.test.ts",
     "test:admin": "tsx --test server/lib/__tests__/admin-validation.test.ts",
     "test:mailer": "tsx --test server/lib/__tests__/mailer-receipt.test.ts",
+    "test:notifications": "tsx --test server/lib/__tests__/notifications-broadcast.test.ts",
+    "test:resolution": "tsx --test server/lib/__tests__/order-resolution.test.ts",
     "test:shipping": "tsx --test server/lib/__tests__/shipping-regions.test.ts",
     "test:sprint2": "tsx --test server/lib/__tests__/account-sprint2.test.ts",
     "test:sprint2:events": "tsx --test server/lib/__tests__/events-bookrequests-sprint2.test.ts",
@@ -22,10 +24,10 @@
     "cf:deploy": "opennextjs-cloudflare deploy",
     "prisma:generate": "prisma generate",
     "prisma:push": "prisma db push",
-    "prisma:seed": "tsx --env-file=.env.local prisma/seed.ts",
-    "regions:sync": "tsx --env-file=.env.local scripts/sync-shipping-regions.ts --mode=sync",
-    "regions:seed": "tsx --env-file=.env.local scripts/sync-shipping-regions.ts --mode=seed",
-    "regions:backup": "tsx --env-file=.env.local scripts/sync-shipping-regions.ts --mode=backup"
+    "prisma:seed": "tsx prisma/seed.ts",
+    "regions:sync": "tsx scripts/sync-shipping-regions.ts --mode=sync",
+    "regions:seed": "tsx scripts/sync-shipping-regions.ts --mode=seed",
+    "regions:backup": "tsx scripts/sync-shipping-regions.ts --mode=backup"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.1",

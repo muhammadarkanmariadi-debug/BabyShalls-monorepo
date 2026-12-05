@@ -22,7 +22,7 @@ function ShopContent({ initialProducts }: ShopContentProps) {
   const filters = useCatalogFilters(initialProducts);
 
   return (
-    <div className="min-h-screen bg-[#FFFFFF] flex flex-col font-sans">
+    <div className="min-h-screen bg-white flex flex-col font-sans">
       <ShopHeroHeader
         heading={filters.activeCopy.heading}
         description={filters.activeCopy.description}

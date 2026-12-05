@@ -5,7 +5,7 @@ import { Home, BookOpen } from 'lucide-react';
 
 export default function NotFound() {
   return (
-    <div className="w-full min-h-[calc(100vh-80px)] flex items-center justify-center px-4 py-12 sm:py-16 bg-[#FFFBF5]">
+    <div className="w-full min-h-[calc(100vh-80px)] flex items-center justify-center px-4 py-12 sm:py-16 bg-white">
       <div className="max-w-lg w-full text-center flex flex-col items-center">
         <div className="relative w-64 h-64 sm:w-72 sm:h-72 mb-4">
           <Image

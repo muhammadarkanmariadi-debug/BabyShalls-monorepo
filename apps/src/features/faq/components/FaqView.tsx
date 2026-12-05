@@ -125,7 +125,7 @@ export function FaqView({ initialFaqItems }: FaqViewProps) {
       </section>
 
       {/* Main FAQ Accordion */}
-      <section id="pengiriman" className="py-12 sm:py-16 bg-[#FFFBF5]">
+      <section id="pengiriman" className="py-12 sm:py-16 bg-white">
         <div id="preloved" className="max-w-[860px] mx-auto px-4 sm:px-8">
           {/* Category Filter Pills */}
           {categories.length > 1 && (

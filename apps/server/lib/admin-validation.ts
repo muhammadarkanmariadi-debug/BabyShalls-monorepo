@@ -17,6 +17,10 @@ export const ORDER_STATUS_VALUES = [
   'SHIPPED',
   'COMPLETED',
   'CANCELLED',
+  'CANCEL_REQUESTED',
+  'RETURN_REQUESTED',
+  'REFUND_PENDING',
+  'REFUNDED',
 ] as const;
 
 export const DISCOUNT_TYPE_VALUES = [
@@ -45,6 +49,21 @@ export const EVENT_PAYMENT_STATUS_VALUES = [
 ] as const;
 
 export const USER_ROLE_VALUES = ['USER', 'ADMIN'] as const;
+
+export const BROADCAST_CATEGORY_VALUES = ['PROMO', 'EVENT', 'INFO', 'SYSTEM'] as const;
+
+export const BROADCAST_AUDIENCE_VALUES = [
+  'ALL_USERS',
+  'OPTED_IN_USERS',
+  'CUSTOMERS_WITH_ORDERS',
+] as const;
+
+export const BROADCAST_STATUS_VALUES = [
+  'DRAFT',
+  'SCHEDULED',
+  'PUBLISHED',
+  'ARCHIVED',
+] as const;
 
 export const SLUG_REGEX = /^[A-Za-z0-9_-]{2,60}$/;
 
@@ -330,6 +349,7 @@ const couponBaseFields = {
     .nullable(),
   isActive: z.boolean().optional().default(true),
   broadcastEmail: z.boolean().optional().default(false),
+  broadcastNotification: z.boolean().optional(),
 };
 
 export const adminCouponCreateSchema = z
@@ -386,6 +406,7 @@ const eventBaseFields = {
   isDraft: z.boolean().optional().default(false),
   isActive: z.boolean().optional().default(true),
   broadcastEmail: z.boolean().optional().default(false),
+  broadcastNotification: z.boolean().optional(),
 };
 
 export const adminEventCreateSchema = z.object(eventBaseFields);
@@ -469,26 +490,99 @@ export const adminBookRequestUpdateSchema = z.object({
 
 export const adminBroadcastSchema = z
   .object({
-    type: z.enum(['PROMO', 'EVENT', 'CUSTOM']).optional().default('CUSTOM'),
-    subject: z.string().trim().min(3, 'Email subject must be at least 3 characters.').max(200),
-    badgeText: z.string().trim().max(80).optional(),
+    category: z.enum(BROADCAST_CATEGORY_VALUES).optional(),
+    type: z.enum(['PROMO', 'EVENT', 'CUSTOM', 'INFO', 'SYSTEM']).optional(),
+    title: z.string().trim().max(200).optional(),
+    subject: z.string().trim().max(200).optional(),
+    badgeText: z.string().trim().max(80).optional().nullable(),
     headline: z.string().trim().max(200).optional(),
-    messageBody: z.string().trim().optional(),
-    html: z.string().trim().optional(),
-    bodyHtml: z.string().trim().optional(),
+    body: z.string().trim().max(5000).optional(),
+    messageBody: z.string().trim().max(20000).optional(),
+    html: z.string().trim().max(20000).optional(),
+    bodyHtml: z.string().trim().max(20000).optional(),
     highlightCode: z.string().trim().max(60).optional().nullable(),
+    ctaLabel: z.string().trim().max(80).optional().nullable(),
+    ctaUrl: z
+      .string()
+      .trim()
+      .max(500)
+      .refine(
+        (v) => !v || isSafeShortlinkTargetUrl(v),
+        'CTA link must be a valid https://, http://, or relative / path.'
+      )
+      .optional()
+      .nullable(),
+    audience: z.enum(BROADCAST_AUDIENCE_VALUES).optional().default('ALL_USERS'),
+    scheduledAt: z
+      .string()
+      .trim()
+      .refine((val) => !val || isValidDateInput(val), 'Schedule time must be a valid date.')
+      .optional()
+      .nullable(),
+    expiresAt: z
+      .string()
+      .trim()
+      .refine((val) => !val || isValidDateInput(val), 'Expiration date must be a valid date.')
+      .optional()
+      .nullable(),
   })
   .superRefine((data, ctx) => {
-    const rawHtml = data.messageBody || data.html || data.bodyHtml || '';
-    const stripped = rawHtml.replace(/<[^>]+>/g, '').trim();
+    const resolvedTitle = (data.title || data.headline || data.subject || '').trim();
+    if (resolvedTitle.length < 3) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['title'],
+        message: 'Notification title must be at least 3 characters.',
+      });
+    }
+
+    const rawBody = data.body || data.messageBody || data.html || data.bodyHtml || '';
+    const stripped = rawBody.replace(/<[^>]+>/g, '').trim();
     if (stripped.length < 5) {
       ctx.addIssue({
         code: 'custom',
-        path: ['messageBody'],
-        message: 'Broadcast message body must contain at least 5 characters.',
+        path: ['body'],
+        message: 'Notification message must contain at least 5 characters.',
       });
     }
   });
+
+export const adminBroadcastUpdateSchema = z
+  .object({
+    status: z.enum(BROADCAST_STATUS_VALUES).optional(),
+    category: z.enum(BROADCAST_CATEGORY_VALUES).optional(),
+    audience: z.enum(BROADCAST_AUDIENCE_VALUES).optional(),
+    title: z.string().trim().min(3, 'Notification title must be at least 3 characters.').max(200).optional(),
+    body: z.string().trim().min(5, 'Notification message must be at least 5 characters.').max(5000).optional(),
+    highlightCode: z.string().trim().max(60).optional().nullable(),
+    ctaLabel: z.string().trim().max(80).optional().nullable(),
+    ctaUrl: z
+      .string()
+      .trim()
+      .max(500)
+      .refine(
+        (v) => !v || isSafeShortlinkTargetUrl(v),
+        'CTA link must be a valid https://, http://, or relative / path.'
+      )
+      .optional()
+      .nullable(),
+    scheduledAt: z
+      .string()
+      .trim()
+      .refine((val) => !val || isValidDateInput(val), 'Schedule time must be a valid date.')
+      .optional()
+      .nullable(),
+    expiresAt: z
+      .string()
+      .trim()
+      .refine((val) => !val || isValidDateInput(val), 'Expiration date must be a valid date.')
+      .optional()
+      .nullable(),
+  })
+  .refine(
+    (d) => Object.values(d).some((v) => v !== undefined),
+    'At least one notification field must be provided.'
+  );
 
 export const adminUserRoleSchema = z.object({
   role: z.enum(USER_ROLE_VALUES, { message: 'Role must be USER or ADMIN.' }),

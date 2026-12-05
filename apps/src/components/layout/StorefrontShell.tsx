@@ -20,7 +20,7 @@ export function StorefrontShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen flex flex-col relative pb-24 lg:pb-0">
+    <div className="min-h-screen bg-white flex flex-col relative pb-24 lg:pb-0">
       <Header />
       <main className="flex-1 flex flex-col">{children}</main>
       <Footer />

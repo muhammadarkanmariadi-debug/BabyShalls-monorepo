@@ -21,7 +21,6 @@ import { getOrderStatusMeta } from '@/lib/domain/order-status';
 interface OrderCardProps {
   order: AccountOrder;
   isPayingThis: boolean;
-  onViewDetail: (order: AccountOrder) => void;
   onTrack: (orderNumber: string) => void;
   onPayNow: (orderNumber: string) => void;
   onBuyAgain: (order: AccountOrder) => void;
@@ -30,11 +29,11 @@ interface OrderCardProps {
 export function OrderCard({
   order,
   isPayingThis,
-  onViewDetail,
   onTrack,
   onPayNow,
   onBuyAgain,
 }: OrderCardProps) {
+  const detailHref = `/account/orders/${encodeURIComponent(order.orderNumber)}`;
   const statusMeta = getOrderStatusMeta(order.status);
   const canTrack =
     order.status === 'PROCESSING' ||
@@ -51,7 +50,12 @@ export function OrderCard({
             <span>BabyShalls Boutique Malang</span>
           </span>
           <span className="text-[#E6D2C0]">|</span>
-          <span className="font-mono font-semibold text-[#4A2A1C]">{order.orderNumber}</span>
+          <Link
+            href={detailHref}
+            className="font-mono font-semibold text-[#4A2A1C] hover:text-[#B05A26] transition-colors"
+          >
+            {order.orderNumber}
+          </Link>
           <span className="text-[#7A5644] text-[11px]">
             {new Date(order.createdAt).toLocaleDateString('en-US', {
               day: 'numeric',
@@ -147,14 +151,13 @@ export function OrderCard({
         </div>
 
         <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
-          <button
-            type="button"
-            onClick={() => onViewDetail(order)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-[#E6D2C0] hover:border-[#4A2A1C] text-[#4A2A1C] text-xs font-medium rounded-md transition-colors cursor-pointer"
+          <Link
+            href={detailHref}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-[#E6D2C0] hover:border-[#4A2A1C] text-[#4A2A1C] text-xs font-medium rounded-md transition-colors"
           >
             <Eye className="w-3.5 h-3.5" />
             <span>Order Details</span>
-          </button>
+          </Link>
 
           {canTrack && (
             <button

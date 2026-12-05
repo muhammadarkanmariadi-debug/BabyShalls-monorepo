@@ -192,7 +192,7 @@ export function EventAgendaTicketsSections({
                 className="accent-[#B05A26]"
               />
               <span className="font-semibold text-[#4A2A1C]">
-                Broadcast workshop announcement email to opt-in subscribers on publish
+                Send in-app workshop notification to customer dashboards on publish
               </span>
             </label>
           </SellerFormRow>

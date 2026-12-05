@@ -4,13 +4,12 @@ config();
 
 import { AgeGroup, DiscountType, Role } from '../server/generated/prisma/client';
 import { hashPassword } from '../server/lib/password';
-import {
-  loadRegionsBackupJson,
-  upsertShippingRegionsToDb,
-} from '../server/lib/shipping-regions';
 
 async function main() {
   const { prisma } = await import('../server/lib/prisma');
+  const { loadRegionsBackupJson, upsertShippingRegionsToDb } = await import(
+    '../server/lib/shipping-regions'
+  );
   try {
     // 1. Seed default Admin & Demo Customer
   const adminEmail = process.env.SEED_ADMIN_EMAIL || 'admin@babyshalls.com';
@@ -688,7 +687,7 @@ async function main() {
   }
 
     console.log(
-      `Seed completed: Admin, Demo User, 4 Coupons, 17 Products, 2 Events, 4 Hero Slides & ${backupRegions.length} Shipping Regions.`
+      `Seed completed: Admin, Demo User, ${initialCoupons.length} Coupons, ${initialProducts.length} Products, ${initialEvents.length} Events, ${heroSlides.length} Hero Slides & ${backupRegions.length} Shipping Regions.`
     );
   } finally {
     await prisma.$disconnect();

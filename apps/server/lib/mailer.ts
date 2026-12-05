@@ -482,6 +482,9 @@ export async function sendOrderReceiptEmail(params: {
   });
 }
 
+/**
+ * @deprecated Legacy HTML builder kept for mailer-receipt tests. Promotional broadcasts now use in-app notifications.
+ */
 export function buildBroadcastEmailHtml(params: {
   badgeText?: string;
   headline?: string;

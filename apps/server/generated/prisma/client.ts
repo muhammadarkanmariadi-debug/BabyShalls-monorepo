@@ -57,6 +57,21 @@ export type OtpCode = Prisma.OtpCodeModel
  */
 export type BroadcastLog = Prisma.BroadcastLogModel
 /**
+ * Model NotificationBroadcast
+ * 
+ */
+export type NotificationBroadcast = Prisma.NotificationBroadcastModel
+/**
+ * Model NotificationBroadcastReceipt
+ * 
+ */
+export type NotificationBroadcastReceipt = Prisma.NotificationBroadcastReceiptModel
+/**
+ * Model UserNotification
+ * 
+ */
+export type UserNotification = Prisma.UserNotificationModel
+/**
  * Model Address
  * 
  */
@@ -106,6 +121,16 @@ export type Order = Prisma.OrderModel
  * 
  */
 export type OrderItem = Prisma.OrderItemModel
+/**
+ * Model OrderResolution
+ * 
+ */
+export type OrderResolution = Prisma.OrderResolutionModel
+/**
+ * Model OrderStatusLog
+ * 
+ */
+export type OrderStatusLog = Prisma.OrderStatusLogModel
 /**
  * Model Event
  * 

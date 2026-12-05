@@ -3,6 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { NotificationBellDropdown } from './NotificationBellDropdown';
 
 interface HeaderActionsProps {
   mounted: boolean;
@@ -38,6 +39,8 @@ export const HeaderActions: React.FC<HeaderActionsProps> = ({
         Search
       </span>
     </button>
+
+    <NotificationBellDropdown mounted={mounted} isLoggedIn={isLoggedIn} />
 
     <Link
       href={mounted && isLoggedIn ? '/account' : '/login'}

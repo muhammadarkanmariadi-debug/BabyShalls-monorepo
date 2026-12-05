@@ -156,13 +156,18 @@ export const Header: React.FC<HeaderProps> = ({ onCategorySelect }) => {
                 <div className="flex items-center gap-1">
                   <Link
                     href="/shop"
-                    className="text-[14px] font-medium text-[#4A2A1C] hover:text-[#B05A26] transition-colors py-1 uppercase tracking-wide cursor-pointer"
+                    className={`text-[14px] font-medium transition-colors py-1 uppercase tracking-wide cursor-pointer border-b-2 ${
+                      isMegaMenuOpen
+                        ? 'text-[#B05A26] border-[#B05A26]'
+                        : 'text-[#4A2A1C] hover:text-[#B05A26] border-transparent'
+                    }`}
                   >
                     SHOP
                   </Link>
                   <button
                     type="button"
                     onClick={() => setIsMegaMenuOpen((prev) => !prev)}
+                    aria-expanded={isMegaMenuOpen}
                     className="p-0.5 text-[#4A2A1C] hover:text-[#B05A26] transition-colors cursor-pointer"
                     aria-label="Toggle menu shop"
                   >

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { LogisticsProvider } from '@/server/generated/prisma/client';
+import { getCache, setCache } from './redis';
 import { prisma } from './prisma';
 import {
   getRajaOngkirKeys,
@@ -33,6 +34,79 @@ export interface RajaOngkirDestinationRaw {
 }
 
 const UPPERCASE_WORDS = new Set(['DKI', 'DI', 'DIY', 'NTB', 'NTT', 'II', 'III', 'IV']);
+
+export const LIVE_REGION_FETCH_THRESHOLD = 5;
+export const LIVE_REGION_FETCH_COOLDOWN_SECONDS = 24 * 60 * 60;
+
+const LIVE_SEARCH_COOLDOWN_MAX_ENTRIES = 2000;
+const liveSearchCooldownFallback = new Map<string, number>();
+
+export function normalizeRegionSearchQuery(query: string): string {
+  return query.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+export function shouldTriggerLiveRegionFetch(
+  query: string,
+  localMatchCount: number,
+  threshold = LIVE_REGION_FETCH_THRESHOLD
+): boolean {
+  return normalizeRegionSearchQuery(query).length >= 3 && localMatchCount < threshold;
+}
+
+export function clearLiveRegionFetchCooldownForTests(): void {
+  liveSearchCooldownFallback.clear();
+}
+
+function buildLiveSearchCooldownKey(normalizedQuery: string): string {
+  return `shipping:live-search:${normalizedQuery}`;
+}
+
+function pruneLiveSearchCooldownFallback(now: number): void {
+  if (liveSearchCooldownFallback.size <= LIVE_SEARCH_COOLDOWN_MAX_ENTRIES) return;
+  for (const [key, expiresAt] of liveSearchCooldownFallback.entries()) {
+    if (expiresAt <= now) {
+      liveSearchCooldownFallback.delete(key);
+    }
+  }
+  while (liveSearchCooldownFallback.size > LIVE_SEARCH_COOLDOWN_MAX_ENTRIES) {
+    const oldestKey = liveSearchCooldownFallback.keys().next().value;
+    if (!oldestKey) break;
+    liveSearchCooldownFallback.delete(oldestKey);
+  }
+}
+
+async function hasRecentLiveRegionFetch(normalizedQuery: string): Promise<boolean> {
+  const now = Date.now();
+  const cachedExpiry = liveSearchCooldownFallback.get(normalizedQuery);
+  if (cachedExpiry !== undefined) {
+    if (cachedExpiry > now) return true;
+    liveSearchCooldownFallback.delete(normalizedQuery);
+  }
+
+  const cacheKey = buildLiveSearchCooldownKey(normalizedQuery);
+  const cachedRedis = await getCache<boolean>(cacheKey);
+  if (cachedRedis) {
+    liveSearchCooldownFallback.set(
+      normalizedQuery,
+      now + LIVE_REGION_FETCH_COOLDOWN_SECONDS * 1000
+    );
+    pruneLiveSearchCooldownFallback(now);
+    return true;
+  }
+
+  return false;
+}
+
+async function markLiveRegionFetch(normalizedQuery: string): Promise<void> {
+  const now = Date.now();
+  const cacheKey = buildLiveSearchCooldownKey(normalizedQuery);
+  liveSearchCooldownFallback.set(
+    normalizedQuery,
+    now + LIVE_REGION_FETCH_COOLDOWN_SECONDS * 1000
+  );
+  pruneLiveSearchCooldownFallback(now);
+  await setCache(cacheKey, true, LIVE_REGION_FETCH_COOLDOWN_SECONDS);
+}
 
 export function resolveShippingBackupPath(): string {
   const cwd = process.cwd();
@@ -204,10 +278,10 @@ export async function ensureShippingRegionsSeeded(): Promise<number> {
 
   seedPromise = (async () => {
     const existingCount = await prisma.shippingRegion.count();
-    if (existingCount > 0) return existingCount;
-
     const backupRecords = loadRegionsBackupJson();
-    if (backupRecords.length === 0) return 0;
+    if (backupRecords.length === 0 || existingCount >= backupRecords.length) {
+      return existingCount;
+    }
 
     await upsertShippingRegionsToDb(backupRecords);
     return prisma.shippingRegion.count();
@@ -227,11 +301,16 @@ export async function ensureShippingRegionsSeeded(): Promise<number> {
  */
 export async function fetchAndPersistLiveRegions(
   query: string,
-  limit = 25
+  limit = 50
 ): Promise<ShippingRegionSeedRecord[]> {
-  const cleanQuery = query.trim();
-  if (cleanQuery.length < 3) return [];
+  const normalizedQuery = normalizeRegionSearchQuery(query);
+  if (normalizedQuery.length < 3) return [];
 
+  if (await hasRecentLiveRegionFetch(normalizedQuery)) {
+    return [];
+  }
+
+  const cleanQuery = query.trim();
   const keys = getRajaOngkirKeys();
   if (keys.length === 0) return [];
 
@@ -289,9 +368,11 @@ export async function fetchAndPersistLiveRegions(
 
       if (normalized.length > 0) {
         await upsertShippingRegionsToDb(normalized);
+        await markLiveRegionFetch(normalizedQuery);
         return sortAndDedupeRegions(normalized);
       }
 
+      await markLiveRegionFetch(normalizedQuery);
       return [];
     } catch {
       continue;

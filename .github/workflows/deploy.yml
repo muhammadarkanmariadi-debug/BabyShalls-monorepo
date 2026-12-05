@@ -16,6 +16,11 @@ on:
         required: false
         type: boolean
         default: true
+      run_db_seed:
+        description: 'Run full Prisma seed (admin, demo catalog & regions) on production database'
+        required: false
+        type: boolean
+        default: false
       sync_env_from_github:
         description: 'Sync apps/.env on VPS from GitHub Secrets & Variables before build'
         required: false
@@ -212,10 +217,11 @@ jobs:
           SSH_USER: ${{ vars.SSH_USER }}
           DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
           RUN_DB_PUSH: ${{ github.event_name == 'push' || inputs.run_db_push == true }}
+          RUN_DB_SEED: ${{ inputs.run_db_seed == true }}
         run: |
           PORT="${SSH_PORT:-22}"
           ssh -i ~/.ssh/deploy_key -p "$PORT" -o StrictHostKeyChecking=accept-new "${SSH_USER}@${SSH_HOST}" \
-            "DEPLOY_PATH='$DEPLOY_PATH' RUN_DB_PUSH='$RUN_DB_PUSH' bash -s" <<'EOF'
+            "DEPLOY_PATH='$DEPLOY_PATH' RUN_DB_PUSH='$RUN_DB_PUSH' RUN_DB_SEED='$RUN_DB_SEED' bash -s" <<'EOF'
           set -euo pipefail
 
           cd "$DEPLOY_PATH"
@@ -232,6 +238,13 @@ jobs:
           if [ "${RUN_DB_PUSH:-false}" = "true" ]; then
             echo "==> Pushing Prisma schema to production database"
             npm run prisma:push
+            echo "==> Seeding permanent shipping regions from backup JSON (non-destructive)"
+            npm run regions:seed --prefix apps
+          fi
+
+          if [ "${RUN_DB_SEED:-false}" = "true" ]; then
+            echo "==> Running full Prisma database seed"
+            npm run prisma:seed
           fi
 
           echo "==> Building BabyShalls production bundle"

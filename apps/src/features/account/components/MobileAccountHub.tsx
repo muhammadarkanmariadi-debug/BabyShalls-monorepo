@@ -3,6 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import {
+  Bell,
   BookOpen,
   Calendar,
   ChevronRight,
@@ -35,6 +36,7 @@ interface MobileAccountHubProps {
     total: number;
   };
   counts: {
+    unreadNotifications: number;
     tickets: number;
     requests: number;
     wishlist: number;
@@ -73,6 +75,13 @@ export const MobileAccountHub: React.FC<MobileAccountHubProps> = ({
     icon: React.ReactNode;
     iconBgClass: string;
   }> = [
+    {
+      tab: 'notifications',
+      label: 'Notifications',
+      rightText: counts.unreadNotifications > 0 ? `${counts.unreadNotifications} Unread` : 'Up to date',
+      icon: <Bell className="w-4 h-4" />,
+      iconBgClass: 'bg-[#FFF1C7] text-[#8A5A00]',
+    },
     {
       tab: 'tickets',
       label: 'Workshop Tickets',

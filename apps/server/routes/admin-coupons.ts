@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { prisma } from '../lib/prisma';
-import { dispatchBroadcastToSubscribers } from '../lib/broadcast';
+import { publishBroadcastNotification } from '../lib/broadcast';
 import { requireAdmin, requireAuth, type AuthVariables } from '../middleware/auth';
 import {
   adminCouponCreateSchema,
@@ -62,7 +62,7 @@ adminCouponsRouter.post('/', async (c) => {
       );
     }
 
-    const { broadcastEmail, expiresAt, ...couponData } = parsed.data;
+    const { broadcastEmail, broadcastNotification, expiresAt, ...couponData } = parsed.data;
     const code = couponData.code.toUpperCase();
     const existing = await prisma.coupon.findUnique({ where: { code } });
     if (existing) {
@@ -85,8 +85,7 @@ adminCouponsRouter.post('/', async (c) => {
       },
     });
 
-    if (broadcastEmail && created.isActive) {
-      const siteUrl = (process.env.FRONTEND_URL || 'http://localhost:3000').replace(/\/+$/, '');
+    if ((broadcastNotification ?? broadcastEmail) && created.isActive) {
       const discountLabel =
         created.discountType === 'PERCENTAGE'
           ? `${Number(created.discountValue)}% OFF`
@@ -94,16 +93,18 @@ adminCouponsRouter.post('/', async (c) => {
             ? `Rp ${Number(created.discountValue).toLocaleString('id-ID')} Shipping Subsidy`
             : `Rp ${Number(created.discountValue).toLocaleString('id-ID')} OFF`;
 
-      await dispatchBroadcastToSubscribers({
-        type: 'PROMO',
+      await publishBroadcastNotification({
+        category: 'PROMO',
         referenceId: created.id,
-        subject: `[BabyShalls Promo] Use Code ${created.code} for ${discountLabel}!`,
+        title: `New Promo: Use Code ${created.code} for ${discountLabel}!`,
         badgeText: 'EXCLUSIVE STORE PROMO',
-        headline: `Enjoy ${discountLabel} at BabyShalls`,
-        messageHtml: `<p>${created.description || 'Redeem this promo code at checkout for your curated books and Montessori wooden toys order.'}</p>`,
+        body:
+          created.description ||
+          'Redeem this promo code at checkout for your curated books and Montessori wooden toys order.',
         highlightCode: created.code,
         ctaLabel: 'Shop Now',
-        ctaUrl: `${siteUrl}/shop`,
+        ctaUrl: '/shop',
+        audience: 'ALL_USERS',
       }).catch(() => null);
     }
 

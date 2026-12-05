@@ -53,6 +53,12 @@ export const queryKeys = {
     bookRequests: ['account', 'book-requests'] as const,
     wishlist: ['account', 'wishlist'] as const,
   },
+  notifications: {
+    all: ['notifications'] as const,
+    list: (params?: { category?: string; unreadOnly?: boolean; page?: number; limit?: number }) =>
+      ['notifications', 'list', params ?? {}] as const,
+    unreadCount: ['notifications', 'unread-count'] as const,
+  },
   admin: {
     all: ['admin'] as const,
     stats: ['admin', 'stats'] as const,
@@ -61,6 +67,7 @@ export const queryKeys = {
       ['admin', 'analytics', startDate, endDate] as const,
     bookRequests: ['admin', 'book-requests'] as const,
     orders: ['admin', 'orders'] as const,
+    refundRequests: ['admin', 'refund-requests'] as const,
     products: ['admin', 'products'] as const,
     product: (id: string | null) => ['admin', 'product', id] as const,
     cms: ['admin', 'cms'] as const,

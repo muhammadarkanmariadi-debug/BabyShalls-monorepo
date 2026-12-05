@@ -16,11 +16,13 @@ import couponsRouter from '@/server/routes/coupons';
 import shortlinksRouter from '@/server/routes/shortlinks';
 import eventsRouter from '@/server/routes/events';
 import accountRouter from '@/server/routes/account';
+import notificationsRouter from '@/server/routes/notifications';
 import adminCouponsRouter from '@/server/routes/admin-coupons';
 import adminShortlinksRouter from '@/server/routes/admin-shortlinks';
 import adminEventsRouter from '@/server/routes/admin-events';
 import adminAnalyticsRouter from '@/server/routes/admin-analytics';
 import adminDashboardRouter from '@/server/routes/admin-dashboard';
+import adminResolutionsRouter from '@/server/routes/admin-resolutions';
 import adminUsersRouter from '@/server/routes/admin-users';
 import adminImportExportRouter from '@/server/routes/admin-import-export';
 
@@ -241,8 +243,73 @@ app.post('/admin/upload-from-url', requireAuth, requireAdmin, async (c) => {
   }
 });
 
+app.post('/account/upload-evidence', requireAuth, async (c) => {
+  try {
+    const authUser = c.get('user');
+    const { allowed, retryAfter } = await checkRateLimit(
+      `babyshalls:rl:evidence:${authUser.id}`,
+      10,
+      60
+    );
+    if (!allowed) {
+      c.header('Retry-After', String(retryAfter));
+      return c.json(
+        {
+          success: false,
+          error: 'Too many uploads. Please wait a moment and try again.',
+          code: 'RATE_LIMITED',
+        },
+        429
+      );
+    }
+
+    const formData = await c.req.formData();
+    const file = formData.get('file');
+    if (!(file instanceof File)) {
+      return c.json({ success: false, error: 'Evidence image file is required.' }, 400);
+    }
+    if (file.size <= 0 || file.size > MAX_UPLOAD_BYTES) {
+      return c.json(
+        { success: false, error: 'Evidence file size must be between 1 byte and 5 MB.' },
+        400
+      );
+    }
+
+    const mime = (file.type || '').toLowerCase();
+    if (mime && !ALLOWED_UPLOAD_MIMES.has(mime)) {
+      return c.json(
+        { success: false, error: 'Only WebP, PNG, JPEG, and AVIF images are allowed.' },
+        400
+      );
+    }
+
+    const rawExt = (file.name.split('.').pop() || 'webp')
+      .replace(/[^a-zA-Z0-9]/g, '')
+      .toLowerCase();
+    const ext = ALLOWED_UPLOAD_EXTENSIONS.has(rawExt) ? rawExt : 'webp';
+    const filename = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
+    const uploadDir = path.join(process.cwd(), 'public', 'uploads', 'evidence');
+    await mkdir(uploadDir, { recursive: true });
+
+    const buffer = Buffer.from(await file.arrayBuffer());
+    await writeFile(path.join(uploadDir, filename), buffer);
+
+    return c.json({
+      success: true,
+      data: {
+        key: `evidence/${filename}`,
+        url: `/uploads/evidence/${filename}`,
+      },
+    });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Failed to upload evidence file.';
+    return c.json({ success: false, error: message }, 500);
+  }
+});
+
 app.route('/auth', authRouter);
 app.route('/account', accountRouter);
+app.route('/notifications', notificationsRouter);
 app.route('/products', productsRouter);
 app.route('/orders', ordersRouter);
 app.route('/shipping', shippingRouter);
@@ -254,6 +321,7 @@ app.route('/admin/shortlinks', adminShortlinksRouter);
 app.route('/admin/events', adminEventsRouter);
 app.route('/admin/analytics', adminAnalyticsRouter);
 app.route('/admin/users', adminUsersRouter);
+app.route('/admin/refund-requests', adminResolutionsRouter);
 app.route('/admin/import-export', adminImportExportRouter);
 app.route('/admin', adminDashboardRouter);
 app.route('/cms', cmsRouter);

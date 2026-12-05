@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { Prisma } from '@/server/generated/prisma/client';
 import { prisma } from '../lib/prisma';
-import { dispatchBroadcastToSubscribers } from '../lib/broadcast';
+import { publishBroadcastNotification } from '../lib/broadcast';
 import { requireAdmin, requireAuth, type AuthVariables } from '../middleware/auth';
 import {
   adminEventCreateSchema,
@@ -66,7 +66,7 @@ adminEventsRouter.post('/', async (c) => {
       );
     }
 
-    const { agenda, broadcastEmail, description, ...rest } = parsed.data;
+    const { agenda, broadcastEmail, broadcastNotification, description, ...rest } = parsed.data;
     const baseSlug =
       rest.slug ||
       rest.title
@@ -88,21 +88,19 @@ adminEventsRouter.post('/', async (c) => {
       },
     });
 
-    if (broadcastEmail && !rest.isDraft) {
-      const siteUrl = (process.env.FRONTEND_URL || 'http://localhost:3000').replace(/\/+$/, '');
-      const eventUrl = `${siteUrl}/events/${encodeURIComponent(created.slug || created.id)}`;
-      const formattedEventDesc = /<[a-z]/i.test(created.description)
-        ? created.description
-        : `<p>${created.description}</p>`;
-      await dispatchBroadcastToSubscribers({
-        type: 'EVENT',
+    if ((broadcastNotification ?? broadcastEmail) && !rest.isDraft) {
+      const eventPath = `/events/${encodeURIComponent(created.slug || created.id)}`;
+      const dateStr = created.eventDate.toLocaleDateString('en-US', { dateStyle: 'medium' });
+      await publishBroadcastNotification({
+        category: 'EVENT',
         referenceId: created.id,
-        subject: `[BabyShalls Workshop] New Event: ${created.title}`,
+        title: `New Workshop: ${created.title}`,
         badgeText: 'UPCOMING WORKSHOP',
-        headline: created.title,
-        messageHtml: `${formattedEventDesc}<p><strong>Schedule:</strong> ${created.eventDate.toLocaleDateString('en-US', { dateStyle: 'medium' })} (${created.timeString})<br /><strong>Location:</strong> ${created.location}</p>`,
+        bodyHtml: created.description,
+        body: `Join us on ${dateStr} (${created.timeString}) at ${created.location}.`,
         ctaLabel: 'Reserve Workshop Seat',
-        ctaUrl: eventUrl,
+        ctaUrl: eventPath,
+        audience: 'ALL_USERS',
       }).catch(() => null);
     }
 

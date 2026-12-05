@@ -1,8 +1,37 @@
 import { Hono } from 'hono';
-import { OrderStatus, Prisma, Role } from '@/server/generated/prisma/client';
+import {
+  OrderStatus,
+  Prisma,
+  RefundChannel,
+  RefundScope,
+  ResolutionStatus,
+  ResolutionType,
+  Role,
+} from '@/server/generated/prisma/client';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
-import { createMidtransSnapTransaction, verifyMidtransSignature } from '../lib/midtrans';
+import {
+  cancelMidtransTransaction,
+  createMidtransSnapTransaction,
+  supportsMidtransDirectRefund,
+  verifyMidtransSignature,
+} from '../lib/midtrans';
+import {
+  ACTIVE_RESOLUTION_STATUSES,
+  CANCEL_REQUEST_SLA_HOURS,
+  RETURN_REVIEW_SLA_HOURS,
+  appendOrderStatusLog,
+  calculateProRataRefund,
+  canUserRequestCancel,
+  canUserRequestRefund,
+  customerCancelOrderSchema,
+  customerCreateRefundSchema,
+  customerReturnWaybillSchema,
+  generateResolutionNumber,
+  restoreOrderItemsStock,
+  type ResolutionItemSnapshot,
+} from '../lib/order-resolution';
+import { createUserNotification } from '../lib/broadcast';
 import { sendOrderReceiptEmail } from '../lib/mailer';
 import { defaultIdempotencyStore } from '../lib/idempotency-store';
 import { calculateCouponDiscount, resolveEffectiveUnitPrice } from '../lib/order-pricing';
@@ -670,21 +699,48 @@ ordersRouter.get('/:orderNumber', requireAuth, async (c) => {
     const orderNumber = c.req.param('orderNumber');
     const user = c.get('user');
 
-    const order = await prisma.order.findUnique({
-      where: { orderNumber },
+    const order = await prisma.order.findFirst({
+      where: {
+        OR: [{ orderNumber }, { id: orderNumber }],
+      },
       include: {
         items: {
           include: {
             product: {
-              select: { id: true, name: true, slug: true, images: true },
+              select: {
+                id: true,
+                name: true,
+                slug: true,
+                sku: true,
+                condition: true,
+                prelovedGrade: true,
+                images: true,
+              },
             },
           },
+        },
+        resolutions: {
+          orderBy: { createdAt: 'desc' },
+        },
+        statusLogs: {
+          orderBy: { createdAt: 'asc' },
         },
       },
     });
 
-    if (!order || (order.userId !== user.id && user.role !== Role.ADMIN)) {
+    if (!order) {
       return c.json({ success: false, error: 'Order not found.', code: 'NOT_FOUND' }, 404);
+    }
+
+    if (order.userId !== user.id && user.role !== Role.ADMIN) {
+      return c.json(
+        {
+          success: false,
+          error: 'You do not have permission to view this order.',
+          code: 'FORBIDDEN',
+        },
+        403
+      );
     }
 
     return c.json({
@@ -699,6 +755,14 @@ ordersRouter.get('/:orderNumber', requireAuth, async (c) => {
         items: order.items.map((it) => ({
           ...it,
           price: Number(it.price),
+        })),
+        resolutions: order.resolutions.map((res) => ({
+          ...res,
+          requestedAmount: Number(res.requestedAmount),
+          approvedAmount:
+            res.approvedAmount !== null && res.approvedAmount !== undefined
+              ? Number(res.approvedAmount)
+              : null,
         })),
       },
     });
@@ -818,6 +882,522 @@ ordersRouter.post('/:orderNumber/snap-token', requireAuth, async (c) => {
   }
 });
 
+ordersRouter.post('/:orderNumber/cancel', requireAuth, async (c) => {
+  const rawBody = await c.req.text();
+  return runWithIdempotency(
+    c,
+    rawBody,
+    async () => {
+      let jsonBody: unknown = {};
+      if (rawBody.trim()) {
+        try {
+          jsonBody = JSON.parse(rawBody);
+        } catch {
+          return {
+            status: 400,
+            body: { success: false, error: 'Invalid JSON request payload.' },
+          };
+        }
+      }
+
+      const parsed = customerCancelOrderSchema.safeParse(jsonBody);
+      if (!parsed.success) {
+        return {
+          status: 400,
+          body: {
+            success: false,
+            error: parsed.error.issues[0]?.message || 'Invalid cancellation request.',
+          },
+        };
+      }
+
+      const authUser = c.get('user');
+      const orderNumber = c.req.param('orderNumber');
+      const order = await prisma.order.findFirst({
+        where: { OR: [{ orderNumber }, { id: orderNumber }] },
+        include: {
+          items: { include: { product: { select: { name: true } } } },
+          resolutions: { where: { status: { in: ACTIVE_RESOLUTION_STATUSES } }, take: 1 },
+        },
+      });
+
+      if (!order || (order.userId !== authUser.id && authUser.role !== Role.ADMIN)) {
+        return { status: 404, body: { success: false, error: 'Order not found.' } };
+      }
+
+      if (order.resolutions.length > 0) {
+        return {
+          status: 409,
+          body: {
+            success: false,
+            error: 'An active cancellation or refund request already exists for this order.',
+          },
+        };
+      }
+
+      const cancelMode = canUserRequestCancel(order.status, order.waybillNumber);
+      if (cancelMode === 'NONE') {
+        return {
+          status: 400,
+          body: {
+            success: false,
+            error: 'This order can no longer be cancelled directly.',
+          },
+        };
+      }
+
+      const now = new Date();
+      const { reasonCode, reasonNote, bankRefundInfo } = parsed.data;
+      const itemsSnapshot: ResolutionItemSnapshot[] = order.items.map((it) => ({
+        orderItemId: it.id,
+        productId: it.productId,
+        productName: it.product.name,
+        quantity: it.quantity,
+        unitPrice: Number(it.price),
+        proratedDiscount: 0,
+        refundableAmount: Number(it.price) * it.quantity,
+        restock: true,
+      }));
+
+      if (cancelMode === 'INSTANT') {
+        const resolution = await prisma.$transaction(async (tx) => {
+          const cancelled = await cancelOrderAndRestoreInventory(tx, order.id, [
+            OrderStatus.PENDING_PAYMENT,
+          ]);
+          if (!cancelled) {
+            throw new OrderDomainError(
+              409,
+              'STATE_CHANGED',
+              'Order status changed before cancellation could complete.'
+            );
+          }
+
+          await tx.order.update({
+            where: { id: order.id },
+            data: { cancelledAt: now, cancelReason: reasonCode },
+          });
+
+          const createdRes = await tx.orderResolution.create({
+            data: {
+              resolutionNumber: generateResolutionNumber(),
+              orderId: order.id,
+              userId: order.userId,
+              type: ResolutionType.INSTANT_CANCEL,
+              status: ResolutionStatus.REFUNDED,
+              refundScope: RefundScope.FULL,
+              reasonCode,
+              reasonNote: reasonNote?.trim() || null,
+              itemsJson: itemsSnapshot as unknown as Prisma.InputJsonValue,
+              requestedAmount: 0,
+              approvedAmount: 0,
+              refundShipping: false,
+              refundChannel: RefundChannel.FREE_ORDER_NO_REFUND,
+              resolvedAt: now,
+            },
+          });
+
+          await appendOrderStatusLog(tx, {
+            orderId: order.id,
+            fromStatus: OrderStatus.PENDING_PAYMENT,
+            toStatus: OrderStatus.CANCELLED,
+            actorRole: 'USER',
+            actorId: authUser.id,
+            note: `Instant cancel by customer (${reasonCode}).`,
+          });
+
+          return createdRes;
+        });
+
+        const serverKey = process.env.MIDTRANS_SERVER_KEY || '';
+        const isRealKey =
+          Boolean(serverKey) && !serverKey.includes('xxxx') && !serverKey.includes('sample');
+        if (isRealKey && order.snapToken) {
+          void cancelMidtransTransaction(order.orderNumber).catch(() => null);
+        }
+
+        void createUserNotification({
+          userId: order.userId,
+          category: 'ORDER',
+          title: `Order ${order.orderNumber} Cancelled`,
+          message: 'Your unpaid order was cancelled and reserved stock has been released.',
+          ctaLabel: 'View Order',
+          ctaUrl: `/account/orders/${encodeURIComponent(order.orderNumber)}`,
+        }).catch(() => null);
+
+        return {
+          status: 200,
+          body: {
+            success: true,
+            data: {
+              ...resolution,
+              requestedAmount: Number(resolution.requestedAmount),
+              approvedAmount: Number(resolution.approvedAmount ?? 0),
+            },
+            message: 'Order cancelled immediately.',
+          },
+        };
+      }
+
+      // Paid / Processing without waybill -> Cancel Request for Admin Review (48h SLA)
+      const grandTotal = Number(order.grandTotal);
+      const isFree = grandTotal <= 0;
+      const refundChannel = isFree
+        ? RefundChannel.FREE_ORDER_NO_REFUND
+        : supportsMidtransDirectRefund(order.paymentMethod)
+          ? RefundChannel.MIDTRANS_DIRECT
+          : RefundChannel.MANUAL_BANK_TRANSFER;
+      const slaDeadlineAt = new Date(now.getTime() + CANCEL_REQUEST_SLA_HOURS * 60 * 60 * 1000);
+
+      const resolution = await prisma.$transaction(async (tx) => {
+        await tx.order.update({
+          where: { id: order.id },
+          data: {
+            previousStatus: order.status,
+            status: OrderStatus.CANCEL_REQUESTED,
+            cancelReason: reasonCode,
+          },
+        });
+
+        const createdRes = await tx.orderResolution.create({
+          data: {
+            resolutionNumber: generateResolutionNumber(),
+            orderId: order.id,
+            userId: order.userId,
+            type: ResolutionType.CANCEL_REQUEST,
+            status: ResolutionStatus.PENDING_REVIEW,
+            refundScope: RefundScope.FULL,
+            reasonCode,
+            reasonNote: reasonNote?.trim() || null,
+            itemsJson: itemsSnapshot as unknown as Prisma.InputJsonValue,
+            requestedAmount: grandTotal,
+            refundShipping: true,
+            refundChannel,
+            bankRefundInfo: bankRefundInfo
+              ? (bankRefundInfo as unknown as Prisma.InputJsonValue)
+              : undefined,
+            slaDeadlineAt,
+          },
+        });
+
+        await appendOrderStatusLog(tx, {
+          orderId: order.id,
+          fromStatus: order.status,
+          toStatus: OrderStatus.CANCEL_REQUESTED,
+          actorRole: 'USER',
+          actorId: authUser.id,
+          note: `Cancellation requested (${reasonCode}).`,
+        });
+
+        return createdRes;
+      });
+
+      void createUserNotification({
+        userId: order.userId,
+        category: 'ORDER',
+        title: `Cancellation Request Submitted (${order.orderNumber})`,
+        message: 'Our Malang boutique team will review your cancellation request within 48 hours.',
+        ctaLabel: 'View Order',
+        ctaUrl: `/account/orders/${encodeURIComponent(order.orderNumber)}`,
+      }).catch(() => null);
+
+      return {
+        status: 201,
+        body: {
+          success: true,
+          data: {
+            ...resolution,
+            requestedAmount: Number(resolution.requestedAmount),
+            approvedAmount: null,
+          },
+          message: 'Cancellation request submitted for review.',
+        },
+      };
+    },
+    { required: true, inFlightTtlSeconds: 60, ttlSeconds: 86400 }
+  );
+});
+
+ordersRouter.post('/:orderNumber/refund-requests', requireAuth, async (c) => {
+  const rawBody = await c.req.text();
+  return runWithIdempotency(
+    c,
+    rawBody,
+    async () => {
+      let jsonBody: unknown;
+      try {
+        jsonBody = JSON.parse(rawBody);
+      } catch {
+        return { status: 400, body: { success: false, error: 'Invalid JSON request payload.' } };
+      }
+
+      const parsed = customerCreateRefundSchema.safeParse(jsonBody);
+      if (!parsed.success) {
+        return {
+          status: 400,
+          body: {
+            success: false,
+            error: parsed.error.issues[0]?.message || 'Invalid refund request payload.',
+          },
+        };
+      }
+
+      const authUser = c.get('user');
+      const orderNumber = c.req.param('orderNumber');
+      const order = await prisma.order.findFirst({
+        where: { OR: [{ orderNumber }, { id: orderNumber }] },
+        include: {
+          items: { include: { product: { select: { name: true } } } },
+          resolutions: true,
+        },
+      });
+
+      if (!order || (order.userId !== authUser.id && authUser.role !== Role.ADMIN)) {
+        return { status: 404, body: { success: false, error: 'Order not found.' } };
+      }
+
+      const hasActive = order.resolutions.some((r) => ACTIVE_RESOLUTION_STATUSES.includes(r.status));
+      if (!canUserRequestRefund(order, hasActive)) {
+        return {
+          status: 400,
+          body: {
+            success: false,
+            error:
+              'Refund requests are only available while shipped or within the 3-day Buyer Guarantee window after completion.',
+          },
+        };
+      }
+
+      const alreadyRefunded = order.resolutions
+        .filter((r) => r.status === ResolutionStatus.REFUNDED)
+        .reduce((sum, r) => sum + Number(r.approvedAmount ?? r.requestedAmount), 0);
+
+      const calc = calculateProRataRefund({
+        orderItems: order.items.map((it) => ({
+          id: it.id,
+          productId: it.productId,
+          productName: it.product.name,
+          price: Number(it.price),
+          quantity: it.quantity,
+        })),
+        requestedItems: parsed.data.items,
+        totalAmount: Number(order.totalAmount),
+        discountAmount: Number(order.discountAmount),
+        shippingCost: Number(order.shippingCost),
+        grandTotal: Number(order.grandTotal),
+        alreadyRefundedAmount: alreadyRefunded,
+        includeShipping: parsed.data.includeShipping,
+      });
+
+      if (calc.itemsSnapshot.length === 0) {
+        return {
+          status: 400,
+          body: { success: false, error: 'Selected items were not found in this order.' },
+        };
+      }
+
+      const now = new Date();
+      const slaDeadlineAt = new Date(now.getTime() + RETURN_REVIEW_SLA_HOURS * 60 * 60 * 1000);
+      const refundChannel =
+        calc.requestedAmount <= 0
+          ? RefundChannel.FREE_ORDER_NO_REFUND
+          : supportsMidtransDirectRefund(order.paymentMethod)
+            ? RefundChannel.MIDTRANS_DIRECT
+            : RefundChannel.MANUAL_BANK_TRANSFER;
+
+      const resolution = await prisma.$transaction(async (tx) => {
+        await tx.order.update({
+          where: { id: order.id },
+          data: {
+            previousStatus: order.status,
+            status: OrderStatus.RETURN_REQUESTED,
+          },
+        });
+
+        const createdRes = await tx.orderResolution.create({
+          data: {
+            resolutionNumber: generateResolutionNumber(),
+            orderId: order.id,
+            userId: order.userId,
+            type: parsed.data.type as ResolutionType,
+            status: ResolutionStatus.PENDING_REVIEW,
+            refundScope: calc.refundScope,
+            reasonCode: parsed.data.reasonCode,
+            reasonNote: parsed.data.reasonNote.trim(),
+            evidenceUrls: parsed.data.evidenceUrls as unknown as Prisma.InputJsonValue,
+            itemsJson: calc.itemsSnapshot as unknown as Prisma.InputJsonValue,
+            requestedAmount: calc.requestedAmount,
+            refundShipping: parsed.data.includeShipping,
+            refundChannel,
+            bankRefundInfo: parsed.data.bankRefundInfo
+              ? (parsed.data.bankRefundInfo as unknown as Prisma.InputJsonValue)
+              : undefined,
+            slaDeadlineAt,
+          },
+        });
+
+        await appendOrderStatusLog(tx, {
+          orderId: order.id,
+          fromStatus: order.status,
+          toStatus: OrderStatus.RETURN_REQUESTED,
+          actorRole: 'USER',
+          actorId: authUser.id,
+          note: `Return/refund requested (${parsed.data.reasonCode}).`,
+        });
+
+        return createdRes;
+      });
+
+      void createUserNotification({
+        userId: order.userId,
+        category: 'ORDER',
+        title: `Refund Request ${resolution.resolutionNumber} Submitted`,
+        message: `We have received your request for order ${order.orderNumber} and will review it within 72 hours.`,
+        ctaLabel: 'View Order',
+        ctaUrl: `/account/orders/${encodeURIComponent(order.orderNumber)}`,
+      }).catch(() => null);
+
+      return {
+        status: 201,
+        body: {
+          success: true,
+          data: {
+            ...resolution,
+            requestedAmount: Number(resolution.requestedAmount),
+            approvedAmount: null,
+          },
+          message: 'Return/refund request submitted for review.',
+        },
+      };
+    },
+    { required: true, inFlightTtlSeconds: 60, ttlSeconds: 86400 }
+  );
+});
+
+ordersRouter.patch('/:orderNumber/refund-requests/:id/return-waybill', requireAuth, async (c) => {
+  try {
+    const authUser = c.get('user');
+    const orderNumber = c.req.param('orderNumber');
+    const id = c.req.param('id');
+    const body = await c.req.json();
+    const parsed = customerReturnWaybillSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json(
+        { success: false, error: parsed.error.issues[0]?.message || 'Invalid return waybill.' },
+        400
+      );
+    }
+
+    const resolution = await prisma.orderResolution.findUnique({
+      where: { id },
+      include: { order: true },
+    });
+    if (
+      !resolution ||
+      (resolution.order.orderNumber !== orderNumber && resolution.order.id !== orderNumber) ||
+      (resolution.userId !== authUser.id && authUser.role !== Role.ADMIN)
+    ) {
+      return c.json({ success: false, error: 'Return request not found.' }, 404);
+    }
+
+    if (resolution.status !== ResolutionStatus.APPROVED_AWAITING_RETURN) {
+      return c.json(
+        { success: false, error: 'Return waybill can only be submitted after return approval.' },
+        409
+      );
+    }
+
+    const now = new Date();
+    const updated = await prisma.$transaction(async (tx) => {
+      const res = await tx.orderResolution.update({
+        where: { id },
+        data: {
+          returnCourier: parsed.data.returnCourier.trim(),
+          returnWaybill: parsed.data.returnWaybill.trim().toUpperCase(),
+          returnShippedAt: now,
+          status: ResolutionStatus.RETURN_SHIPPED,
+        },
+      });
+      await appendOrderStatusLog(tx, {
+        orderId: resolution.orderId,
+        fromStatus: resolution.order.status,
+        toStatus: resolution.order.status,
+        actorRole: 'USER',
+        actorId: authUser.id,
+        note: `Return package shipped via ${parsed.data.returnCourier.trim()} (${parsed.data.returnWaybill.trim().toUpperCase()}).`,
+      });
+      return res;
+    });
+
+    return c.json({
+      success: true,
+      data: {
+        ...updated,
+        requestedAmount: Number(updated.requestedAmount),
+        approvedAmount: updated.approvedAmount ? Number(updated.approvedAmount) : null,
+      },
+      message: 'Return waybill submitted.',
+    });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Failed to submit return waybill.';
+    return c.json({ success: false, error: message }, 500);
+  }
+});
+
+ordersRouter.post('/:orderNumber/confirm-delivery', requireAuth, async (c) => {
+  try {
+    const authUser = c.get('user');
+    const orderNumber = c.req.param('orderNumber');
+    const order = await prisma.order.findFirst({
+      where: { OR: [{ orderNumber }, { id: orderNumber }] },
+    });
+
+    if (!order || (order.userId !== authUser.id && authUser.role !== Role.ADMIN)) {
+      return c.json({ success: false, error: 'Order not found.' }, 404);
+    }
+    if (order.status !== OrderStatus.SHIPPED) {
+      return c.json(
+        { success: false, error: 'Only shipped orders can be confirmed as received.' },
+        400
+      );
+    }
+
+    const now = new Date();
+    const updated = await prisma.$transaction(async (tx) => {
+      const ord = await tx.order.update({
+        where: { id: order.id },
+        data: {
+          status: OrderStatus.COMPLETED,
+          deliveredAt: order.deliveredAt ?? now,
+          completedAt: now,
+        },
+      });
+      await appendOrderStatusLog(tx, {
+        orderId: order.id,
+        fromStatus: OrderStatus.SHIPPED,
+        toStatus: OrderStatus.COMPLETED,
+        actorRole: 'USER',
+        actorId: authUser.id,
+        note: 'Customer confirmed package receipt.',
+      });
+      return ord;
+    });
+
+    void createUserNotification({
+      userId: order.userId,
+      category: 'ORDER',
+      title: `Order ${order.orderNumber} Completed`,
+      message: 'Thank you for confirming delivery! We hope your little one enjoys our curated picks.',
+      ctaLabel: 'View Order',
+      ctaUrl: `/account/orders/${encodeURIComponent(order.orderNumber)}`,
+    }).catch(() => null);
+
+    return c.json({ success: true, data: updated, message: 'Order marked as completed.' });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Failed to confirm order receipt.';
+    return c.json({ success: false, error: message }, 500);
+  }
+});
+
 ordersRouter.post('/midtrans-webhook', async (c) => {
   try {
     const body = (await c.req.json()) as Record<string, string | undefined>;
@@ -911,6 +1491,7 @@ ordersRouter.post('/midtrans-webhook', async (c) => {
         where: { orderNumber: orderId },
         select: {
           id: true,
+          userId: true,
           orderNumber: true,
           status: true,
           grandTotal: true,
@@ -934,11 +1515,68 @@ ordersRouter.post('/midtrans-webhook', async (c) => {
         }
       }
 
+      if (transactionStatus === 'refund' || transactionStatus === 'partial_refund') {
+        const processingRes = await tx.orderResolution.findFirst({
+          where: { orderId: order.id, status: ResolutionStatus.REFUND_PROCESSING },
+          orderBy: { createdAt: 'desc' },
+        });
+        if (processingRes) {
+          await tx.orderResolution.update({
+            where: { id: processingRes.id },
+            data: { status: ResolutionStatus.REFUNDED, resolvedAt: new Date() },
+          });
+          await tx.order.update({
+            where: { id: order.id },
+            data: { status: OrderStatus.REFUNDED },
+          });
+          await appendOrderStatusLog(tx, {
+            orderId: order.id,
+            fromStatus: order.status,
+            toStatus: OrderStatus.REFUNDED,
+            actorRole: 'WEBHOOK',
+            note: `Midtrans ${transactionStatus} confirmed.`,
+          });
+        }
+        return;
+      }
+
       if (isPaid) {
         if (order.status === OrderStatus.CANCELLED) {
           console.error(
             `[CRITICAL] LATE_PAYMENT_ON_CANCELLED_ORDER: order=${order.orderNumber}, status=${transactionStatus}, gross=${grossAmount || ''}`
           );
+          const existingAuto = await tx.orderResolution.findFirst({
+            where: { orderId: order.id, status: ResolutionStatus.AUTO_REFUND_NEEDED },
+          });
+          if (!existingAuto) {
+            await tx.orderResolution.create({
+              data: {
+                resolutionNumber: generateResolutionNumber(),
+                orderId: order.id,
+                userId: order.userId,
+                type: ResolutionType.REFUND_ONLY,
+                status: ResolutionStatus.AUTO_REFUND_NEEDED,
+                refundScope: RefundScope.FULL,
+                reasonCode: 'LATE_PAYMENT_AFTER_CANCEL',
+                reasonNote: `Customer payment (${paymentType || 'Midtrans'}) settled after order was cancelled.`,
+                itemsJson: [] as unknown as Prisma.InputJsonValue,
+                requestedAmount: order.grandTotal,
+                refundShipping: true,
+                refundChannel: supportsMidtransDirectRefund(paymentType)
+                  ? RefundChannel.MIDTRANS_DIRECT
+                  : RefundChannel.MANUAL_BANK_TRANSFER,
+              },
+            });
+            void createUserNotification({
+              userId: order.userId,
+              category: 'ORDER',
+              title: `Refund Queued for ${order.orderNumber}`,
+              message:
+                'Your payment arrived after this order was cancelled. Our Malang team has opened an automatic refund case.',
+              ctaLabel: 'View Order',
+              ctaUrl: `/account/orders/${encodeURIComponent(order.orderNumber)}`,
+            }).catch(() => null);
+          }
           return;
         }
 
@@ -953,9 +1591,31 @@ ordersRouter.post('/midtrans-webhook', async (c) => {
 
         if (updated.count === 1) {
           paidOrderNumberForEmail = order.orderNumber;
+          await appendOrderStatusLog(tx, {
+            orderId: order.id,
+            fromStatus: OrderStatus.PENDING_PAYMENT,
+            toStatus: OrderStatus.PAID,
+            actorRole: 'WEBHOOK',
+            note: `Payment settled via ${paymentType || 'Midtrans'}.`,
+          });
         }
       } else if (isCancelledOrExpired) {
-        await cancelOrderAndRestoreInventory(tx, order.id, [OrderStatus.PENDING_PAYMENT]);
+        const cancelled = await cancelOrderAndRestoreInventory(tx, order.id, [
+          OrderStatus.PENDING_PAYMENT,
+        ]);
+        if (cancelled) {
+          await tx.order.update({
+            where: { id: order.id },
+            data: { cancelledAt: new Date(), cancelReason: `MIDTRANS_${transactionStatus.toUpperCase()}` },
+          });
+          await appendOrderStatusLog(tx, {
+            orderId: order.id,
+            fromStatus: OrderStatus.PENDING_PAYMENT,
+            toStatus: OrderStatus.CANCELLED,
+            actorRole: 'WEBHOOK',
+            note: `Midtrans status: ${transactionStatus}.`,
+          });
+        }
       }
     });
 
@@ -978,6 +1638,16 @@ ordersRouter.post('/midtrans-webhook', async (c) => {
           items: { include: { product: { select: { name: true } } } },
         },
       });
+      if (paidOrder) {
+        void createUserNotification({
+          userId: paidOrder.userId,
+          category: 'ORDER',
+          title: `Payment Confirmed for ${paidOrder.orderNumber}`,
+          message: 'We have received your payment and are preparing your curated order in Malang.',
+          ctaLabel: 'View Order',
+          ctaUrl: `/account/orders/${encodeURIComponent(paidOrder.orderNumber)}`,
+        }).catch(() => null);
+      }
       if (paidOrder?.user?.email && !paidOrder.user.email.endsWith('@guest.babyshalls.local')) {
         const addr = (paidOrder.shippingAddress || {}) as Record<string, string>;
         await sendOrderReceiptEmail({
@@ -1035,13 +1705,92 @@ ordersRouter.post('/cron-cleanup', async (c) => {
 
   let cancelledCount = 0;
   for (const ord of expiredOrders) {
-    const cancelled = await prisma.$transaction((tx) =>
-      cancelOrderAndRestoreInventory(tx, ord.id, [OrderStatus.PENDING_PAYMENT])
-    );
+    const cancelled = await prisma.$transaction(async (tx) => {
+      const ok = await cancelOrderAndRestoreInventory(tx, ord.id, [OrderStatus.PENDING_PAYMENT]);
+      if (ok) {
+        await tx.order.update({
+          where: { id: ord.id },
+          data: { cancelledAt: new Date(), cancelReason: 'PAYMENT_WINDOW_EXPIRED' },
+        });
+        await appendOrderStatusLog(tx, {
+          orderId: ord.id,
+          fromStatus: OrderStatus.PENDING_PAYMENT,
+          toStatus: OrderStatus.CANCELLED,
+          actorRole: 'SYSTEM',
+          note: 'Auto-cancelled after 24-hour payment window expired.',
+        });
+      }
+      return ok;
+    });
     if (cancelled) cancelledCount += 1;
   }
 
-  return c.json({ success: true, cancelledCount });
+  // 48h SLA Auto-Approve for PAID Cancel Requests
+  const now = new Date();
+  const overdueCancelRequests = await prisma.orderResolution.findMany({
+    where: {
+      type: ResolutionType.CANCEL_REQUEST,
+      status: ResolutionStatus.PENDING_REVIEW,
+      slaDeadlineAt: { lt: now },
+      order: { previousStatus: OrderStatus.PAID },
+    },
+    include: { order: true },
+    take: 50,
+  });
+
+  let autoApprovedCancelCount = 0;
+  for (const reqItem of overdueCancelRequests) {
+    await prisma.$transaction(async (tx) => {
+      const items = Array.isArray(reqItem.itemsJson)
+        ? (reqItem.itemsJson as unknown as ResolutionItemSnapshot[])
+        : [];
+      await restoreOrderItemsStock(tx, items);
+      if (reqItem.order.couponCode) {
+        await tx.coupon.updateMany({
+          where: { code: reqItem.order.couponCode, usedCount: { gt: 0 } },
+          data: { usedCount: { decrement: 1 } },
+        });
+      }
+
+      const isFree = Number(reqItem.order.grandTotal) <= 0;
+      await tx.orderResolution.update({
+        where: { id: reqItem.id },
+        data: {
+          status: isFree ? ResolutionStatus.REFUNDED : ResolutionStatus.RETURN_RECEIVED,
+          approvedAmount: reqItem.requestedAmount,
+          adminNotes: 'Auto-approved after 48-hour SLA window elapsed.',
+          ...(isFree ? { resolvedAt: now } : {}),
+        },
+      });
+      await tx.order.update({
+        where: { id: reqItem.orderId },
+        data: {
+          status: isFree ? OrderStatus.REFUNDED : OrderStatus.REFUND_PENDING,
+          cancelledAt: now,
+        },
+      });
+      await appendOrderStatusLog(tx, {
+        orderId: reqItem.orderId,
+        fromStatus: reqItem.order.status,
+        toStatus: isFree ? OrderStatus.REFUNDED : OrderStatus.REFUND_PENDING,
+        actorRole: 'SYSTEM',
+        note: `Cancel request ${reqItem.resolutionNumber} auto-approved after 48h SLA.`,
+      });
+    });
+
+    void createUserNotification({
+      userId: reqItem.userId,
+      category: 'ORDER',
+      title: `Cancel Request Auto-Approved (${reqItem.order.orderNumber})`,
+      message: 'Your cancellation request has been approved automatically and queued for refund.',
+      ctaLabel: 'View Order',
+      ctaUrl: `/account/orders/${encodeURIComponent(reqItem.order.orderNumber)}`,
+    }).catch(() => null);
+
+    autoApprovedCancelCount += 1;
+  }
+
+  return c.json({ success: true, cancelledCount, autoApprovedCancelCount });
 });
 
 export default ordersRouter;

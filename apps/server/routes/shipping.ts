@@ -15,6 +15,7 @@ import {
 import {
   ensureShippingRegionsSeeded,
   fetchAndPersistLiveRegions,
+  shouldTriggerLiveRegionFetch,
 } from '../lib/shipping-regions';
 
 const shippingRouter = new Hono();
@@ -55,8 +56,8 @@ shippingRouter.get('/regions', async (c) => {
       orderBy: [{ isOrigin: 'desc' }, { searchLabel: 'asc' }],
     });
 
-    if (regions.length === 0 && q.length >= 3) {
-      await fetchAndPersistLiveRegions(q, 25);
+    if (shouldTriggerLiveRegionFetch(q, regions.length)) {
+      await fetchAndPersistLiveRegions(q, 50);
       regions = await prisma.shippingRegion.findMany({
         where: whereClause,
         take: 25,

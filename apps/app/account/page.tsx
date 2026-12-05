@@ -9,6 +9,7 @@ import { AddressesTab } from '@/features/account/components/AddressesTab';
 import { BookRequestsTab } from '@/features/account/components/BookRequestsTab';
 import { ChangePasswordTab } from '@/features/account/components/ChangePasswordTab';
 import { MobileAccountHub } from '@/features/account/components/MobileAccountHub';
+import { NotificationsTab } from '@/features/account/components/NotificationsTab';
 import { OrdersTab } from '@/features/account/components/OrdersTab';
 import { ProfileTab } from '@/features/account/components/ProfileTab';
 import { TicketsTab } from '@/features/account/components/TicketsTab';
@@ -73,12 +74,13 @@ function AccountDashboardContent() {
           storefrontProducts={dash.storefrontProducts}
           initialStatusFilter={dash.orderStatusParam}
           onTrackOrder={(orderNumber) => dash.setSelectedTrackingOrder(orderNumber)}
-          onViewOrderDetail={(order) => dash.setSelectedOrderDetail(order)}
           onRefetchOrders={() => {
             void dash.refetchOrders();
           }}
         />
       )}
+
+      {dash.activeTab === 'notifications' && <NotificationsTab />}
 
       {dash.activeTab === 'tickets' && (
         <TicketsTab tickets={dash.tickets} isLoading={dash.isTicketsLoading} />
@@ -108,6 +110,7 @@ function AccountDashboardContent() {
               isLoading={dash.isProfileLoading}
               orderCounts={dash.orderCounts}
               counts={{
+                unreadNotifications: dash.unreadNotificationsCount,
                 tickets: dash.tickets.length,
                 requests: dash.bookRequests.length,
                 wishlist: dash.wishlistIds.length,
@@ -166,6 +169,7 @@ function AccountDashboardContent() {
               counts={{
                 pendingOrders: dash.pendingOrdersCount,
                 totalOrders: dash.orders.length,
+                unreadNotifications: dash.unreadNotificationsCount,
                 tickets: dash.tickets.length,
                 requests: dash.bookRequests.length,
                 wishlist: dash.wishlistIds.length,
@@ -200,11 +204,6 @@ function AccountDashboardContent() {
         }}
         selectedTrackingOrder={dash.selectedTrackingOrder}
         onCloseTrackingOrder={() => dash.setSelectedTrackingOrder(null)}
-        selectedOrderDetail={dash.selectedOrderDetail}
-        onCloseOrderDetail={() => dash.setSelectedOrderDetail(null)}
-        onTrackFromDetail={(orderNumber) => dash.setSelectedTrackingOrder(orderNumber)}
-        onPayOrderFromModal={dash.handlePayOrderFromModal}
-        isPayingModal={dash.isPayingModal}
       />
     </div>
   );

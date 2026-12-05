@@ -1,13 +1,14 @@
 'use client';
 
 import React from 'react';
-import { BookOpen, Calendar, Heart, LogOut, Package, Pencil, User } from 'lucide-react';
+import { Bell, BookOpen, Calendar, Heart, LogOut, Package, Pencil, User } from 'lucide-react';
 import type { AccountProfile } from '@/hooks/useAccount';
 import type { AccountTabKey } from './types';
 
 export interface AccountSidebarCounts {
   pendingOrders: number;
   totalOrders: number;
+  unreadNotifications: number;
   tickets: number;
   requests: number;
   wishlist: number;
@@ -56,7 +57,6 @@ export const AccountSidebar: React.FC<AccountSidebarProps> = ({
       badgeClass: 'bg-[#FFF1C7] text-[#8A5A00]',
     },
   ];
-
   return (
     <aside className="hidden lg:block w-[250px] shrink-0 sticky top-24">
       <div className="bg-white border border-[#F2E4D6] rounded-md shadow-xs overflow-hidden">
@@ -70,11 +70,8 @@ export const AccountSidebar: React.FC<AccountSidebarProps> = ({
                 initials || 'B'
               )}
             </div>
-
             <div className="min-w-0 flex-1">
-              <h2 className="font-heading font-bold text-sm text-[#4A2A1C] truncate">
-                {displayName}
-              </h2>
+              <h2 className="font-heading font-bold text-sm text-[#4A2A1C] truncate">{displayName}</h2>
               <button
                 type="button"
                 onClick={() => onSelectTab('profile')}
@@ -158,6 +155,28 @@ export const AccountSidebar: React.FC<AccountSidebarProps> = ({
           </div>
 
           <div className="space-y-1">
+            <button
+              type="button"
+              onClick={() => onSelectTab('notifications')}
+              className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-md transition-colors cursor-pointer ${
+                activeTab === 'notifications'
+                  ? 'bg-[#FBE6D8]/70 text-[#B05A26] font-semibold border-l-2 border-[#B05A26]'
+                  : 'text-[#4A2A1C] hover:bg-[#FFFBF5] hover:text-[#B05A26]'
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <span className="w-6 h-6 rounded-full bg-[#FFF1C7] text-[#8A5A00] flex items-center justify-center shrink-0">
+                  <Bell className="w-3.5 h-3.5" />
+                </span>
+                <span className="font-heading font-bold text-[13px]">Notifications</span>
+              </span>
+              {counts.unreadNotifications > 0 && (
+                <span className="bg-[#B05A26] text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
+                  {counts.unreadNotifications}
+                </span>
+              )}
+            </button>
+
             {activityItems.map((item) => {
               const Icon = item.icon;
               return (

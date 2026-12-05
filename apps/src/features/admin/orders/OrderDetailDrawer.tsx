@@ -36,7 +36,7 @@ function OrderDetailDrawerForm({ order, onClose, onOpenReceipt }: OrderDetailDra
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!order || order.status === 'CANCELLED') return;
+    if (!order || order.status === 'CANCELLED' || order.status === 'REFUNDED') return;
 
     const cleanWaybill = draftWaybill.trim().toUpperCase();
     if (cleanWaybill && /\s/.test(cleanWaybill)) {
@@ -128,10 +128,10 @@ function OrderDetailDrawerForm({ order, onClose, onOpenReceipt }: OrderDetailDra
             </button>
           </div>
 
-          {order.status === 'CANCELLED' ? (
+          {order.status === 'CANCELLED' || order.status === 'REFUNDED' ? (
             <div className="p-3 rounded-md bg-[#FDF0ED] border border-[#F5C2B8] text-[#C0392B] font-medium">
-              This order has been cancelled and its stock/coupon reservations were restored.
-              Cancelled orders cannot be transitioned back to an active status.
+              This order has reached a terminal status ({order.status}) and cannot be transitioned
+              back to an active status.
             </div>
           ) : (
             <form
