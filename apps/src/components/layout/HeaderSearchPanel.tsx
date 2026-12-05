@@ -2,6 +2,7 @@
 
 import React, { useMemo } from 'react';
 import { Search, X } from 'lucide-react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { useStorefrontProducts } from '@/hooks/useProducts';
 import { usePublicEvents } from '@/hooks/useEvents';
 import { HeaderSearchResults } from '@/components/layout/HeaderSearchResults';
@@ -31,6 +32,7 @@ export const HeaderSearchPanel: React.FC<HeaderSearchPanelProps> = ({
 }) => {
   const { products, isLoading: isProductsLoading } = useStorefrontProducts();
   const { data: events = [], isLoading: isEventsLoading } = usePublicEvents();
+  const prefersReducedMotion = useReducedMotion();
 
   const trimmedQuery = searchQuery.trim();
   const lowerQuery = trimmedQuery.toLowerCase();
@@ -66,11 +68,21 @@ export const HeaderSearchPanel: React.FC<HeaderSearchPanelProps> = ({
   }, [events, lowerQuery]);
 
   return (
-    <div className="border-t border-[#F2E4D6] bg-[#FFFBF5] px-4 sm:px-6 py-4 animate-in fade-in duration-150">
-      <div className="max-w-[780px] mx-auto">
-        <form onSubmit={onSubmit} className="relative flex items-center">
+    <motion.div
+      initial={prefersReducedMotion ? false : { opacity: 0, height: 0, y: -6 }}
+      animate={{ opacity: 1, height: 'auto', y: 0 }}
+      exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, height: 0, y: -6 }}
+      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+      className="border-t border-[#F2E4D6]/80 bg-[#FFFFFF]/80 backdrop-blur-md overflow-hidden"
+    >
+      <div className="px-4 sm:px-6 py-4">
+        <div className="max-w-[780px] mx-auto">
+        <form
+          onSubmit={onSubmit}
+          className="flex items-center gap-1.5 bg-[#FFFFFF] border border-[#E6D2C0] focus-within:border-[#B05A26] rounded-lg p-1 shadow-xs transition-colors"
+        >
           <Search
-            className="w-4 h-4 text-[#7A5644] absolute left-3.5 pointer-events-none"
+            className="w-4 h-4 text-[#7A5644] ml-2.5 shrink-0 pointer-events-none"
             aria-hidden="true"
           />
           <input
@@ -82,7 +94,7 @@ export const HeaderSearchPanel: React.FC<HeaderSearchPanelProps> = ({
               if (e.key === 'Escape') onClose();
             }}
             placeholder="Search book titles, wooden toys, or workshops..."
-            className="w-full bg-[#FFFFFF] border border-[#E6D2C0] rounded-md py-3 pl-10 pr-28 text-sm text-[#4A2A1C] placeholder:text-[#C9B3A5] focus:outline-none focus:border-[#B05A26] shadow-xs"
+            className="flex-1 min-w-0 bg-transparent py-2 px-2 text-sm text-[#4A2A1C] placeholder:text-[#C9B3A5] focus:outline-none"
           />
 
           {searchQuery && (
@@ -93,7 +105,7 @@ export const HeaderSearchPanel: React.FC<HeaderSearchPanelProps> = ({
                 inputRef.current?.focus();
               }}
               aria-label="Clear search query"
-              className="absolute right-24 p-1.5 text-[#7A5644] hover:text-[#4A2A1C] cursor-pointer"
+              className="p-1.5 text-[#7A5644] hover:text-[#4A2A1C] rounded-md transition-colors cursor-pointer shrink-0"
             >
               <X className="w-4 h-4" />
             </button>
@@ -101,7 +113,7 @@ export const HeaderSearchPanel: React.FC<HeaderSearchPanelProps> = ({
 
           <button
             type="submit"
-            className="absolute right-1.5 px-4 py-1.5 bg-[#B05A26] hover:bg-[#8E431A] text-[#FFFFFF] text-xs font-semibold rounded-md transition-colors cursor-pointer"
+            className="px-4 py-2 bg-[#B05A26] hover:bg-[#8E431A] text-[#FFFFFF] text-xs font-semibold rounded-md transition-colors cursor-pointer shrink-0"
           >
             Search
           </button>
@@ -137,7 +149,8 @@ export const HeaderSearchPanel: React.FC<HeaderSearchPanelProps> = ({
             onClose={onClose}
           />
         )}
+        </div>
       </div>
-    </div>
+    </motion.div>
   );
 };

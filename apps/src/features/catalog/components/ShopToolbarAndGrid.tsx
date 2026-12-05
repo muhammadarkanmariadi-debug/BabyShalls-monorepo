@@ -1,9 +1,9 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { ChevronDown, X } from 'lucide-react';
+import { Check, ChevronDown, X } from 'lucide-react';
 import { WireProductCard } from '@/components/common/WireProductCard';
 import type { Product } from '@/types';
 import type { ShopSortOption } from '../hooks/useCatalogFilters';
@@ -25,6 +25,13 @@ interface ShopToolbarAndGridProps {
   onLoadMore: () => void;
 }
 
+const SORT_OPTIONS: Array<{ value: ShopSortOption; label: string }> = [
+  { value: 'newest', label: 'Sort: Newest' },
+  { value: 'price-asc', label: 'Price: Low to High' },
+  { value: 'price-desc', label: 'Price: High to Low' },
+  { value: 'name', label: 'Name: A - Z' },
+];
+
 export function ShopToolbarAndGrid({
   hasActiveFilters,
   activeCategory,
@@ -41,13 +48,34 @@ export function ShopToolbarAndGrid({
   nextPageHref,
   onLoadMore,
 }: ShopToolbarAndGridProps) {
+  const [isSortOpen, setIsSortOpen] = useState(false);
+  const sortRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isSortOpen) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (sortRef.current && !sortRef.current.contains(e.target as Node)) {
+        setIsSortOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsSortOpen(false);
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isSortOpen]);
+
+  const activeSortLabel =
+    SORT_OPTIONS.find((opt) => opt.value === sortBy)?.label || 'Sort: Newest';
   return (
-    <div className="flex-1 min-w-0">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-4 border-b border-[#F2E4D6]">
-        <div className="flex items-center gap-2 flex-wrap">
-          {hasActiveFilters && (
-            <span className="text-xs text-[#7A5644] font-medium">Active filters:</span>
-          )}
+    <div className="flex-1 min-w-0 w-full">
+      {hasActiveFilters && (
+        <div className="flex items-center gap-2 flex-wrap mb-4 pb-3 border-b border-[#F2E4D6]">
+          <span className="text-xs text-[#7A5644] font-medium">Active filters:</span>
           {activeCategory !== 'All Categories' && (
             <span className="inline-flex items-center gap-1 bg-[#FFF6EA] border border-[#E6D2C0] text-[#B05A26] text-xs px-2.5 py-1 rounded-[2px]">
               {activeCategory}
@@ -87,37 +115,69 @@ export function ShopToolbarAndGrid({
               </button>
             </span>
           )}
-          {hasActiveFilters && (
-            <button
-              type="button"
-              onClick={onResetFilters}
-              className="text-xs text-[#C0392B] hover:underline ml-1 cursor-pointer"
+          <button
+            type="button"
+            onClick={onResetFilters}
+            className="text-xs text-[#C0392B] hover:underline ml-1 cursor-pointer"
+          >
+            Clear All
+          </button>
+        </div>
+      )}
+
+      <div className="flex items-center justify-between gap-3 mb-6 pb-3 border-b border-[#F2E4D6]">
+        <div className="text-xs text-[#7A5644]">
+          Showing {displayedProducts.length} of {filteredTotal} items
+        </div>
+
+        <div ref={sortRef} className="relative shrink-0">
+          <button
+            type="button"
+            onClick={() => setIsSortOpen((prev) => !prev)}
+            aria-haspopup="listbox"
+            aria-expanded={isSortOpen}
+            aria-label="Sort products"
+            className="inline-flex items-center gap-2 bg-white border border-[#E6D2C0] hover:border-[#B05A26] text-[#4A2A1C] text-xs font-medium pl-3 pr-2.5 py-2 rounded-[2px] focus:outline-none focus:border-[#B05A26] cursor-pointer transition-colors"
+          >
+            <span>{activeSortLabel}</span>
+            <ChevronDown
+              className={`w-3.5 h-3.5 text-[#7A5644] transition-transform duration-150 ${
+                isSortOpen ? 'rotate-180 text-[#B05A26]' : ''
+              }`}
+            />
+          </button>
+
+          {isSortOpen && (
+            <ul
+              role="listbox"
+              aria-label="Sort options"
+              className="absolute right-0 top-full mt-1.5 w-48 bg-white border border-[#E6D2C0] rounded-[2px] shadow-md py-1 z-30"
             >
-              Clear All
-            </button>
+              {SORT_OPTIONS.map((option) => {
+                const isSelected = option.value === sortBy;
+                return (
+                  <li key={option.value} role="option" aria-selected={isSelected}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSortChange(option.value);
+                        setIsSortOpen(false);
+                      }}
+                      className={`w-full px-3 py-2 text-left text-xs flex items-center justify-between transition-colors cursor-pointer ${
+                        isSelected
+                          ? 'bg-[#FFF6EA] text-[#B05A26] font-semibold'
+                          : 'text-[#4A2A1C] hover:bg-[#FFFBF5]'
+                      }`}
+                    >
+                      <span>{option.label}</span>
+                      {isSelected && <Check className="w-3.5 h-3.5 text-[#B05A26]" />}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
           )}
         </div>
-
-        <div className="flex items-center gap-3 shrink-0 self-end sm:self-auto">
-          <div className="relative">
-            <select
-              value={sortBy}
-              onChange={(e) => onSortChange(e.target.value as ShopSortOption)}
-              aria-label="Sort products"
-              className="appearance-none bg-white border border-[#E6D2C0] text-[#4A2A1C] text-xs font-medium pl-3 pr-8 py-2 rounded-[2px] focus:outline-none focus:border-[#B05A26] cursor-pointer"
-            >
-              <option value="newest">Sort: Newest</option>
-              <option value="price-asc">Price: Low to High</option>
-              <option value="price-desc">Price: High to Low</option>
-              <option value="name">Name: A - Z</option>
-            </select>
-            <ChevronDown className="w-3.5 h-3.5 text-[#7A5644] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-          </div>
-        </div>
-      </div>
-
-      <div className="text-xs text-[#7A5644] mb-6">
-        Showing {displayedProducts.length} of {filteredTotal} items
       </div>
 
       {displayedProducts.length > 0 ? (

@@ -1,11 +1,17 @@
-'use client';
+"use client";
 
-import React, { useState, useMemo, useEffect } from 'react';
-import Image from 'next/image';
-import { ChevronDown, ChevronUp, HelpCircle, MessageCircle, Search } from 'lucide-react';
-import { CampaignBanner } from '@/components/home/CampaignBanner';
-import { useCms, CmsFaqItem } from '@/context/CmsContext';
-import type { DefaultFaqItem } from '@/lib/default-faq';
+import React, { useState, useMemo, useEffect } from "react";
+import Image from "next/image";
+import {
+  ChevronDown,
+  ChevronUp,
+  HelpCircle,
+  MessageCircle,
+  Search,
+} from "lucide-react";
+import { CampaignBanner } from "@/components/home/CampaignBanner";
+import { useCms, CmsFaqItem } from "@/context/CmsContext";
+import type { DefaultFaqItem } from "@/lib/default-faq";
 
 interface FaqViewProps {
   initialFaqItems?: DefaultFaqItem[];
@@ -14,29 +20,31 @@ interface FaqViewProps {
 export function FaqView({ initialFaqItems }: FaqViewProps) {
   const { cms } = useCms();
   const faqItems: Array<CmsFaqItem | DefaultFaqItem> = useMemo(() => {
-    const cmsFaqs = (cms.faq || []).filter((item: CmsFaqItem) => item.isActive !== false);
+    const cmsFaqs = (cms.faq || []).filter(
+      (item: CmsFaqItem) => item.isActive !== false,
+    );
     return cmsFaqs.length > 0 ? cmsFaqs : initialFaqItems || [];
   }, [cms.faq, initialFaqItems]);
   const store = cms.store;
 
   const [openIndex, setOpenIndex] = useState<number | null>(0);
-  const [selectedCategory, setSelectedCategory] = useState<string>('All');
-  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [selectedCategory, setSelectedCategory] = useState<string>("All");
+  const [searchQuery, setSearchQuery] = useState<string>("");
 
   const categories = useMemo(() => {
     const set = new Set<string>();
     faqItems.forEach((item) => {
       if (item.category) set.add(item.category);
     });
-    return ['All', ...Array.from(set)];
+    return ["All", ...Array.from(set)];
   }, [faqItems]);
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === "undefined") return;
     let cancelled = false;
     const syncFromHash = () => {
       if (cancelled) return;
-      const hash = window.location.hash.replace('#', '').toLowerCase();
+      const hash = window.location.hash.replace("#", "").toLowerCase();
       if (!hash) return;
       const matched = categories.find((c) => c.toLowerCase().includes(hash));
       if (matched) {
@@ -45,16 +53,16 @@ export function FaqView({ initialFaqItems }: FaqViewProps) {
       }
     };
     queueMicrotask(syncFromHash);
-    window.addEventListener('hashchange', syncFromHash);
+    window.addEventListener("hashchange", syncFromHash);
     return () => {
       cancelled = true;
-      window.removeEventListener('hashchange', syncFromHash);
+      window.removeEventListener("hashchange", syncFromHash);
     };
   }, [categories]);
 
   const filteredFaqs = useMemo(() => {
     return faqItems.filter((item) => {
-      if (selectedCategory !== 'All' && item.category !== selectedCategory) {
+      if (selectedCategory !== "All" && item.category !== selectedCategory) {
         return false;
       }
       if (searchQuery.trim()) {
@@ -67,8 +75,8 @@ export function FaqView({ initialFaqItems }: FaqViewProps) {
     });
   }, [faqItems, selectedCategory, searchQuery]);
 
-  const waSupportUrl = `https://wa.me/${store.whatsappNumber || '6281234567890'}?text=${encodeURIComponent(
-    'Hello BabyShalls Team, I have a question regarding your store services.'
+  const waSupportUrl = `https://wa.me/${store.whatsappNumber || "6281234567890"}?text=${encodeURIComponent(
+    "Hello BabyShalls Team, I have a question regarding your store services.",
   )}`;
 
   return (
@@ -85,7 +93,8 @@ export function FaqView({ initialFaqItems }: FaqViewProps) {
                 Frequently Asked Questions (FAQ)
               </h1>
               <p className="text-base sm:text-lg text-[#7A5644] leading-relaxed">
-                Find quick answers about ordering books, courier shipping from Malang, children workshops, and curation services.
+                Find quick answers about ordering books, courier shipping from
+                Malang, children workshops, and curation services.
               </p>
 
               {/* Search bar inside Hero */}
@@ -102,7 +111,7 @@ export function FaqView({ initialFaqItems }: FaqViewProps) {
               </div>
             </div>
 
-            <div className="relative w-48 h-40 sm:w-60 sm:h-48 shrink-0">
+            <div className="relative w-63 h-53 sm:w-72 sm:h-60 md:w-80 md:h-64 shrink-0">
               <Image
                 src="/images/mascot/maskot-kaca-pembesar.png"
                 alt="BabyShalls Help Center Mascot"
@@ -133,8 +142,8 @@ export function FaqView({ initialFaqItems }: FaqViewProps) {
                     }}
                     className={`px-3.5 py-1.5 rounded-[2px] text-xs font-medium transition-colors cursor-pointer ${
                       isActive
-                        ? 'bg-[#B05A26] text-white shadow-xs'
-                        : 'bg-white border border-[#E6D2C0] text-[#7A5644] hover:border-[#B05A26] hover:text-[#B05A26]'
+                        ? "bg-[#B05A26] text-white shadow-xs"
+                        : "bg-white border border-[#E6D2C0] text-[#7A5644] hover:border-[#B05A26] hover:text-[#B05A26]"
                     }`}
                   >
                     {cat}
@@ -152,8 +161,8 @@ export function FaqView({ initialFaqItems }: FaqViewProps) {
               <button
                 type="button"
                 onClick={() => {
-                  setSelectedCategory('All');
-                  setSearchQuery('');
+                  setSelectedCategory("All");
+                  setSearchQuery("");
                 }}
                 className="mt-3 text-xs font-semibold text-[#B05A26] underline"
               >
@@ -196,8 +205,8 @@ export function FaqView({ initialFaqItems }: FaqViewProps) {
                     <div
                       className={
                         isOpen
-                          ? 'px-5 sm:px-6 pb-6 pt-1 text-xs sm:text-sm text-[#7A5644] leading-relaxed border-t border-[#F2E4D6]'
-                          : 'hidden'
+                          ? "px-5 sm:px-6 pb-6 pt-1 text-xs sm:text-sm text-[#7A5644] leading-relaxed border-t border-[#F2E4D6]"
+                          : "hidden"
                       }
                     >
                       {faq.answer}
@@ -215,7 +224,9 @@ export function FaqView({ initialFaqItems }: FaqViewProps) {
               Still Have Questions?
             </h2>
             <p className="text-xs sm:text-sm text-[#7A5644] max-w-md mb-6 leading-relaxed">
-              Our curation and customer support team is ready to assist you via WhatsApp daily ({store.operatingHours || '10:00 AM – 5:00 PM WIB'}).
+              Our curation and customer support team is ready to assist you via
+              WhatsApp daily ({store.operatingHours || "10:00 AM – 5:00 PM WIB"}
+              ).
             </p>
             <a
               href={waSupportUrl}

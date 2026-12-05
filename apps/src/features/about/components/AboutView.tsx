@@ -90,7 +90,7 @@ export function AboutView({ initialCms }: AboutViewProps) {
               </p>
             </div>
 
-            <div className="relative w-52 h-44 sm:w-64 sm:h-52 shrink-0">
+            <div className="relative w-60 h-52 sm:w-72 sm:h-60 md:w-80 md:h-64 shrink-0">
               <Image
                 src="/images/mascot/maskot-peluk-hati.png"
                 alt="BabyShalls Boutique Mascot"

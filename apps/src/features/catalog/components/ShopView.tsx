@@ -35,19 +35,15 @@ function ShopContent({ initialProducts }: ShopContentProps) {
       <section className="py-10 sm:py-14 flex-1">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-8">
           <div className="flex flex-col lg:flex-row items-start gap-8 lg:gap-12">
-            <div className="w-full lg:hidden flex items-center justify-between gap-3 border-b border-[#F2E4D6] pb-4">
+            <div className="w-full lg:hidden flex items-center justify-between gap-3">
               <button
                 type="button"
                 onClick={() => setIsFilterDrawerOpen(true)}
-                className="inline-flex items-center gap-2 px-4 py-2 bg-[#FFF6EA] text-[#B05A26] border border-[#E6D2C0] text-sm font-medium rounded-[2px] cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-[#FFF6EA] text-[#B05A26] border border-[#E6D2C0] text-sm font-medium rounded-[2px] cursor-pointer"
               >
                 <SlidersHorizontal className="w-4 h-4" />
                 <span>Filters &amp; Categories</span>
               </button>
-
-              <span className="text-xs text-[#7A5644]">
-                Showing {filters.displayedProducts.length} of {filters.filteredProducts.length} items
-              </span>
             </div>
 
             <ShopFilterSidebar

@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import { RotateCcw, Search, X } from 'lucide-react';
 
 interface ShopFilterSidebarProps {
@@ -52,15 +52,34 @@ export const ShopFilterSidebar: React.FC<ShopFilterSidebarProps> = ({
   onOnlyDiscountChange,
   onResetFilters,
 }) => {
+  useEffect(() => {
+    if (!isFilterDrawerOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCloseDrawer();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isFilterDrawerOpen, onCloseDrawer]);
+
   return (
     <aside
+      onClick={(e) => {
+        if (isFilterDrawerOpen && e.target === e.currentTarget) {
+          onCloseDrawer();
+        }
+      }}
       className={`w-full lg:w-[264px] shrink-0 ${isFilterDrawerOpen
-          ? 'fixed inset-0 z-50 bg-black/40 flex justify-end lg:static lg:bg-transparent'
+          ? 'fixed inset-0 z-[100] bg-[#4A2A1C]/45 backdrop-blur-[1px] flex justify-end lg:static lg:bg-transparent lg:backdrop-blur-none'
           : 'hidden lg:block'
         }`}
     >
       <div
-        className={`w-full max-w-xs lg:max-w-none bg-white p-6 lg:p-0 h-full lg:h-auto overflow-y-auto lg:overflow-visible flex flex-col gap-7 ${isFilterDrawerOpen ? 'shadow-2xl' : ''
+        className={`w-full max-w-xs lg:max-w-none bg-white p-6 pb-10 lg:p-0 h-dvh lg:h-auto max-h-dvh lg:max-h-none overflow-y-auto overscroll-contain lg:overflow-visible flex flex-col gap-7 ${isFilterDrawerOpen ? 'shadow-2xl' : ''
           }`}
       >
         {/* Mobile Drawer Header */}
