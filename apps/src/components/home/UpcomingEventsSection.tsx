@@ -6,6 +6,7 @@ import { ArrowRight, Calendar, Loader2 } from 'lucide-react';
 import { usePublicEvents } from '@/hooks/useEvents';
 import { EventCard } from '@/components/events/EventCard';
 import { PublicEventDto } from '@/lib/event-types';
+import { isEventEnded } from '@/lib/event-status';
 
 interface UpcomingEventsSectionProps {
   initialEvents?: PublicEventDto[];
@@ -13,7 +14,7 @@ interface UpcomingEventsSectionProps {
 
 export const UpcomingEventsSection: React.FC<UpcomingEventsSectionProps> = ({ initialEvents }) => {
   const { data: publicEvents = [], isLoading } = usePublicEvents(initialEvents);
-  const featuredEvents = publicEvents.slice(0, 3);
+  const featuredEvents = publicEvents.filter((ev) => !isEventEnded(ev.eventDate)).slice(0, 3);
 
   return (
     <section id="workshops" className="py-16 sm:py-20 bg-white w-full">

@@ -10,6 +10,7 @@ import { RichTextContent } from '@/components/ui/RichTextContent';
 import { usePublicEvent } from '@/hooks/useEvents';
 import type { PublicEventDto } from '@/lib/event-types';
 import { formatIDR } from '@/lib/utils';
+import { isEventEnded } from '@/lib/event-status';
 import { EventBookingSidebar } from './EventBookingSidebar';
 
 interface EventDetailViewProps {
@@ -69,6 +70,7 @@ export function EventDetailView({ initialEvent }: EventDetailViewProps) {
   const eventId = resolvedEvent.slug || resolvedEvent.id;
   const priceLabel = price === 0 ? 'FREE' : formatIDR(price);
   const isFree = price === 0;
+  const isEnded = isEventEnded(resolvedEvent.eventDate);
   const totalPrice = childrenCount * price;
   const quotaPercent = Math.min(100, Math.round((quotaFilled / quotaTotal) * 100));
 
@@ -197,6 +199,7 @@ export function EventDetailView({ initialEvent }: EventDetailViewProps) {
                 eventId={eventId}
                 isFree={isFree}
                 priceLabel={priceLabel}
+                isEnded={isEnded}
                 quotaFilled={quotaFilled}
                 quotaTotal={quotaTotal}
                 seatsLeft={seatsLeft}

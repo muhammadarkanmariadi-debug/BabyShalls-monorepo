@@ -7,6 +7,7 @@ import { Check, ChevronDown, Share2 } from 'lucide-react';
 interface EventBookingSidebarProps {
   eventId: string;
   isFree: boolean;
+  isEnded?: boolean;
   priceLabel: string;
   quotaFilled: number;
   quotaTotal: number;
@@ -22,6 +23,7 @@ interface EventBookingSidebarProps {
 export function EventBookingSidebar({
   eventId,
   isFree,
+  isEnded = false,
   priceLabel,
   quotaFilled,
   quotaTotal,
@@ -82,7 +84,7 @@ export function EventBookingSidebar({
             <select
               value={childrenCount}
               onChange={(e) => onChildrenCountChange(Number(e.target.value))}
-              disabled={seatsLeft <= 0}
+              disabled={isEnded || seatsLeft <= 0}
               className="w-full appearance-none px-4 py-2.5 bg-white border border-[#E6D2C0] rounded-[2px] text-base text-[#4A2A1C] focus:outline-hidden focus:border-[#B05A26] cursor-pointer disabled:bg-[#FFFBF5] disabled:cursor-not-allowed"
             >
               <option value={1}>1 child</option>
@@ -105,13 +107,21 @@ export function EventBookingSidebar({
           </span>
         </div>
 
-        {seatsLeft <= 0 ? (
+        {isEnded ? (
           <button
             type="button"
             disabled
             className="w-full py-3.5 bg-[#F2E4D6] text-[#7A5644] font-medium text-base rounded-[2px] text-center cursor-not-allowed"
           >
-            Fully Booked
+            Event Ended
+          </button>
+        ) : seatsLeft <= 0 ? (
+          <button
+            type="button"
+            disabled
+            className="w-full py-3.5 bg-[#F7C94B] text-[#4A2A1C] font-bold text-base rounded-[2px] text-center cursor-not-allowed"
+          >
+            Full Booked
           </button>
         ) : (
           <Link

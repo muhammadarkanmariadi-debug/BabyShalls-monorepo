@@ -66,8 +66,8 @@ export function EventCard({ event, className = '' }: EventCardProps) {
 
         <div className="absolute top-3 right-3 z-10">
           {isFull ? (
-            <span className="bg-[#7A5644] text-white text-[11px] font-medium px-2 py-0.5 rounded-[2px]">
-              Fully Booked
+            <span className="bg-[#F7C94B] text-[#4A2A1C] text-[11px] font-bold px-2.5 py-0.5 rounded-[2px] shadow-xs">
+              Full Booked
             </span>
           ) : isLimited ? (
             <span className="bg-[#C0392B] text-white text-[11px] font-medium px-2 py-0.5 rounded-[2px]">

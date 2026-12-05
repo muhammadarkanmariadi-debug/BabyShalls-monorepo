@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { Edit2, ExternalLink, Trash2, Users } from 'lucide-react';
 import type { AdminEventDto } from '@/hooks/useAdminEvents';
+import { isEventEnded } from '@/lib/event-status';
 import { formatIDR } from '@/lib/utils';
 
 interface WorkshopsViewProps {
@@ -28,6 +29,7 @@ export function WorkshopsListTable({ events, onDelete }: WorkshopsViewProps) {
         <tbody className="divide-y divide-[#F2E4D6]">
           {events.map((ev) => {
             const publicHref = `/events/${encodeURIComponent(ev.slug || ev.id)}`;
+            const ended = isEventEnded(ev.eventDate);
             return (
               <tr key={ev.id} className="hover:bg-[#FFFBF5] transition-colors">
                 <td className="py-3 px-3.5">
@@ -73,6 +75,10 @@ export function WorkshopsListTable({ events, onDelete }: WorkshopsViewProps) {
                   {ev.isDraft ? (
                     <span className="px-2.5 py-0.5 rounded-full bg-[#FDF0ED] border border-[#F5C2B8] text-[10px] font-bold text-[#C0392B]">
                       Draft
+                    </span>
+                  ) : ended ? (
+                    <span className="px-2.5 py-0.5 rounded-full bg-[#E4ECFB] border border-[#92B2F3] text-[10px] font-bold text-[#3F5FA0]">
+                      Completed
                     </span>
                   ) : (
                     <span className="px-2.5 py-0.5 rounded-full bg-[#DDF1E5] border border-[#82BC85] text-[10px] font-bold text-[#2A6E37]">

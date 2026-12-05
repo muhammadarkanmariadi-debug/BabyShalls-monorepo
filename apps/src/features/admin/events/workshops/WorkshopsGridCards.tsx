@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { Calendar, Edit2, ExternalLink, MapPin, Trash2, Users } from 'lucide-react';
 import type { AdminEventDto } from '@/hooks/useAdminEvents';
+import { isEventEnded } from '@/lib/event-status';
 import { formatIDR } from '@/lib/utils';
 
 interface WorkshopsGridCardsProps {
@@ -16,6 +17,7 @@ export function WorkshopsGridCards({ events, onDelete }: WorkshopsGridCardsProps
     <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
       {events.map((ev) => {
         const publicHref = `/events/${encodeURIComponent(ev.slug || ev.id)}`;
+        const ended = isEventEnded(ev.eventDate);
         return (
           <div
             key={ev.id}
@@ -45,10 +47,12 @@ export function WorkshopsGridCards({ events, onDelete }: WorkshopsGridCardsProps
                 <span
                   className={`absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full text-[10px] font-bold ${ev.isDraft
                       ? 'bg-[#FDF0ED] border border-[#F5C2B8] text-[#C0392B]'
-                      : 'bg-[#DDF1E5] border border-[#82BC85] text-[#2A6E37]'
+                      : ended
+                        ? 'bg-[#E4ECFB] border border-[#92B2F3] text-[#3F5FA0]'
+                        : 'bg-[#DDF1E5] border border-[#82BC85] text-[#2A6E37]'
                     }`}
                 >
-                  {ev.isDraft ? 'Draft' : 'Published'}
+                  {ev.isDraft ? 'Draft' : ended ? 'Completed' : 'Published'}
                 </span>
               </div>
 

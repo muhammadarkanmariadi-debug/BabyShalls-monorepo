@@ -6,6 +6,7 @@ import { verifyJwt } from '../lib/jwt';
 import { createMidtransSnapTransaction } from '../lib/midtrans';
 import { runWithIdempotency } from '../middleware/idempotency';
 import { ALL_EVENTS } from '@/src/data/eventsData';
+import { isEventEnded } from '@/src/lib/event-status';
 
 const eventsRouter = new Hono();
 
@@ -23,14 +24,16 @@ const registerEventSchema = z.object({
 eventsRouter.get('/', async (c) => {
   try {
     const events = await prisma.event.findMany({
-      where: { isActive: true },
+      where: { isActive: true, isDraft: false },
       orderBy: { eventDate: 'asc' },
     });
 
-    const enriched = events.map((ev) => ({
-      ...ev,
-      price: Number(ev.price),
-    }));
+    const enriched = events
+      .filter((ev) => !isEventEnded(ev.eventDate))
+      .map((ev) => ({
+        ...ev,
+        price: Number(ev.price),
+      }));
 
     return c.json(
       { success: true, data: enriched },
@@ -84,7 +87,14 @@ eventsRouter.get('/:idOrSlug', async (c) => {
     }
 
     return c.json(
-      { success: true, data: { ...event, price: Number(event.price) } },
+      {
+        success: true,
+        data: {
+          ...event,
+          price: Number(event.price),
+          isEnded: isEventEnded(event.eventDate),
+        },
+      },
       200,
       { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600' }
     );
@@ -101,7 +111,7 @@ eventsRouter.post('/register', async (c) => {
     try {
       body = JSON.parse(rawBody);
     } catch {
-      return { status: 400, body: { success: false, error: 'Payload JSON tidak valid.' } };
+      return { status: 400, body: { success: false, error: 'Invalid JSON payload.' } };
     }
 
     const parsed = registerEventSchema.safeParse(body);
@@ -110,7 +120,7 @@ eventsRouter.post('/register', async (c) => {
         status: 400,
         body: {
           success: false,
-          error: parsed.error.issues[0]?.message || 'Data pendaftaran event tidak valid.',
+          error: parsed.error.issues[0]?.message || 'Invalid event registration data.',
           code: 'VALIDATION_ERROR',
         },
       };
@@ -153,13 +163,20 @@ eventsRouter.post('/register', async (c) => {
     }
 
     if (!event) {
-      return { status: 404, body: { success: false, error: 'Event tidak ditemukan.', code: 'NOT_FOUND' } };
+      return { status: 404, body: { success: false, error: 'Workshop event not found.', code: 'NOT_FOUND' } };
+    }
+
+    if (isEventEnded(event.eventDate)) {
+      return {
+        status: 400,
+        body: { success: false, error: 'This workshop has already ended.', code: 'EVENT_ENDED' },
+      };
     }
 
     if (event.quota < ticketQuantity) {
       return {
         status: 400,
-        body: { success: false, error: 'Kuota peserta untuk workshop ini sudah penuh.', code: 'QUOTA_FULL' },
+        body: { success: false, error: 'Participant quota for this workshop is full.', code: 'QUOTA_FULL' },
       };
     }
 

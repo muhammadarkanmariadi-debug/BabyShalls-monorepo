@@ -6,6 +6,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { Calendar, Loader2, MapPin, Maximize2, Plus, Ticket, Users } from 'lucide-react';
 import type { AccountTicket } from '@/hooks/useAccount';
 import { formatIDR } from '@/lib/utils';
+import { isEventEnded } from '@/lib/event-status';
 import { TicketQrModal } from './TicketQrModal';
 
 interface TicketsTabProps {
@@ -13,7 +14,13 @@ interface TicketsTabProps {
   isLoading: boolean;
 }
 
-const getTicketStatusBadge = (status: string) => {
+const getTicketStatusBadge = (status: string, ended: boolean) => {
+  if (ended) {
+    return {
+      label: 'Event Completed',
+      className: 'bg-[#F2E4D6] text-[#7A5644] border border-[#E6D2C0]',
+    };
+  }
   switch (status.toUpperCase()) {
     case 'CHECKED_IN':
       return {
@@ -78,7 +85,8 @@ export const TicketsTab: React.FC<TicketsTabProps> = ({ tickets, isLoading }) =>
           <div className="space-y-4">
             {tickets.map((tkt) => {
               const qrValue = tkt.ticketCode || tkt.id;
-              const statusBadge = getTicketStatusBadge(tkt.status);
+              const ended = isEventEnded(tkt.event?.eventDate);
+              const statusBadge = getTicketStatusBadge(tkt.status, ended);
               const paymentBadge = getPaymentBadge(tkt.paymentStatus);
               const formattedDate = tkt.event?.eventDate
                 ? new Date(tkt.event.eventDate).toLocaleDateString('en-US', {

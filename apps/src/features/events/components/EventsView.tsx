@@ -1,18 +1,39 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useSyncExternalStore } from 'react';
 import Image from 'next/image';
-import { Calendar, Loader2 } from 'lucide-react';
+import { Calendar, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
 import { EventCard } from '@/components/events/EventCard';
 import { usePublicEvents } from '@/hooks/useEvents';
 import { PublicEventDto } from '@/lib/event-types';
+import { isEventEnded } from '@/lib/event-status';
 
 interface EventsViewProps {
   initialEvents?: PublicEventDto[];
 }
 
+const DESKTOP_EVENTS_PER_PAGE = 9;
+const MOBILE_EVENTS_PER_PAGE = 5;
+
+function subscribeMobileBreakpoint(onChange: () => void) {
+  const mq = window.matchMedia('(max-width: 767px)');
+  mq.addEventListener('change', onChange);
+  return () => mq.removeEventListener('change', onChange);
+}
+
+function getIsMobileViewport() {
+  return window.matchMedia('(max-width: 767px)').matches;
+}
+
 export function EventsView({ initialEvents }: EventsViewProps) {
   const [activeFilter, setActiveFilter] = useState<string>('All');
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const isMobile = useSyncExternalStore(
+    subscribeMobileBreakpoint,
+    getIsMobileViewport,
+    () => false
+  );
+  const eventsPerPage = isMobile ? MOBILE_EVENTS_PER_PAGE : DESKTOP_EVENTS_PER_PAGE;
   const { data: events = [], isLoading } = usePublicEvents(initialEvents);
 
   const filterTabs = [
@@ -25,15 +46,27 @@ export function EventsView({ initialEvents }: EventsViewProps) {
     'Live Sale',
   ];
 
+  const activeEvents = useMemo(
+    () => events.filter((ev) => !isEventEnded(ev.eventDate)),
+    [events]
+  );
+
   const filteredEvents = useMemo(() => {
-    return events.filter((ev) => {
+    return activeEvents.filter((ev) => {
       const isFree = Number(ev.price || 0) === 0;
       if (activeFilter === 'All') return true;
       if (activeFilter === 'Free') return isFree;
       if (activeFilter === 'Paid') return !isFree;
       return (ev.category || '').toLowerCase() === activeFilter.toLowerCase();
     });
-  }, [events, activeFilter]);
+  }, [activeEvents, activeFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredEvents.length / eventsPerPage));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedEvents = useMemo(() => {
+    const start = (safePage - 1) * eventsPerPage;
+    return filteredEvents.slice(start, start + eventsPerPage);
+  }, [filteredEvents, safePage, eventsPerPage]);
 
   return (
     <div className="min-h-screen bg-white flex flex-col font-sans">
@@ -79,7 +112,10 @@ export function EventsView({ initialEvents }: EventsViewProps) {
                 return (
                   <button
                     key={tab}
-                    onClick={() => setActiveFilter(tab)}
+                    onClick={() => {
+                      setActiveFilter(tab);
+                      setCurrentPage(1);
+                    }}
                     className={`px-4 py-2 text-xs font-medium rounded-[2px] transition-colors cursor-pointer whitespace-nowrap ${isActive
                         ? 'bg-[#B05A26] text-white shadow-xs'
                         : 'bg-white border border-[#E6D2C0] text-[#4A2A1C] hover:border-[#B05A26]'
@@ -124,7 +160,10 @@ export function EventsView({ initialEvents }: EventsViewProps) {
                 {activeFilter !== 'All' && (
                   <button
                     type="button"
-                    onClick={() => setActiveFilter('All')}
+                    onClick={() => {
+                      setActiveFilter('All');
+                      setCurrentPage(1);
+                    }}
                     className="mt-4 px-4 py-2 bg-[#B05A26] text-white text-xs font-semibold rounded-[2px] hover:bg-[#8E431A] transition-colors cursor-pointer"
                   >
                     Show All Events
@@ -132,11 +171,60 @@ export function EventsView({ initialEvents }: EventsViewProps) {
                 )}
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-7">
-                {filteredEvents.map((ev) => (
-                  <EventCard key={ev.id} event={ev} />
-                ))}
-              </div>
+              <>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-7">
+                  {paginatedEvents.map((ev) => (
+                    <EventCard key={ev.id} event={ev} />
+                  ))}
+                </div>
+
+                {totalPages > 1 && (
+                  <div className="mt-10 pt-6 border-t border-[#F2E4D6] flex flex-col sm:flex-row items-center justify-between gap-4">
+                    <span className="text-xs text-[#7A5644]">
+                      Showing {(safePage - 1) * eventsPerPage + 1}–
+                      {Math.min(safePage * eventsPerPage, filteredEvents.length)} of{' '}
+                      {filteredEvents.length} events
+                    </span>
+
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={safePage <= 1}
+                        onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium border border-[#E6D2C0] bg-white text-[#4A2A1C] hover:border-[#B05A26] rounded-[2px] transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                      >
+                        <ChevronLeft className="w-3.5 h-3.5" />
+                        <span>Prev</span>
+                      </button>
+
+                      {Array.from({ length: totalPages }, (_, idx) => idx + 1).map((pageNum) => (
+                        <button
+                          key={pageNum}
+                          type="button"
+                          onClick={() => setCurrentPage(pageNum)}
+                          className={`w-8 h-8 text-xs font-semibold rounded-[2px] transition-colors cursor-pointer ${
+                            pageNum === safePage
+                              ? 'bg-[#B05A26] text-white'
+                              : 'border border-[#E6D2C0] bg-white text-[#4A2A1C] hover:border-[#B05A26]'
+                          }`}
+                        >
+                          {pageNum}
+                        </button>
+                      ))}
+
+                      <button
+                        type="button"
+                        disabled={safePage >= totalPages}
+                        onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium border border-[#E6D2C0] bg-white text-[#4A2A1C] hover:border-[#B05A26] rounded-[2px] transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                      >
+                        <span>Next</span>
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </>
             )}
           </div>
         </div>
