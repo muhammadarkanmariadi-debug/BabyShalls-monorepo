@@ -46,7 +46,7 @@ export default function CartPage() {
 
   return (
     <div className="min-h-screen bg-white flex flex-col font-sans">
-      <main className="py-6 sm:py-10 flex-1 bg-[#FFFBF5]">
+      <main className="py-6 sm:py-10 flex-1 bg-white">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-8">
           <div className="flex items-baseline gap-3 mb-6 sm:mb-8 pb-4 border-b border-[#F2E4D6]">
             <h1 className="text-2xl sm:text-3xl font-medium text-[#4A2A1C] tracking-tight">

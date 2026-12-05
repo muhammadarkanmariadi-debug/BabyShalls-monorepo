@@ -18,7 +18,7 @@ import { useAccountDashboard } from '@/features/account/hooks/useAccountDashboar
 
 function AccountLoadingShell() {
   return (
-    <div className="min-h-[70vh] bg-[#FFF6EA] flex flex-col items-center justify-center p-6 font-sans">
+    <div className="min-h-[70vh] bg-white flex flex-col items-center justify-center p-6 font-sans">
       <Loader2 className="w-7 h-7 text-[#B05A26] animate-spin mb-3" />
       <p className="text-xs font-medium text-[#7A5644]">Loading your BabyShalls account...</p>
     </div>

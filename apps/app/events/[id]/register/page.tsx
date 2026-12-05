@@ -17,7 +17,7 @@ function EventRegistrationContent() {
 
   if (reg.isEventLoading) {
     return (
-      <div className="min-h-screen bg-[#FFF6EA] flex flex-col items-center justify-center gap-3 font-sans">
+      <div className="min-h-screen bg-white flex flex-col items-center justify-center gap-3 font-sans">
         <Loader2 className="w-7 h-7 animate-spin text-[#B05A26]" />
         <p className="text-sm text-[#7A5644]">Loading event registration...</p>
       </div>
@@ -26,7 +26,7 @@ function EventRegistrationContent() {
 
   if (!reg.dbEvent) {
     return (
-      <div className="min-h-screen bg-[#FFF6EA] flex flex-col items-center justify-center px-4 text-center font-sans">
+      <div className="min-h-screen bg-white flex flex-col items-center justify-center px-4 text-center font-sans">
         <AlertCircle className="w-10 h-10 text-[#B05A26] mb-3" />
         <h1 className="text-2xl font-medium text-[#4A2A1C] mb-2">Event Not Found</h1>
         <p className="text-sm text-[#7A5644] mb-6 max-w-md">
@@ -118,7 +118,7 @@ export default function EventRegistrationPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#FFF6EA] flex flex-col items-center justify-center gap-3 font-sans">
+        <div className="min-h-screen bg-white flex flex-col items-center justify-center gap-3 font-sans">
           <Loader2 className="w-7 h-7 animate-spin text-[#B05A26]" />
           <p className="text-sm text-[#7A5644]">Loading event registration...</p>
         </div>

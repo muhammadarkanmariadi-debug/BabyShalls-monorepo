@@ -9,7 +9,7 @@ export default function manifest(): MetadataRoute.Manifest {
       'Independent children’s bookstore, Montessori wooden toys, gift hampers, and kids workshops in Citraland Malang.',
     start_url: '/',
     display: 'standalone',
-    background_color: '#FFF6EA',
+    background_color: '#FFFFFF',
     theme_color: '#B05A26',
     icons: [
       {

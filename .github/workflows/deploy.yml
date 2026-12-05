@@ -15,7 +15,7 @@ on:
         description: 'Run Prisma db push on production database during deploy'
         required: false
         type: boolean
-        default: false
+        default: true
       sync_env_from_github:
         description: 'Sync apps/.env on VPS from GitHub Secrets & Variables before build'
         required: false
@@ -211,7 +211,7 @@ jobs:
           SSH_PORT: ${{ vars.SSH_PORT }}
           SSH_USER: ${{ vars.SSH_USER }}
           DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
-          RUN_DB_PUSH: ${{ inputs.run_db_push == true }}
+          RUN_DB_PUSH: ${{ github.event_name == 'push' || inputs.run_db_push == true }}
         run: |
           PORT="${SSH_PORT:-22}"
           ssh -i ~/.ssh/deploy_key -p "$PORT" -o StrictHostKeyChecking=accept-new "${SSH_USER}@${SSH_HOST}" \

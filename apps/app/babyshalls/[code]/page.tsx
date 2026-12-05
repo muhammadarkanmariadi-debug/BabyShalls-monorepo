@@ -46,7 +46,7 @@ export default async function BabyshallsShortlinkRedirectPage({
   }
 
   return (
-    <div className="min-h-screen bg-[#FFF6EA] flex flex-col items-center justify-center p-6 text-center text-[#4A2A1C]">
+    <div className="min-h-screen bg-white flex flex-col items-center justify-center p-6 text-center text-[#4A2A1C]">
       <h1 className="font-heading text-2xl font-bold mb-2">Link Unavailable</h1>
       <p className="text-sm text-[#7A5644] mb-5">
         This shortlink could not be found or is no longer active.

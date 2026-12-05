@@ -19,7 +19,7 @@ function OrderSuccessContent() {
 
   return (
     <div className="min-h-screen bg-white flex flex-col font-sans">
-      <main className="flex-1 py-14 sm:py-20 flex items-center justify-center px-4 bg-[#FFF6EA]">
+      <main className="flex-1 py-14 sm:py-20 flex items-center justify-center px-4 bg-white">
         <div className="w-full max-w-[560px] bg-white border border-[#F2E4D6] rounded-[2px] p-8 sm:p-10 flex flex-col items-center text-center shadow-sm">
           <div className="relative w-44 h-44 mb-4">
             <Image
@@ -107,7 +107,7 @@ function OrderSuccessContent() {
 
 export default function OrderSuccessPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#FFF6EA]" />}>
+    <Suspense fallback={<div className="min-h-screen bg-white" />}>
       <OrderSuccessContent />
     </Suspense>
   );

@@ -95,7 +95,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className={`${poppins.variable} ${quicksand.variable} scroll-smooth`}>
-      <body className="min-h-screen bg-[#FFF6EA] text-[#4A2A1C] font-sans antialiased selection:bg-[#FBE6D8] selection:text-[#B05A26]">
+      <body className="min-h-screen bg-[#FFFFFF] text-[#4A2A1C] font-sans antialiased selection:bg-[#FBE6D8] selection:text-[#B05A26]">
         <QueryProvider>
           <CmsProvider>
             <CartProvider>

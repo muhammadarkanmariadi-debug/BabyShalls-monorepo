@@ -65,7 +65,7 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#FFF6EA] flex flex-col justify-between font-sans text-[#4A2A1C]">
+    <div className="min-h-screen bg-white flex flex-col justify-between font-sans text-[#4A2A1C]">
       {/* Top Bar */}
       <div className="px-6 py-5 flex items-center justify-between">
         <Link

@@ -54,7 +54,7 @@
   --color-red-600: #C0392B;
 
   /* Semantic Aliases */
-  --color-bg-page: #FFF6EA;
+  --color-bg-page: #FFFFFF;
   --color-bg-surface: #FFFFFF;
   --color-bg-subtle: #FFFBF5;
   --color-bg-warm: #F9E0C8;
@@ -90,19 +90,19 @@
 }
 
 :root {
-  --background: #FFF6EA;
+  --background: #FFFFFF;
   --foreground: #4A2A1C;
 }
 
 @layer base {
   html {
     scroll-behavior: smooth;
-    background-color: #FFF6EA;
+    background-color: #FFFFFF;
     color: #4A2A1C;
   }
 
   body {
-    background-color: #FFF6EA;
+    background-color: #FFFFFF;
     color: #4A2A1C;
     font-family: var(--font-poppins), 'Poppins', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     -webkit-font-smoothing: antialiased;
@@ -129,7 +129,7 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #FFF6EA;
+  background: #FFFFFF;
 }
 
 ::-webkit-scrollbar-thumb {

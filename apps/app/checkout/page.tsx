@@ -70,7 +70,7 @@ export default function CheckoutPage() {
 
   if (!isAuthChecked) {
     return (
-      <div className="min-h-screen bg-[#FFF6EA] flex items-center justify-center font-sans">
+      <div className="min-h-screen bg-white flex items-center justify-center font-sans">
         <div className="flex items-center gap-2 text-xs text-[#7A5644]">
           <Loader2 className="w-4 h-4 animate-spin text-[#B05A26]" />
           <span>Verifying account session...</span>

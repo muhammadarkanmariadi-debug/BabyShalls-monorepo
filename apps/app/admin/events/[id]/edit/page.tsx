@@ -14,7 +14,7 @@ export default function EditAdminEventPage() {
 
   if (!ready || isLoading) {
     return (
-      <div className="min-h-screen bg-[#FFF6EA] flex items-center justify-center text-sm font-medium text-[#7A5644]">
+      <div className="min-h-screen bg-white flex items-center justify-center text-sm font-medium text-[#7A5644]">
         Loading event details...
       </div>
     );
