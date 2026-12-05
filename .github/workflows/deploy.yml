@@ -20,7 +20,7 @@ on:
         description: 'Run full Prisma seed (admin, demo catalog & regions) on production database'
         required: false
         type: boolean
-        default: false
+        default: true
       sync_env_from_github:
         description: 'Sync apps/.env on VPS from GitHub Secrets & Variables before build'
         required: false
@@ -122,6 +122,7 @@ jobs:
           TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
           SEED_ADMIN_EMAIL: ${{ vars.SEED_ADMIN_EMAIL }}
           SEED_ADMIN_PASSWORD: ${{ secrets.SEED_ADMIN_PASSWORD }}
+          REFUND_WINDOW_DAYS: ${{ vars.REFUND_WINDOW_DAYS }}
           MIDTRANS_IS_PRODUCTION: ${{ vars.MIDTRANS_IS_PRODUCTION }}
           NEXT_PUBLIC_MIDTRANS_IS_PRODUCTION: ${{ vars.NEXT_PUBLIC_MIDTRANS_IS_PRODUCTION }}
           MIDTRANS_SERVER_KEY: ${{ secrets.MIDTRANS_SERVER_KEY }}
@@ -164,6 +165,7 @@ jobs:
             TURNSTILE_SECRET_KEY
             SEED_ADMIN_EMAIL
             SEED_ADMIN_PASSWORD
+            REFUND_WINDOW_DAYS
             MIDTRANS_IS_PRODUCTION
             NEXT_PUBLIC_MIDTRANS_IS_PRODUCTION
             MIDTRANS_SERVER_KEY
@@ -217,7 +219,7 @@ jobs:
           SSH_USER: ${{ vars.SSH_USER }}
           DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
           RUN_DB_PUSH: ${{ github.event_name == 'push' || inputs.run_db_push == true }}
-          RUN_DB_SEED: ${{ inputs.run_db_seed == true }}
+          RUN_DB_SEED: ${{ github.event_name == 'push' || inputs.run_db_seed == true }}
         run: |
           PORT="${SSH_PORT:-22}"
           ssh -i ~/.ssh/deploy_key -p "$PORT" -o StrictHostKeyChecking=accept-new "${SSH_USER}@${SSH_HOST}" \
@@ -238,13 +240,14 @@ jobs:
           if [ "${RUN_DB_PUSH:-false}" = "true" ]; then
             echo "==> Pushing Prisma schema to production database"
             npm run prisma:push
-            echo "==> Seeding permanent shipping regions from backup JSON (non-destructive)"
-            npm run regions:seed --prefix apps
           fi
 
           if [ "${RUN_DB_SEED:-false}" = "true" ]; then
-            echo "==> Running full Prisma database seed"
+            echo "==> Running idempotent Prisma database seed (includes 9k+ shipping regions)"
             npm run prisma:seed
+          elif [ "${RUN_DB_PUSH:-false}" = "true" ]; then
+            echo "==> Seeding permanent shipping regions from backup JSON (non-destructive)"
+            npm run regions:seed --prefix apps
           fi
 
           echo "==> Building BabyShalls production bundle"

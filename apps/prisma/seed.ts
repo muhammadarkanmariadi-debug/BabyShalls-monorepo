@@ -11,6 +11,11 @@ async function main() {
     '../server/lib/shipping-regions'
   );
   try {
+    const isProduction = process.env.NODE_ENV === 'production';
+    const forceUpdate = process.env.SEED_FORCE_UPDATE === 'true';
+    const shouldOverwriteSeedRecords = !isProduction || forceUpdate;
+    const hasCustomAdminPassword = Boolean(process.env.SEED_ADMIN_PASSWORD?.trim());
+
     // 1. Seed default Admin & Demo Customer
   const adminEmail = process.env.SEED_ADMIN_EMAIL || 'admin@babyshalls.com';
   const adminPassword = process.env.SEED_ADMIN_PASSWORD || 'BabyShallsAdmin2026!';
@@ -18,7 +23,10 @@ async function main() {
 
   await prisma.user.upsert({
     where: { email: adminEmail },
-    update: { role: Role.ADMIN, passwordHash: adminHash },
+    update:
+      shouldOverwriteSeedRecords || hasCustomAdminPassword
+        ? { role: Role.ADMIN, passwordHash: adminHash }
+        : { role: Role.ADMIN },
     create: {
       email: adminEmail,
       name: 'Admin BabyShalls Malang',
@@ -32,7 +40,7 @@ async function main() {
   const userHash = await hashPassword('Bunda123!');
   const demoUser = await prisma.user.upsert({
     where: { email: userEmail },
-    update: { passwordHash: userHash },
+    update: shouldOverwriteSeedRecords ? { passwordHash: userHash } : {},
     create: {
       email: userEmail,
       name: 'Bunda Rania Putri',
@@ -207,13 +215,15 @@ async function main() {
   for (const coupon of initialCoupons) {
     await prisma.coupon.upsert({
       where: { code: coupon.code },
-      update: {
-        description: coupon.description,
-        discountType: coupon.discountType,
-        discountValue: coupon.discountValue,
-        maxDiscount: coupon.maxDiscount,
-        minOrder: coupon.minOrder,
-      },
+      update: shouldOverwriteSeedRecords
+        ? {
+            description: coupon.description,
+            discountType: coupon.discountType,
+            discountValue: coupon.discountValue,
+            maxDiscount: coupon.maxDiscount,
+            minOrder: coupon.minOrder,
+          }
+        : {},
       create: coupon,
     });
   }
@@ -511,23 +521,25 @@ async function main() {
   for (const prod of initialProducts) {
     await prisma.product.upsert({
       where: { slug: prod.slug },
-      update: {
-        name: prod.name,
-        description: prod.description,
-        price: prod.price,
-        originalPrice: prod.originalPrice,
-        authorOrBrand: prod.authorOrBrand,
-        stock: prod.stock,
-        weight: prod.weight,
-        ageGroup: prod.ageGroup,
-        category: prod.category,
-        subCategory: prod.subCategory,
-        images: prod.images,
-        features: prod.features,
-        isFeatured: prod.isFeatured ?? false,
-        isNewArrival: prod.isNewArrival ?? false,
-        isBestSeller: prod.isBestSeller ?? false,
-      },
+      update: shouldOverwriteSeedRecords
+        ? {
+            name: prod.name,
+            description: prod.description,
+            price: prod.price,
+            originalPrice: prod.originalPrice,
+            authorOrBrand: prod.authorOrBrand,
+            stock: prod.stock,
+            weight: prod.weight,
+            ageGroup: prod.ageGroup,
+            category: prod.category,
+            subCategory: prod.subCategory,
+            images: prod.images,
+            features: prod.features,
+            isFeatured: prod.isFeatured ?? false,
+            isNewArrival: prod.isNewArrival ?? false,
+            isBestSeller: prod.isBestSeller ?? false,
+          }
+        : {},
       create: prod,
     });
   }
@@ -599,17 +611,19 @@ async function main() {
   for (const ev of initialEvents) {
     await prisma.event.upsert({
       where: { slug: ev.slug },
-      update: {
-        title: ev.title,
-        description: ev.description,
-        category: ev.category,
-        bannerImage: ev.bannerImage,
-        eventDate: ev.eventDate,
-        timeString: ev.timeString,
-        location: ev.location,
-        price: ev.price,
-        quota: ev.quota,
-      },
+      update: shouldOverwriteSeedRecords
+        ? {
+            title: ev.title,
+            description: ev.description,
+            category: ev.category,
+            bannerImage: ev.bannerImage,
+            eventDate: ev.eventDate,
+            timeString: ev.timeString,
+            location: ev.location,
+            price: ev.price,
+            quota: ev.quota,
+          }
+        : {},
       create: ev,
     });
   }
@@ -664,19 +678,19 @@ async function main() {
 
   await prisma.siteContent.upsert({
     where: { key: 'hero_slides_json' },
-    update: { value: JSON.stringify(heroSlides) },
+    update: shouldOverwriteSeedRecords ? { value: JSON.stringify(heroSlides) } : {},
     create: { key: 'hero_slides_json', value: JSON.stringify(heroSlides) },
   });
 
   await prisma.siteContent.upsert({
     where: { key: 'hampers_image' },
-    update: { value: '/images/hampers-gift.jpg' },
+    update: shouldOverwriteSeedRecords ? { value: '/images/hampers-gift.jpg' } : {},
     create: { key: 'hampers_image', value: '/images/hampers-gift.jpg' },
   });
 
   await prisma.siteContent.upsert({
     where: { key: 'about_block_1_image' },
-    update: { value: '/images/store-boutique.jpg' },
+    update: shouldOverwriteSeedRecords ? { value: '/images/store-boutique.jpg' } : {},
     create: { key: 'about_block_1_image', value: '/images/store-boutique.jpg' },
   });
 
@@ -686,8 +700,11 @@ async function main() {
     await upsertShippingRegionsToDb(backupRegions);
   }
 
+    const seedModeLabel = shouldOverwriteSeedRecords
+      ? 'dev full-upsert'
+      : 'production safe-upsert';
     console.log(
-      `Seed completed: Admin, Demo User, ${initialCoupons.length} Coupons, ${initialProducts.length} Products, ${initialEvents.length} Events, ${heroSlides.length} Hero Slides & ${backupRegions.length} Shipping Regions.`
+      `Seed completed [${seedModeLabel}]: Admin, Demo User, ${initialCoupons.length} Coupons, ${initialProducts.length} Products, ${initialEvents.length} Events, ${heroSlides.length} Hero Slides & ${backupRegions.length} Shipping Regions.`
     );
   } finally {
     await prisma.$disconnect();

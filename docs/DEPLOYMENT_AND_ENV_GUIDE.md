@@ -9,12 +9,13 @@ Dokumen ini menjadi panduan resmi untuk mengotomasi *build*, pengujian, sinkroni
 
 1. **Continuous Integration ([`.github/workflows/ci.yml`](file:///e:/Project/OWN%20PROJECT/BabyShalls/.github/workflows/ci.yml))**
    - Berjalan otomatis pada setiap `push` ke `main` / `backup/**` dan `pull_request` ke `main`.
-   - Menjalankan `npm ci --prefix apps`, `npm run prisma:generate`, `npx --prefix apps tsc --noEmit`, `npm run test:idempotency --prefix apps`, dan `npm run build`.
+   - Menjalankan `npm ci --prefix apps`, `npm run prisma:generate`, `npm run typecheck --prefix apps`, `npm run lint --prefix apps`, `npm run check:ui --prefix apps`, 7 suite unit test (`test:idempotency`, `test:checkout`, `test:admin`, `test:mailer`, `test:notifications`, `test:resolution`, `test:shipping`), dan `npm run build`.
 2. **Continuous Deployment ([`.github/workflows/deploy.yml`](file:///e:/Project/OWN%20PROJECT/BabyShalls/.github/workflows/deploy.yml))**
    - Berjalan otomatis saat `push` ke branch `main` (mengabaikan perubahan hanya di `docs/**` atau `*.md`) atau secara manual melalui tab **Actions → Run workflow** (`workflow_dispatch`).
-   - Menyediakan 2 input manual pada `workflow_dispatch`:
+   - Menyediakan 3 input manual pada `workflow_dispatch`:
      - `sync_env_from_github` *(default `true`)*: menyusun `apps/.env` dari GitHub Environment `production` lalu mengunggahnya ke VPS via `scp`.
-     - `run_db_push` *(default `false`)*: menjalankan `npm run prisma:push` di VPS bila ada perubahan skema `schema.prisma`.
+     - `run_db_push` *(default `true`)*: menjalankan `npm run prisma:push` di VPS saat deploy (otomatis aktif saat push ke `main`).
+     - `run_db_seed` *(default `true`)*: menjalankan `npm run prisma:seed` di VPS secara idempoten & aman di mode `NODE_ENV=production` (tidak menimpa stok/harga/CMS live, sambil mengisi record baru & 9.016+ wilayah pengiriman).
    - Di VPS, proses deploy menggunakan `git fetch origin main && git reset --hard origin/main` agar file runtime lokal (`apps/.env` dan media upload di `apps/public/uploads/`) **tidak terhapus**, kemudian me-reload PM2 ([`ecosystem.config.cjs`](file:///e:/Project/OWN%20PROJECT/BabyShalls/ecosystem.config.cjs)) dan memverifikasi endpoint `/api/health` serta `/robots.txt`.
 
 ---
@@ -50,6 +51,7 @@ Gunakan template [`.env.production.example`](file:///e:/Project/OWN%20PROJECT/Ba
 | `TURNSTILE_SECRET_KEY` | **Secret** | Opsional | Secret Key Cloudflare Turnstile |
 | `SEED_ADMIN_EMAIL` | **Variable** | Opsional | Email akun admin awal saat seeding DB |
 | `SEED_ADMIN_PASSWORD` | **Secret** | Opsional | Password akun admin awal saat seeding DB |
+| `REFUND_WINDOW_DAYS` | **Variable** | Opsional | Batas hari garansi pengembalian barang setelah pesanan diterima (default: `3`) |
 
 ### D. Payment Gateway Midtrans *(Mode Production)*
 | Key | Tipe GitHub | Wajib | Keterangan |
@@ -63,8 +65,8 @@ Gunakan template [`.env.production.example`](file:///e:/Project/OWN%20PROJECT/Ba
 ### E. Logistik Pengiriman — Terkunci di Kota Malang (`RULE 03`)
 | Key | Tipe GitHub | Wajib | Keterangan |
 | :--- | :--- | :---: | :--- |
-| `MALANG_ORIGIN_RAJAONGKIR_ID` | **Variable** | Ya | ID Kecamatan origin Kota Malang (Klojen/Lowokwaru sesuai lokasi toko) |
-| `ORIGIN_SUBDISTRICT_ID` | **Variable** | Ya | ID Kecamatan origin KiriminAja Kota Malang |
+| `MALANG_ORIGIN_RAJAONGKIR_ID` | **Variable** | Ya | ID Kecamatan origin Kota Malang (default: `46757`, Sukun/Malang) |
+| `ORIGIN_SUBDISTRICT_ID` | **Variable** | Ya | ID Kecamatan origin KiriminAja/RajaOngkir Kota Malang (default: `46757`) |
 | `RAJAONGKIR_V2_BASE_URL` | **Variable** | Opsional | Default `https://rajaongkir.komerce.id/api/v1` |
 | `BINDERBYTE_BASE_URL` | **Variable** | Opsional | Default `https://api.binderbyte.com` |
 | `RAJAONGKIR_V2_API_KEYS` | **Secret** | Ya* | API Key RajaOngkir v2/Komerce (bisa dipisah koma jika multi-key) |
@@ -108,8 +110,8 @@ Sebelum mengarahkan domain produksi ke VPS, pastikan hal berikut sudah diperbaru
    - Tambahkan `https://<DOMAIN_ANDA>` ke **Authorized JavaScript origins** dan **Authorized redirect URIs**.
 3. **Cloudflare Turnstile** *(jika diaktifkan)*:
    - Tambahkan domain produksi ke daftar allowed hostnames widget Turnstile.
-4. **Database Schema & Seed Awal**:
-   - Pada deploy pertama atau saat perubahan Prisma schema, jalankan **Run workflow → `run_db_push: true`** di GitHub Actions, lalu seed data awal sekali dari VPS (`npm run prisma:seed`).
+4. **Database Schema & Seed Otomatis**:
+   - Pada setiap `push` ke `main` (dan default `workflow_dispatch`), workflow deploy otomatis menjalankan `npm run prisma:push` diikuti `npm run prisma:seed` yang berjalan dalam mode *production safe-upsert* (menambah data awal/wilayah pengiriman baru tanpa menimpa stok, harga, kupon, atau konten CMS produksi yang sudah diubah).
 
 ---
 
