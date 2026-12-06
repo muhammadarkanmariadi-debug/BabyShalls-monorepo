@@ -6,7 +6,8 @@ import { AgeGroup, DiscountType, Role } from '../server/generated/prisma/client'
 import { hashPassword } from '../server/lib/password';
 
 async function main() {
-  const { prisma } = await import('../server/lib/prisma');
+  const { disconnectPrisma, prisma } = await import('../server/lib/prisma');
+  const { closeRedis } = await import('../server/lib/redis');
   const { loadRegionsBackupJson, upsertShippingRegionsToDb } = await import(
     '../server/lib/shipping-regions'
   );
@@ -707,11 +708,15 @@ async function main() {
       `Seed completed [${seedModeLabel}]: Admin, Demo User, ${initialCoupons.length} Coupons, ${initialProducts.length} Products, ${initialEvents.length} Events, ${heroSlides.length} Hero Slides & ${backupRegions.length} Shipping Regions.`
     );
   } finally {
-    await prisma.$disconnect();
+    await Promise.allSettled([disconnectPrisma(), closeRedis()]);
   }
 }
 
-main().catch((err) => {
-  console.error('Seed failed:', err);
-  process.exit(1);
-});
+main()
+  .then(() => {
+    process.exit(0);
+  })
+  .catch((err) => {
+    console.error('Seed failed:', err);
+    process.exit(1);
+  });

@@ -222,7 +222,7 @@ jobs:
           RUN_DB_SEED: ${{ github.event_name == 'push' || inputs.run_db_seed == true }}
         run: |
           PORT="${SSH_PORT:-22}"
-          ssh -i ~/.ssh/deploy_key -p "$PORT" -o StrictHostKeyChecking=accept-new "${SSH_USER}@${SSH_HOST}" \
+          ssh -i ~/.ssh/deploy_key -p "$PORT" -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30 -o ServerAliveCountMax=20 "${SSH_USER}@${SSH_HOST}" \
             "DEPLOY_PATH='$DEPLOY_PATH' RUN_DB_PUSH='$RUN_DB_PUSH' RUN_DB_SEED='$RUN_DB_SEED' bash -s" <<'EOF'
           set -euo pipefail
 

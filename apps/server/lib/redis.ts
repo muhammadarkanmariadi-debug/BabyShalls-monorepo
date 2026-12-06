@@ -33,6 +33,20 @@ export function isRedisReady(): boolean {
   return Boolean(redis && redisAvailable && redis.status === 'ready');
 }
 
+export async function closeRedis(): Promise<void> {
+  if (!redis) return;
+  redisAvailable = false;
+  try {
+    if (redis.status === 'ready' || redis.status === 'connect') {
+      await redis.quit();
+    } else {
+      redis.disconnect();
+    }
+  } catch {
+    redis.disconnect();
+  }
+}
+
 export async function getCache<T>(key: string): Promise<T | null> {
   if (!isRedisReady() || !redis) return null;
   try {

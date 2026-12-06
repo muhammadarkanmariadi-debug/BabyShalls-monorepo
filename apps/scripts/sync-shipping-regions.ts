@@ -177,7 +177,8 @@ async function main() {
 
   // Dynamic imports ensure dotenv (.env.local) is injected before prisma client initialization
   const { LogisticsProvider } = await import('../server/generated/prisma/client');
-  const { prisma } = await import('../server/lib/prisma');
+  const { disconnectPrisma, prisma } = await import('../server/lib/prisma');
+  const { closeRedis } = await import('../server/lib/redis');
   const {
     getRajaOngkirKeys,
     getTodayDateKey,
@@ -369,11 +370,15 @@ async function main() {
       `[regions:sync] Requests=${fetchedRequests}, SkippedCovered=${skippedCovered}, Unique=${deduped.length}, NewlyInserted=${inserted}, TotalInDB=${totalInDb}, BackupSaved=${Math.max(backupSaved, exported)}`
     );
   } finally {
-    await prisma.$disconnect();
+    await Promise.allSettled([disconnectPrisma(), closeRedis()]);
   }
 }
 
-main().catch((err) => {
-  console.error('[regions] Command failed:', err);
-  process.exit(1);
-});
+main()
+  .then(() => {
+    process.exit(0);
+  })
+  .catch((err) => {
+    console.error('[regions] Command failed:', err);
+    process.exit(1);
+  });
