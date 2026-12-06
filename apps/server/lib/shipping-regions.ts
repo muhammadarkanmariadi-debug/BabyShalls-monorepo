@@ -10,7 +10,6 @@ import {
   RAJAONGKIR_DAILY_LIMIT,
   RAJAONGKIR_V2_BASE_URL,
 } from './shipping-calculator';
-import defaultBackupData from '../../prisma/data/shipping-regions-backup.json';
 
 export interface ShippingRegionSeedRecord {
   rajaongkirId: string;
@@ -217,10 +216,9 @@ function parseBackupRecords(parsed: unknown): ShippingRegionSeedRecord[] {
   return sortAndDedupeRegions(normalized);
 }
 
-export function loadRegionsBackupJson(backupPath?: string): ShippingRegionSeedRecord[] {
-  if (!backupPath) {
-    return parseBackupRecords(defaultBackupData);
-  }
+export function loadRegionsBackupJson(
+  backupPath = resolveShippingBackupPath()
+): ShippingRegionSeedRecord[] {
   if (!fs.existsSync(/*turbopackIgnore: true*/ backupPath)) {
     return [];
   }
