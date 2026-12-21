@@ -16,6 +16,11 @@ const MAIN_NAV_LINKS = [
   { href: '/faq', label: 'FAQ' },
 ] as const;
 
+const LEGAL_NAV_LINKS = [
+  { href: '/terms-and-policy', label: 'Terms & Policy' },
+  { href: '/refund-policy', label: 'Refund Policy' },
+] as const;
+
 export const Footer: React.FC = () => {
   const { cms } = useCms();
   const store = cms.store;
@@ -128,7 +133,21 @@ export const Footer: React.FC = () => {
             </div>
           </div>
 
-          <div className="text-center md:text-right text-[11px] text-[#7A5644]">
+          <div className="flex flex-col items-center md:items-end gap-1.5 text-[11px] text-[#7A5644]">
+            <nav
+              aria-label="Legal policies"
+              className="flex flex-wrap items-center justify-center md:justify-end gap-x-4 gap-y-1"
+            >
+              {LEGAL_NAV_LINKS.map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className="text-xs font-medium text-[#4A2A1C] hover:text-[#B05A26] underline-offset-4 hover:underline transition-colors"
+                >
+                  {item.label}
+                </Link>
+              ))}
+            </nav>
             <p>&copy; 2026 BabyShalls &bull; Citraland Malang. All rights reserved.</p>
           </div>
         </div>

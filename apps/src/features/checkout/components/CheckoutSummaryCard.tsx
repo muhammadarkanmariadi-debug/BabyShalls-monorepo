@@ -211,7 +211,21 @@ export const CheckoutSummaryCard: React.FC<CheckoutSummaryCardProps> = ({
         </button>
 
         <p className="text-[11px] text-[#7A5644] text-center leading-relaxed">
-          By clicking &quot;Pay Now&quot;, you agree to the Terms of Service &amp; Privacy Policy of BabyShalls Boutique Malang.
+          By clicking &quot;Pay Now&quot;, you agree to BabyShalls&apos;{' '}
+          <Link
+            href="/terms-and-policy"
+            className="font-medium text-[#B05A26] hover:text-[#8E431A] underline underline-offset-2 transition-colors"
+          >
+            Terms &amp; Policy
+          </Link>{' '}
+          and{' '}
+          <Link
+            href="/refund-policy"
+            className="font-medium text-[#B05A26] hover:text-[#8E431A] underline underline-offset-2 transition-colors"
+          >
+            Refund Policy
+          </Link>
+          .
         </p>
       </div>
     </aside>
