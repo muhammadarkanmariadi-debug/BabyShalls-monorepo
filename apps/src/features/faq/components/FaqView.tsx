@@ -75,7 +75,7 @@ export function FaqView({ initialFaqItems }: FaqViewProps) {
     });
   }, [faqItems, selectedCategory, searchQuery]);
 
-  const waSupportUrl = `https://wa.me/${store.whatsappNumber || "6281234567890"}?text=${encodeURIComponent(
+  const waSupportUrl = `https://wa.me/${store.whatsappNumber || "6281384086083"}?text=${encodeURIComponent(
     "Hello BabyShalls Team, I have a question regarding your store services.",
   )}`;
 

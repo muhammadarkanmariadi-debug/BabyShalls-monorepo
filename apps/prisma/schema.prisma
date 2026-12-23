@@ -358,10 +358,12 @@ model Order {
   cancelledAt  DateTime?
   cancelReason String?
 
-  // Midtrans
-  snapToken     String?
-  paymentMethod String?
-  paidAt        DateTime?
+  // Payment Gateway (midtrans | ipaymu)
+  paymentGateway String?
+  snapToken      String?
+  paymentUrl     String?
+  paymentMethod  String?
+  paidAt         DateTime?
 
   // KiriminAja
   courierCode     String? // jne, jnt, sicepat, anteraja
@@ -478,6 +480,8 @@ model EventRegistration {
   ticketQuantity  Int      @default(1)
   ticketCode      String?  @unique // e.g. BS-EVT-20261114-001 untuk QR Check-in
   paymentStatus   String   @default("FREE") // FREE, PENDING, PAID
+  paymentGateway  String?
+  paymentUrl      String?
   midtransOrderId String?
   status          String   @default("REGISTERED") // REGISTERED, CONFIRMED, CHECKED_IN
   createdAt       DateTime @default(now())

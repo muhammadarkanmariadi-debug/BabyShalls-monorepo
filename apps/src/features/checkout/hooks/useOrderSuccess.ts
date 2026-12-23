@@ -6,7 +6,7 @@ import { useOrderDetail } from '@/hooks/useOrders';
 import { hasCustomerToken } from '@/lib/auth-storage';
 import { extractApiError } from '@/lib/axios';
 import { mapOrderDetailToReceiptData } from '@/lib/domain/receipt-mapper';
-import { openMidtransSnap } from '@/lib/midtrans-snap';
+import { launchPayment } from '@/lib/payment-launcher';
 import type { ReceiptOrderData } from '@/lib/print-receipt';
 
 interface SavedOrderSnapshot {
@@ -108,7 +108,7 @@ export function useOrderSuccess(orderId: string, statusParam: string) {
           customerPhone: snapshotOrder?.customerPhone || null,
           shippingAddress: displayAddress || 'Malang Boutique Pickup',
           courierCode: displayShipping || null,
-          paymentMethod: snapshotOrder?.paymentMethod || 'Midtrans Payment Gateway',
+          paymentMethod: snapshotOrder?.paymentMethod || 'Online Payment Gateway',
           subtotal: typeof displayTotal === 'number' ? displayTotal : 0,
           discountAmount: 0,
           shippingCost: 0,
@@ -123,27 +123,32 @@ export function useOrderSuccess(orderId: string, statusParam: string) {
     setPaymentMessage(null);
     try {
       const res = await snapTokenMutation.mutateAsync(orderId);
-      const mode = openMidtransSnap(res.snapToken, res.redirectUrl, {
-        onSuccess: () => {
-          setPaymentMessage('Payment received! Refreshing order status...');
-          void refetchLiveOrder();
-        },
-        onPending: () => {
-          setPaymentMessage('Payment is awaiting completion.');
-          void refetchLiveOrder();
-        },
-        onError: () => {
-          setPaymentError('Payment could not be completed. Please try again.');
-        },
-        onClose: () => {
-          void refetchLiveOrder();
+      const mode = launchPayment({
+        gateway: res.paymentGateway,
+        snapToken: res.snapToken,
+        redirectUrl: res.redirectUrl,
+        callbacks: {
+          onSuccess: () => {
+            setPaymentMessage('Payment received! Refreshing order status...');
+            void refetchLiveOrder();
+          },
+          onPending: () => {
+            setPaymentMessage('Payment is awaiting completion.');
+            void refetchLiveOrder();
+          },
+          onError: () => {
+            setPaymentError('Payment could not be completed. Please try again.');
+          },
+          onClose: () => {
+            void refetchLiveOrder();
+          },
         },
       });
       if (mode === 'dev') {
-        setPaymentMessage('Midtrans development placeholder is active.');
+        setPaymentMessage('Payment gateway development placeholder is active.');
         void refetchLiveOrder();
       } else if (mode === 'unavailable') {
-        setPaymentError('Payment gateway popup is unavailable right now.');
+        setPaymentError('Payment gateway is unavailable right now.');
       }
     } catch (err: unknown) {
       setPaymentError(extractApiError(err, 'Unable to initiate payment for this order.'));

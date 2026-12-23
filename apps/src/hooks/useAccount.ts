@@ -190,7 +190,12 @@ export function useUpdateAccountWishlist() {
 
 export function useOrderSnapToken() {
   return useMutation<
-    { orderNumber: string; snapToken: string; redirectUrl: string },
+    {
+      orderNumber: string;
+      paymentGateway?: 'ipaymu' | 'midtrans' | string | null;
+      snapToken: string;
+      redirectUrl: string;
+    },
     unknown,
     string
   >({
@@ -200,7 +205,13 @@ export function useOrderSnapToken() {
 
 export function usePayEventTicket() {
   return useMutation<
-    { registrationId: string; finalAmount: number; snapToken: string; redirectUrl: string },
+    {
+      registrationId: string;
+      finalAmount: number;
+      paymentGateway?: 'ipaymu' | 'midtrans' | string | null;
+      snapToken: string;
+      redirectUrl: string;
+    },
     unknown,
     string
   >({

@@ -60,7 +60,7 @@ export function AboutView({ initialCms }: AboutViewProps) {
   );
 
   const waNumber =
-    cms.store.whatsappNumber || process.env.NEXT_PUBLIC_WA_NUMBER || '6281234567890';
+    cms.store.whatsappNumber || process.env.NEXT_PUBLIC_WA_NUMBER || '6281384086083';
   const waUrl = `https://wa.me/${waNumber}?text=${encodeURIComponent(
     'Hello BabyShalls, I would love to ask about visiting your Citraland Malang boutique.'
   )}`;

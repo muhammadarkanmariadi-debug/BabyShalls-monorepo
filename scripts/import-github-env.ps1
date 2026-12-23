@@ -26,6 +26,8 @@ $ExplicitSecretKeys = @(
     "REDIS_URL",
     "JWT_SECRET",
     "CRON_SECRET",
+    "IPAYMU_VA",
+    "IPAYMU_API_KEY",
     "MIDTRANS_SERVER_KEY",
     "MIDTRANS_CLIENT_KEY",
     "SMTP_USER",

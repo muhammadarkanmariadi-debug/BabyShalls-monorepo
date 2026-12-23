@@ -11,11 +11,20 @@ import {
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import {
-  cancelMidtransTransaction,
-  createMidtransSnapTransaction,
   supportsMidtransDirectRefund,
   verifyMidtransSignature,
 } from '../lib/midtrans';
+import {
+  getIpaymuConfig,
+  getIpaymuTransaction,
+  parseIpaymuWebhookPayload,
+  verifyIpaymuWebhookSignature,
+} from '../lib/ipaymu';
+import {
+  cancelGatewayPayment,
+  createGatewayPayment,
+  getActivePaymentGateway,
+} from '../lib/payment-gateway';
 import {
   ACTIVE_RESOLUTION_STATUSES,
   CANCEL_REQUEST_SLA_HOURS,
@@ -173,7 +182,9 @@ function formatCreatedOrderResponse(order: {
   discountAmount: unknown;
   shippingCost: unknown;
   grandTotal: unknown;
+  paymentGateway?: string | null;
   snapToken: string | null;
+  paymentUrl?: string | null;
   createdAt: Date;
 }, redirectUrl: string | null = null) {
   return {
@@ -184,8 +195,9 @@ function formatCreatedOrderResponse(order: {
     discountAmount: Number(order.discountAmount),
     shippingCost: Number(order.shippingCost),
     grandTotal: Number(order.grandTotal),
+    paymentGateway: order.paymentGateway ?? getActivePaymentGateway(),
     snapToken: order.snapToken,
-    redirectUrl,
+    redirectUrl: redirectUrl ?? order.paymentUrl ?? null,
     paymentExpiresAt: new Date(order.createdAt.getTime() + ORDER_EXPIRY_MS).toISOString(),
   };
 }
@@ -577,81 +589,45 @@ ordersRouter.post('/', requireAuth, async (c) => {
       }
 
       const resolvedEmail = authUser.email;
-      const serverKey = process.env.MIDTRANS_SERVER_KEY || '';
-      const isRealKey =
-        Boolean(serverKey) && !serverKey.includes('xxxx') && !serverKey.includes('sample');
-
+      const activeGateway = getActivePaymentGateway();
+      let paymentGateway: string | null = createdOrder.paymentGateway ?? activeGateway;
       let snapToken: string | null = createdOrder.snapToken;
-      let redirectUrl: string | null = null;
+      let redirectUrl: string | null = createdOrder.paymentUrl ?? null;
 
       if (grandTotal > 0) {
-        if (!isRealKey) {
-          snapToken = `snap-dev-${createdOrder.orderNumber}`;
-          redirectUrl = `https://app.sandbox.midtrans.com/snap/v2/vtweb/dev-${createdOrder.orderNumber}`;
+        try {
+          const payRes = await createGatewayPayment({
+            referenceId: createdOrder.orderNumber,
+            grandTotal,
+            items: sortedItems.map((it) => ({
+              id: it.productId,
+              name: it.name,
+              price: it.effectivePrice,
+              quantity: it.quantity,
+            })),
+            shippingCost: authoritativeShipping.shippingCost,
+            shippingLabel: `${authoritativeShipping.courierCode.toUpperCase()} (${authoritativeShipping.courierService})`,
+            discountAmount,
+            discountLabel: `Promo ${createdOrder.couponCode || 'Discount'}`,
+            customer: {
+              name: shippingAddress.recipientName,
+              email: resolvedEmail.endsWith('@guest.babyshalls.local') ? undefined : resolvedEmail,
+              phone: shippingAddress.phone,
+            },
+          });
+          paymentGateway = payRes.gateway;
+          snapToken = payRes.token;
+          redirectUrl = payRes.redirectUrl;
           await prisma.order.update({
             where: { id: createdOrder.id },
-            data: { snapToken },
+            data: {
+              paymentGateway: payRes.gateway,
+              snapToken: payRes.token,
+              paymentUrl: payRes.redirectUrl,
+            },
           });
-        } else {
-          try {
-            const roundedGrandTotal = Math.round(grandTotal);
-            const itemDetails: Array<{
-              id: string;
-              price: number;
-              quantity: number;
-              name: string;
-            }> = sortedItems.map((it) => ({
-              id: it.productId.slice(0, 50),
-              price: Math.round(it.effectivePrice),
-              quantity: it.quantity,
-              name: it.name.slice(0, 50),
-            }));
-
-            if (authoritativeShipping.shippingCost > 0) {
-              itemDetails.push({
-                id: 'SHIPPING_FEE',
-                price: Math.round(authoritativeShipping.shippingCost),
-                quantity: 1,
-                name: `${authoritativeShipping.courierCode.toUpperCase()} (${authoritativeShipping.courierService})`.slice(
-                  0,
-                  50
-                ),
-              });
-            }
-
-            if (discountAmount > 0) {
-              itemDetails.push({
-                id: 'COUPON_DISCOUNT',
-                price: -Math.round(discountAmount),
-                quantity: 1,
-                name: `Promo ${createdOrder.couponCode || 'Discount'}`.slice(0, 50),
-              });
-            }
-
-            const itemSum = itemDetails.reduce((s, d) => s + d.price * d.quantity, 0);
-
-            const txSnap = await createMidtransSnapTransaction({
-              transaction_details: {
-                order_id: createdOrder.orderNumber,
-                gross_amount: roundedGrandTotal,
-              },
-              ...(itemSum === roundedGrandTotal ? { item_details: itemDetails } : {}),
-              customer_details: {
-                first_name: shippingAddress.recipientName,
-                email: resolvedEmail.endsWith('@guest.babyshalls.local') ? undefined : resolvedEmail,
-                phone: shippingAddress.phone,
-              },
-              expiry: { unit: 'hours', duration: 24 },
-            });
-            snapToken = txSnap.token;
-            redirectUrl = txSnap.redirect_url;
-            await prisma.order.update({
-              where: { id: createdOrder.id },
-              data: { snapToken },
-            });
-          } catch (snapErr: unknown) {
-            console.warn('⚠️ Midtrans Snap creation failed during order checkout:', snapErr);
-          }
+        } catch (payErr: unknown) {
+          console.warn(`⚠️ Payment creation (${activeGateway}) failed during order checkout:`, payErr);
         }
       }
 
@@ -676,7 +652,12 @@ ordersRouter.post('/', requireAuth, async (c) => {
           totalAmount: grandTotal,
           shippingCourier: authoritativeShipping.courierCode,
           shippingService: authoritativeShipping.courierService,
-          paymentMethod: grandTotal === 0 ? 'Free / Fully Discounted' : 'Midtrans Payment Gateway',
+          paymentMethod:
+            grandTotal === 0
+              ? 'Free / Fully Discounted'
+              : paymentGateway === 'ipaymu'
+                ? 'iPaymu Payment Gateway'
+                : 'Midtrans Payment Gateway',
           orderDate: createdOrder.createdAt,
           shippingAddress: `${shippingAddress.address}, ${shippingAddress.city} ${shippingAddress.postalCode || ''}`.trim(),
         });
@@ -686,7 +667,10 @@ ordersRouter.post('/', requireAuth, async (c) => {
         status: 201,
         body: {
           success: true,
-          data: formatCreatedOrderResponse({ ...createdOrder, snapToken }, redirectUrl),
+          data: formatCreatedOrderResponse(
+            { ...createdOrder, paymentGateway, snapToken, paymentUrl: redirectUrl },
+            redirectUrl
+          ),
         },
       };
     },
@@ -820,62 +804,65 @@ ordersRouter.post('/:orderNumber/snap-token', requireAuth, async (c) => {
       );
     }
 
-    const serverKey = process.env.MIDTRANS_SERVER_KEY || '';
-    const isRealKey =
-      Boolean(serverKey) && !serverKey.includes('xxxx') && !serverKey.includes('sample');
+    const activeGateway = getActivePaymentGateway();
 
-    if (!isRealKey) {
-      const devToken = order.snapToken || `snap-dev-${order.orderNumber}`;
+    if (order.paymentGateway === 'ipaymu' && order.paymentUrl) {
       return c.json({
         success: true,
         data: {
           orderNumber: order.orderNumber,
-          snapToken: devToken,
-          redirectUrl: `https://app.sandbox.midtrans.com/snap/v2/vtweb/dev-${order.orderNumber}`,
+          paymentGateway: 'ipaymu',
+          snapToken: order.snapToken || '',
+          redirectUrl: order.paymentUrl,
         },
       });
     }
 
-    if (order.snapToken) {
+    if (order.paymentGateway !== 'ipaymu' && order.snapToken && activeGateway === 'midtrans') {
       return c.json({
         success: true,
         data: {
           orderNumber: order.orderNumber,
+          paymentGateway: 'midtrans',
           snapToken: order.snapToken,
-          redirectUrl: '',
+          redirectUrl: order.paymentUrl || '',
         },
       });
     }
 
     const addr = (order.shippingAddress || {}) as Record<string, string>;
-    const txSnap = await createMidtransSnapTransaction({
-      transaction_details: {
-        order_id: order.orderNumber,
-        gross_amount: Math.round(Number(order.grandTotal)),
-      },
-      customer_details: {
-        first_name: addr.recipientName || order.user.name,
+    const payRes = await createGatewayPayment({
+      referenceId: order.orderNumber,
+      grandTotal: Number(order.grandTotal),
+      items: [],
+      customer: {
+        name: addr.recipientName || order.user.name,
         email: order.user.email.endsWith('@guest.babyshalls.local') ? undefined : order.user.email,
-        phone: addr.phone,
+        phone: addr.phone || '081384086083',
       },
-      expiry: { unit: 'hours', duration: 24 },
+      forceGateway: activeGateway,
     });
 
     await prisma.order.update({
       where: { id: order.id },
-      data: { snapToken: txSnap.token },
+      data: {
+        paymentGateway: payRes.gateway,
+        snapToken: payRes.token,
+        paymentUrl: payRes.redirectUrl,
+      },
     });
 
     return c.json({
       success: true,
       data: {
         orderNumber: order.orderNumber,
-        snapToken: txSnap.token,
-        redirectUrl: txSnap.redirect_url,
+        paymentGateway: payRes.gateway,
+        snapToken: payRes.token,
+        redirectUrl: payRes.redirectUrl,
       },
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Failed to create Snap payment token.';
+    const message = err instanceof Error ? err.message : 'Failed to create payment session.';
     return c.json({ success: false, error: message }, 500);
   } finally {
     await defaultIdempotencyStore.release(lockKey);
@@ -1008,11 +995,8 @@ ordersRouter.post('/:orderNumber/cancel', requireAuth, async (c) => {
           return createdRes;
         });
 
-        const serverKey = process.env.MIDTRANS_SERVER_KEY || '';
-        const isRealKey =
-          Boolean(serverKey) && !serverKey.includes('xxxx') && !serverKey.includes('sample');
-        if (isRealKey && order.snapToken) {
-          void cancelMidtransTransaction(order.orderNumber).catch(() => null);
+        if (order.snapToken) {
+          void cancelGatewayPayment(order.orderNumber, order.paymentGateway);
         }
 
         void createUserNotification({
@@ -1043,7 +1027,7 @@ ordersRouter.post('/:orderNumber/cancel', requireAuth, async (c) => {
       const isFree = grandTotal <= 0;
       const refundChannel = isFree
         ? RefundChannel.FREE_ORDER_NO_REFUND
-        : supportsMidtransDirectRefund(order.paymentMethod)
+        : order.paymentGateway !== 'ipaymu' && supportsMidtransDirectRefund(order.paymentMethod)
           ? RefundChannel.MIDTRANS_DIRECT
           : RefundChannel.MANUAL_BANK_TRANSFER;
       const slaDeadlineAt = new Date(now.getTime() + CANCEL_REQUEST_SLA_HOURS * 60 * 60 * 1000);
@@ -1200,7 +1184,7 @@ ordersRouter.post('/:orderNumber/refund-requests', requireAuth, async (c) => {
       const refundChannel =
         calc.requestedAmount <= 0
           ? RefundChannel.FREE_ORDER_NO_REFUND
-          : supportsMidtransDirectRefund(order.paymentMethod)
+          : order.paymentGateway !== 'ipaymu' && supportsMidtransDirectRefund(order.paymentMethod)
             ? RefundChannel.MIDTRANS_DIRECT
             : RefundChannel.MANUAL_BANK_TRANSFER;
 
@@ -1394,6 +1378,307 @@ ordersRouter.post('/:orderNumber/confirm-delivery', requireAuth, async (c) => {
     return c.json({ success: true, data: updated, message: 'Order marked as completed.' });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Failed to confirm order receipt.';
+    return c.json({ success: false, error: message }, 500);
+  }
+});
+
+ordersRouter.post('/ipaymu-webhook', async (c) => {
+  try {
+    const rawBody = await c.req.text();
+    const contentType = c.req.header('content-type') || '';
+    const parsed = parseIpaymuWebhookPayload(contentType, rawBody);
+
+    if (!parsed.referenceId) {
+      return c.json(
+        { success: false, error: 'Incomplete iPaymu webhook payload (missing reference_id).' },
+        400
+      );
+    }
+
+    const config = getIpaymuConfig();
+    const signatureHeader = c.req.header('x-signature') || c.req.header('signature');
+    let effectiveStatus = parsed.status;
+    let effectiveStatusCode = parsed.statusCode;
+    let effectiveReferenceId = parsed.referenceId;
+    let effectiveAmount = parsed.total ?? parsed.paidOff;
+    let effectiveVia = parsed.via;
+    let effectiveChannel = parsed.channel;
+
+    if (config.isConfigured) {
+      const sigValid = signatureHeader
+        ? verifyIpaymuWebhookSignature(rawBody, signatureHeader, config.va)
+        : false;
+
+      if (parsed.trxId) {
+        try {
+          const lookup = await getIpaymuTransaction(parsed.trxId);
+          if (lookup.Status !== 200 || !lookup.Data) {
+            return c.json(
+              { success: false, error: 'Unable to verify iPaymu transaction status.' },
+              403
+            );
+          }
+          const txRef = lookup.Data.ReferenceId ? String(lookup.Data.ReferenceId).trim() : '';
+          if (txRef && txRef !== parsed.referenceId) {
+            return c.json(
+              { success: false, error: 'iPaymu transaction reference mismatch.' },
+              403
+            );
+          }
+          effectiveReferenceId = txRef || parsed.referenceId;
+          if (typeof lookup.Data.Status === 'number') {
+            effectiveStatusCode = lookup.Data.Status;
+          }
+          const desc = String(lookup.Data.PaidStatus || lookup.Data.StatusDesc || '')
+            .trim()
+            .toLowerCase();
+          if (desc) effectiveStatus = desc;
+          const lookupSub = lookup.Data.SubTotal ?? lookup.Data.Amount;
+          const numAmount = lookupSub !== undefined ? Number(lookupSub) : NaN;
+          if (Number.isFinite(numAmount) && numAmount > 0) {
+            effectiveAmount = numAmount;
+          }
+          if (lookup.Data.Via) effectiveVia = String(lookup.Data.Via).trim();
+          if (lookup.Data.Channel || lookup.Data.PaymentChannel) {
+            effectiveChannel = String(lookup.Data.Channel || lookup.Data.PaymentChannel).trim();
+          }
+        } catch (verifyErr) {
+          console.warn('⚠️ iPaymu server-to-server verification failed:', verifyErr);
+          if (!sigValid) {
+            return c.json(
+              { success: false, error: 'Invalid iPaymu webhook signature or transaction check.' },
+              403
+            );
+          }
+        }
+      } else if (!sigValid) {
+        return c.json(
+          { success: false, error: 'Invalid iPaymu webhook signature.' },
+          403
+        );
+      }
+    }
+
+    const isPaid =
+      effectiveStatusCode === 1 ||
+      effectiveStatus === 'berhasil' ||
+      effectiveStatus === 'paid' ||
+      effectiveStatus === 'success';
+    const isCancelledOrExpired =
+      effectiveStatusCode === -2 ||
+      effectiveStatus === 'expired' ||
+      effectiveStatus === 'cancel' ||
+      effectiveStatus === 'cancelled' ||
+      effectiveStatus === 'gagal' ||
+      effectiveStatus === 'failed';
+
+    const paymentMethodLabel =
+      effectiveVia && effectiveChannel
+        ? `iPaymu (${effectiveVia.toUpperCase()} - ${effectiveChannel.toUpperCase()})`
+        : effectiveVia
+          ? `iPaymu (${effectiveVia.toUpperCase()})`
+          : 'iPaymu';
+
+    let paidOrderNumberForEmail: string | null = null;
+    let amountMismatch = false;
+
+    await prisma.$transaction(async (tx) => {
+      if (effectiveReferenceId.startsWith('BS-EVT-PAY-')) {
+        const evtReg = await tx.eventRegistration.findFirst({
+          where: { midtransOrderId: effectiveReferenceId },
+        });
+        if (!evtReg) return;
+
+        if (isPaid) {
+          await tx.eventRegistration.updateMany({
+            where: {
+              id: evtReg.id,
+              status: 'PENDING_PAYMENT',
+            },
+            data: { paymentStatus: 'PAID', status: 'CONFIRMED', paymentGateway: 'ipaymu' },
+          });
+        } else if (isCancelledOrExpired) {
+          const cancelledEvt = await tx.eventRegistration.updateMany({
+            where: {
+              id: evtReg.id,
+              status: 'PENDING_PAYMENT',
+            },
+            data: { paymentStatus: 'FAILED', status: 'CANCELLED', paymentGateway: 'ipaymu' },
+          });
+          if (cancelledEvt.count === 1) {
+            await tx.event.update({
+              where: { id: evtReg.eventId },
+              data: { quota: { increment: evtReg.ticketQuantity } },
+            });
+          }
+        }
+        return;
+      }
+
+      const order = await tx.order.findUnique({
+        where: { orderNumber: effectiveReferenceId },
+        select: {
+          id: true,
+          userId: true,
+          orderNumber: true,
+          status: true,
+          grandTotal: true,
+          paymentMethod: true,
+          paidAt: true,
+        },
+      });
+      if (!order) return;
+
+      if (effectiveAmount !== null && effectiveAmount !== undefined) {
+        const expectedTotal = Math.round(Number(order.grandTotal));
+        if (Math.round(effectiveAmount) < expectedTotal) {
+          console.warn(
+            `⚠️ iPaymu webhook amount mismatch for ${order.orderNumber}: webhook=${effectiveAmount}, order=${expectedTotal}`
+          );
+          amountMismatch = true;
+          return;
+        }
+      }
+
+      if (isPaid) {
+        if (order.status === OrderStatus.CANCELLED) {
+          console.error(
+            `[CRITICAL] LATE_PAYMENT_ON_CANCELLED_ORDER: order=${order.orderNumber}, gateway=ipaymu, status=${effectiveStatus}`
+          );
+          const existingAuto = await tx.orderResolution.findFirst({
+            where: { orderId: order.id, status: ResolutionStatus.AUTO_REFUND_NEEDED },
+          });
+          if (!existingAuto) {
+            await tx.orderResolution.create({
+              data: {
+                resolutionNumber: generateResolutionNumber(),
+                orderId: order.id,
+                userId: order.userId,
+                type: ResolutionType.REFUND_ONLY,
+                status: ResolutionStatus.AUTO_REFUND_NEEDED,
+                refundScope: RefundScope.FULL,
+                reasonCode: 'LATE_PAYMENT_AFTER_CANCEL',
+                reasonNote: `Customer payment (${paymentMethodLabel}) settled after order was cancelled.`,
+                itemsJson: [] as unknown as Prisma.InputJsonValue,
+                requestedAmount: order.grandTotal,
+                refundShipping: true,
+                refundChannel: RefundChannel.MANUAL_BANK_TRANSFER,
+              },
+            });
+            void createUserNotification({
+              userId: order.userId,
+              category: 'ORDER',
+              title: `Refund Queued for ${order.orderNumber}`,
+              message:
+                'Your payment arrived after this order was cancelled. Our Malang team has opened an automatic refund case.',
+              ctaLabel: 'View Order',
+              ctaUrl: `/account/orders/${encodeURIComponent(order.orderNumber)}`,
+            }).catch(() => null);
+          }
+          return;
+        }
+
+        const updated = await tx.order.updateMany({
+          where: { id: order.id, status: OrderStatus.PENDING_PAYMENT },
+          data: {
+            status: OrderStatus.PAID,
+            paymentGateway: 'ipaymu',
+            paymentMethod: paymentMethodLabel,
+            paidAt: order.paidAt ?? new Date(),
+          },
+        });
+
+        if (updated.count === 1) {
+          paidOrderNumberForEmail = order.orderNumber;
+          await appendOrderStatusLog(tx, {
+            orderId: order.id,
+            fromStatus: OrderStatus.PENDING_PAYMENT,
+            toStatus: OrderStatus.PAID,
+            actorRole: 'WEBHOOK',
+            note: `Payment settled via ${paymentMethodLabel}.`,
+          });
+        }
+      } else if (isCancelledOrExpired) {
+        const cancelled = await cancelOrderAndRestoreInventory(tx, order.id, [
+          OrderStatus.PENDING_PAYMENT,
+        ]);
+        if (cancelled) {
+          await tx.order.update({
+            where: { id: order.id },
+            data: {
+              cancelledAt: new Date(),
+              cancelReason: `IPAYMU_${(effectiveStatus || 'EXPIRED').toUpperCase()}`,
+            },
+          });
+          await appendOrderStatusLog(tx, {
+            orderId: order.id,
+            fromStatus: OrderStatus.PENDING_PAYMENT,
+            toStatus: OrderStatus.CANCELLED,
+            actorRole: 'WEBHOOK',
+            note: `iPaymu status: ${effectiveStatus || effectiveStatusCode}.`,
+          });
+        }
+      }
+    });
+
+    if (amountMismatch) {
+      return c.json(
+        {
+          success: false,
+          error: 'Webhook amount does not match order total.',
+          code: 'AMOUNT_MISMATCH',
+        },
+        400
+      );
+    }
+
+    if (paidOrderNumberForEmail) {
+      const paidOrder = await prisma.order.findUnique({
+        where: { orderNumber: paidOrderNumberForEmail },
+        include: {
+          user: { select: { email: true, name: true } },
+          items: { include: { product: { select: { name: true } } } },
+        },
+      });
+      if (paidOrder) {
+        void createUserNotification({
+          userId: paidOrder.userId,
+          category: 'ORDER',
+          title: `Payment Confirmed for ${paidOrder.orderNumber}`,
+          message: 'We have received your payment and are preparing your curated order in Malang.',
+          ctaLabel: 'View Order',
+          ctaUrl: `/account/orders/${encodeURIComponent(paidOrder.orderNumber)}`,
+        }).catch(() => null);
+      }
+      if (paidOrder?.user?.email && !paidOrder.user.email.endsWith('@guest.babyshalls.local')) {
+        const addr = (paidOrder.shippingAddress || {}) as Record<string, string>;
+        await sendOrderReceiptEmail({
+          to: paidOrder.user.email,
+          customerName: addr.recipientName || paidOrder.user.name,
+          orderNumber: paidOrder.orderNumber,
+          statusLabel: 'Payment Confirmed',
+          items: paidOrder.items.map((it) => ({
+            name: it.product.name,
+            quantity: it.quantity,
+            price: Number(it.price),
+          })),
+          subtotal: Number(paidOrder.totalAmount),
+          discountAmount: Number(paidOrder.discountAmount),
+          couponCode: paidOrder.couponCode,
+          shippingCost: Number(paidOrder.shippingCost),
+          totalAmount: Number(paidOrder.grandTotal),
+          shippingCourier: paidOrder.courierCode,
+          shippingService: paidOrder.courierService,
+          paymentMethod: paidOrder.paymentMethod || 'iPaymu Payment Gateway',
+          orderDate: paidOrder.paidAt || paidOrder.createdAt,
+          shippingAddress: [addr.address, addr.city, addr.postalCode].filter(Boolean).join(', '),
+        });
+      }
+    }
+
+    return c.json({ success: true, message: 'OK' });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Failed to process iPaymu webhook.';
     return c.json({ success: false, error: message }, 500);
   }
 });

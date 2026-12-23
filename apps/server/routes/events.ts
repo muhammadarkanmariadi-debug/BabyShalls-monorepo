@@ -3,7 +3,7 @@ import { DiscountType } from '@/server/generated/prisma/client';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { verifyJwt } from '../lib/jwt';
-import { createMidtransSnapTransaction } from '../lib/midtrans';
+import { createGatewayPayment, getPublicSiteUrl } from '../lib/payment-gateway';
 import { runWithIdempotency } from '../middleware/idempotency';
 import { ALL_EVENTS } from '@/src/data/eventsData';
 import { isEventEnded } from '@/src/lib/event-status';
@@ -199,22 +199,37 @@ eventsRouter.post('/register', async (c) => {
     const grandTotal = Math.max(0, subtotal - discountAmount);
     const isPaidEvent = grandTotal > 0;
 
+    let paymentGateway: string | null = null;
     let snapToken: string | null = null;
+    let redirectUrl: string | null = null;
     if (isPaidEvent) {
-      const serverKey = process.env.MIDTRANS_SERVER_KEY || '';
-      const isRealKey = Boolean(serverKey) && !serverKey.includes('xxxx') && !serverKey.includes('sample');
-      if (!isRealKey) {
-        snapToken = `snap-evt-dev-${ticketCode}`;
-      } else {
-        try {
-          const txSnap = await createMidtransSnapTransaction({
-            transaction_details: { order_id: midtransOrderId, gross_amount: Math.round(grandTotal) },
-            customer_details: { first_name: participantName, phone: whatsappNumber },
-          });
-          snapToken = txSnap.token;
-        } catch (err) {
-          console.warn('⚠️ Midtrans Snap Event gagal:', err);
-        }
+      const siteUrl = getPublicSiteUrl();
+      const eventSlugOrId = encodeURIComponent(event.slug || event.id);
+      try {
+        const payRes = await createGatewayPayment({
+          referenceId: midtransOrderId,
+          grandTotal,
+          items: [
+            {
+              id: event.id,
+              name: event.title,
+              price: grandTotal / ticketQuantity,
+              quantity: ticketQuantity,
+            },
+          ],
+          customer: {
+            name: participantName,
+            phone: whatsappNumber,
+          },
+          returnUrl: `${siteUrl}/events/${eventSlugOrId}/register?payment=paid&ticket=${encodeURIComponent(ticketCode)}`,
+          cancelUrl: `${siteUrl}/events/${eventSlugOrId}/register?payment=pending&ticket=${encodeURIComponent(ticketCode)}`,
+          devTokenPrefix: 'evt-dev',
+        });
+        paymentGateway = payRes.gateway;
+        snapToken = payRes.token;
+        redirectUrl = payRes.redirectUrl;
+      } catch (err) {
+        console.warn('⚠️ Payment creation for event registration failed:', err);
       }
     }
 
@@ -236,6 +251,8 @@ eventsRouter.post('/register', async (c) => {
           ticketCode,
           paymentStatus: isPaidEvent ? 'PENDING' : 'FREE',
           status: isPaidEvent ? 'PENDING_PAYMENT' : 'CONFIRMED',
+          paymentGateway: isPaidEvent ? paymentGateway : null,
+          paymentUrl: isPaidEvent ? redirectUrl : null,
           midtransOrderId: isPaidEvent ? midtransOrderId : null,
         },
       });
@@ -248,7 +265,9 @@ eventsRouter.post('/register', async (c) => {
         data: {
           ...registration,
           totalPaid: grandTotal,
+          paymentGateway,
           snapToken,
+          redirectUrl,
         },
       },
     };

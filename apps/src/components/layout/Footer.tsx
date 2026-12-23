@@ -17,6 +17,7 @@ const MAIN_NAV_LINKS = [
 ] as const;
 
 const LEGAL_NAV_LINKS = [
+  { href: '/contact', label: 'Contact' },
   { href: '/terms-and-policy', label: 'Terms & Policy' },
   { href: '/refund-policy', label: 'Refund Policy' },
 ] as const;
@@ -24,9 +25,12 @@ const LEGAL_NAV_LINKS = [
 export const Footer: React.FC = () => {
   const { cms } = useCms();
   const store = cms.store;
+  const activeGateway = (process.env.NEXT_PUBLIC_PAYMENT_GATEWAY || 'midtrans')
+    .trim()
+    .toLowerCase();
 
   const waNumber =
-    store.whatsappNumber || process.env.NEXT_PUBLIC_WA_NUMBER || '6281234567890';
+    store.whatsappNumber || process.env.NEXT_PUBLIC_WA_NUMBER || '6281384086083';
   const mapsUrl =
     store.googleMapsUrl ||
     'https://www.google.com/maps/search/?api=1&query=Baby+Shall%27s+Books+%26+Gifts+Malang';
@@ -119,8 +123,14 @@ export const Footer: React.FC = () => {
             <span aria-hidden="true" className="hidden sm:block h-4 w-px bg-[#E6D2C0]" />
 
             <div className="flex items-center gap-5 flex-wrap justify-center">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/images/partners/midtrans.svg" alt="Midtrans Payment" className="h-4 sm:h-[18px] w-auto object-contain" />
+              {activeGateway === 'ipaymu' ? (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#E4ECFB] border border-[#92B2F3] rounded-sm text-[11px] font-heading font-bold tracking-tight text-[#3F5FA0]">
+                  iPaymu Payment
+                </span>
+              ) : (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img src="/images/partners/midtrans.svg" alt="Midtrans Payment" className="h-4 sm:h-[18px] w-auto object-contain" />
+              )}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/images/partners/rajaongkir.svg" alt="RajaOngkir by Komerce" className="h-5 sm:h-[22px] w-auto object-contain" />
               <span className="inline-flex items-center gap-1.5">

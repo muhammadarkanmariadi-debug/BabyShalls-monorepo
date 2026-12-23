@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "check:ui": "node scripts/check-ui-guardrails.mjs",
     "test:idempotency": "tsx --test server/lib/__tests__/idempotency.test.ts",
+    "test:ipaymu": "tsx --test server/lib/__tests__/ipaymu.test.ts",
     "test:checkout": "tsx --test server/lib/__tests__/checkout-hardening.test.ts",
     "test:admin": "tsx --test server/lib/__tests__/admin-validation.test.ts",
     "test:mailer": "tsx --test server/lib/__tests__/mailer-receipt.test.ts",

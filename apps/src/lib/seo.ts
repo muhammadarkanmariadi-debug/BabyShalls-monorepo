@@ -17,7 +17,7 @@ export const BABYSHALLS_NAP = {
   addressCountry: 'ID',
   latitude: -7.9611005,
   longitude: 112.5870094,
-  telephone: '+62-812-3456-7890',
+  telephone: '+62-813-8408-6083',
   email: 'halo@babyshalls.com',
   openingHours: 'Mo-Su 10:00-17:00',
   googleMapsUrl:

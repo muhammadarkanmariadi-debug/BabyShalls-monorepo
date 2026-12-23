@@ -39,7 +39,7 @@ export function LegalPageLayout({
     variant === 'terms' ? 'Refund & Return Policy' : 'Terms & Privacy Policy';
   const siblingDesc =
     variant === 'terms'
-      ? 'Review our cancellation windows, return shipping rules, and Midtrans / bank transfer refund timelines.'
+      ? 'Review our cancellation windows, return shipping rules, and bank transfer / gateway refund timelines.'
       : 'Read our merchant terms of service, payment processing details, and personal data protection policy.';
 
   const HeaderIcon = variant === 'terms' ? ShieldCheck : RotateCcw;

@@ -12,7 +12,7 @@ export function TermsPolicyView() {
     <LegalPageLayout
       badge="LEGAL & COMPLIANCE"
       title="Terms of Service & Privacy Policy"
-      subtitle="Clear merchant terms, Midtrans payment security standards, nationwide shipping guidelines from Malang, and how we protect your family's personal data."
+      subtitle="Clear merchant terms, iPaymu payment security standards, nationwide shipping guidelines from Malang, and how we protect your family's personal data."
       variant="terms"
       highlights={TERMS_HIGHLIGHTS}
       sections={TERMS_AND_POLICY_SECTIONS}

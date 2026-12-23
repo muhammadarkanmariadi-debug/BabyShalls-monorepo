@@ -6,7 +6,7 @@ import { useAccountProfile } from '@/hooks/useAccount';
 import { usePublicEvent, useRegisterEvent } from '@/hooks/useEvents';
 import { hasCustomerToken } from '@/lib/auth-storage';
 import { generateIdempotencyKey } from '@/lib/idempotency';
-import { openMidtransSnap } from '@/lib/midtrans-snap';
+import { launchPayment } from '@/lib/payment-launcher';
 import { formatIDR } from '@/lib/utils';
 
 export interface ChildData {
@@ -130,6 +130,7 @@ export function useEventRegistration(rawId: string, qtyParam: string | null) {
     }
 
     let ticketId = `EVT-${Math.floor(1000 + Math.random() * 9000)}`;
+    let paymentGateway: string | null = null;
     let snapToken: string | null = null;
     let redirectUrl: string | null = null;
 
@@ -140,6 +141,7 @@ export function useEventRegistration(rawId: string, qtyParam: string | null) {
         idempotencyKey: eventIdemKeyRef.current.key,
       });
       ticketId = result.ticketCode || ticketId;
+      paymentGateway = result.paymentGateway || null;
       snapToken = result.snapToken || null;
       redirectUrl = result.redirectUrl || null;
       eventIdemKeyRef.current = null;
@@ -186,17 +188,25 @@ export function useEventRegistration(rawId: string, qtyParam: string | null) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
 
-    if (!isFree && snapToken) {
-      const snapMode = openMidtransSnap(snapToken, redirectUrl, {
-        onSuccess: () => completeRegistration(),
-        onPending: () => completeRegistration(),
-        onError: () => {
-          setErrorMessage('Midtrans payment was unsuccessful. Please try again.');
-          setIsSubmitting(false);
+    if (!isFree && (snapToken || redirectUrl)) {
+      const payMode = launchPayment({
+        gateway: paymentGateway,
+        snapToken,
+        redirectUrl,
+        callbacks: {
+          onSuccess: () => completeRegistration(),
+          onPending: () => completeRegistration(),
+          onError: () => {
+            setErrorMessage('Payment was unsuccessful. Please try again.');
+            setIsSubmitting(false);
+          },
+          onClose: () => completeRegistration(),
         },
-        onClose: () => completeRegistration(),
       });
-      if (snapMode === 'dev' || snapMode === 'redirect' || snapMode === 'unavailable') {
+      if (payMode === 'redirect' && paymentGateway === 'ipaymu') {
+        return;
+      }
+      if (payMode === 'dev' || payMode === 'redirect' || payMode === 'unavailable') {
         completeRegistration();
       }
     } else {

@@ -245,12 +245,18 @@ export async function updateAccountWishlist(productIds: string[]): Promise<{ cou
 
 export async function requestOrderSnapToken(orderNumber: string): Promise<{
   orderNumber: string;
+  paymentGateway?: 'ipaymu' | 'midtrans' | string | null;
   snapToken: string;
   redirectUrl: string;
 }> {
   const res = await apiClient.post<{
     success: boolean;
-    data: { orderNumber: string; snapToken: string; redirectUrl: string };
+    data: {
+      orderNumber: string;
+      paymentGateway?: 'ipaymu' | 'midtrans' | string | null;
+      snapToken: string;
+      redirectUrl: string;
+    };
   }>(`/orders/${encodeURIComponent(orderNumber)}/snap-token`);
   return res.data.data;
 }
@@ -258,12 +264,19 @@ export async function requestOrderSnapToken(orderNumber: string): Promise<{
 export async function payEventTicket(registrationId: string): Promise<{
   registrationId: string;
   finalAmount: number;
+  paymentGateway?: 'ipaymu' | 'midtrans' | string | null;
   snapToken: string;
   redirectUrl: string;
 }> {
   const res = await apiClient.post<{
     success: boolean;
-    data: { registrationId: string; finalAmount: number; snapToken: string; redirectUrl: string };
+    data: {
+      registrationId: string;
+      finalAmount: number;
+      paymentGateway?: 'ipaymu' | 'midtrans' | string | null;
+      snapToken: string;
+      redirectUrl: string;
+    };
   }>(`/events/registrations/${encodeURIComponent(registrationId)}/pay`);
   return res.data.data;
 }

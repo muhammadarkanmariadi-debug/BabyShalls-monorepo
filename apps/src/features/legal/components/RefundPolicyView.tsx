@@ -12,7 +12,7 @@ export function RefundPolicyView() {
     <LegalPageLayout
       badge="CUSTOMER PROTECTION"
       title="Refund, Return & Cancellation Policy"
-      subtitle="Transparent cancellation rules, return eligibility for books, toys, and workshops, and step-by-step refund disbursement timelines via Midtrans or bank transfer."
+      subtitle="Transparent cancellation rules, return eligibility for books, toys, and workshops, and step-by-step refund disbursement timelines via bank transfer or gateway reversal."
       variant="refund"
       highlights={REFUND_HIGHLIGHTS}
       sections={REFUND_POLICY_SECTIONS}

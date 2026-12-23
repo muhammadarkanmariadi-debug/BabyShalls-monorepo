@@ -37,6 +37,7 @@ export interface CreateOrderResult {
   discountAmount: number;
   shippingCost: number;
   grandTotal: number;
+  paymentGateway?: 'ipaymu' | 'midtrans' | string | null;
   snapToken: string | null;
   redirectUrl: string | null;
   paymentExpiresAt?: string;

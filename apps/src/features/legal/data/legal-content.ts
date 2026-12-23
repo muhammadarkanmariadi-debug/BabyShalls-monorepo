@@ -13,7 +13,7 @@ export interface LegalHighlight {
   detail: string;
 }
 
-export const LEGAL_LAST_UPDATED = 'December 21, 2026';
+export const LEGAL_LAST_UPDATED = 'December 24, 2026';
 
 export const TERMS_HIGHLIGHTS: LegalHighlight[] = [
   {
@@ -23,7 +23,7 @@ export const TERMS_HIGHLIGHTS: LegalHighlight[] = [
   },
   {
     label: 'Payment Security',
-    value: 'Midtrans Snap (PCI-DSS)',
+    value: 'iPaymu Licensed Gateway',
     detail: 'QRIS, Virtual Accounts, E-Wallets & Cards',
   },
   {
@@ -50,8 +50,10 @@ export const TERMS_AND_POLICY_SECTIONS: LegalSection[] = [
     bullets: [
       'Business Name: Baby Shall\'s Books & Gifts (BabyShalls)',
       'Store Address: Citraland Puncak Tidar Blok HH-26, Kota Malang, Jawa Timur 65146, Indonesia',
+      'Registered Phone / WhatsApp: 081384086083 (+62 813-8408-6083)',
       'Operating Hours: Daily, 10:00 AM – 5:00 PM WIB',
       'Official Support Email: halo@babyshalls.com',
+      'Official Website: https://babyshalls.com',
     ],
   },
   {
@@ -80,12 +82,12 @@ export const TERMS_AND_POLICY_SECTIONS: LegalSection[] = [
   {
     id: 'orders-payments',
     number: '04',
-    title: 'Orders & Payment Processing (Midtrans)',
+    title: 'Orders & Payment Processing',
     paragraphs: [
-      'All online payments on BabyShalls are securely processed through Midtrans Snap, a licensed payment gateway in Indonesia. Supported payment methods include QRIS, Bank Virtual Accounts (BCA, BNI, BRI, Mandiri, Permata, and others), E-Wallets, and Credit/Debit Cards.',
-      'An order is considered confirmed once payment settlement is verified via Midtrans. Unpaid orders remain in Pending Payment status until the payment gateway window expires, after which reserved stock is automatically released back to inventory.',
+      'All online payments on BabyShalls are securely processed through our integrated licensed Indonesian payment gateway, iPaymu (with support for other licensed Indonesian payment gateway partners such as Midtrans). Supported payment methods include Bank Virtual Accounts (BCA, BNI, BRI, Mandiri, Permata, and others), QRIS, E-Wallets, Convenience Stores, and Credit/Debit Cards.',
+      'An order is considered confirmed once payment settlement is verified directly with our payment gateway server. Unpaid orders remain in Pending Payment status for 24 hours; if payment is not completed before expiry, the order is automatically cancelled and reserved stock is released back to inventory.',
     ],
-    note: 'BabyShalls never asks for your banking PIN, OTP code, or full card details via chat or phone. All transactions occur exclusively through the official Midtrans Snap checkout interface.',
+    note: 'BabyShalls never asks for your banking PIN, OTP code, or full card details via chat or phone. All transactions occur exclusively through the official hosted checkout page of iPaymu or our active licensed payment gateway partner.',
   },
   {
     id: 'shipping-delivery',
@@ -138,8 +140,8 @@ export const TERMS_AND_POLICY_SECTIONS: LegalSection[] = [
     bullets: [
       'Information We Collect: Full name, email address, phone/WhatsApp number, saved shipping addresses, order & workshop booking history, and any photos/videos voluntarily uploaded for return or refund claims.',
       'How We Use Your Data: To verify and fulfill orders, generate shipping waybills, process payments and refunds, issue workshop QR e-tickets, send order status notifications, and provide customer care.',
-      'Payment Data Security: We do not store raw credit/debit card numbers, CVV codes, or e-wallet credentials on our servers. All sensitive payment inputs are encrypted and handled directly by Midtrans.',
-      'Limited Third-Party Sharing: Personal data is shared strictly on a need-to-know basis with Midtrans (payment processing), shipping/logistics partners (delivery & tracking), and transactional email providers. We never sell or rent your personal data to third parties.',
+      'Payment Data Security: We do not store raw credit/debit card numbers, CVV codes, or e-wallet credentials on our servers. All sensitive payment inputs are encrypted and handled directly by iPaymu (or our active licensed payment gateway partner such as Midtrans).',
+      'Limited Third-Party Sharing: Personal data is shared strictly on a need-to-know basis with iPaymu and licensed payment gateway partners (payment processing), shipping/logistics partners (delivery & tracking), and transactional email providers. We never sell or rent your personal data to third parties.',
       'Cookies & Local Storage: Used solely to preserve shopping cart items, secure login sessions, and essential storefront functionality.',
       'Your Rights: You may view or update your profile and addresses anytime under My Account, or contact halo@babyshalls.com to request data correction, marketing opt-out, or account deletion.',
     ],
@@ -169,7 +171,7 @@ export const REFUND_HIGHLIGHTS: LegalHighlight[] = [
   {
     label: 'Refund Timeline',
     value: '2–5 / 3–14 Days',
-    detail: '2–5 biz days bank transfer; 3–14 via Midtrans card/e-wallet',
+    detail: '2–5 biz days bank transfer; 3–14 for gateway reversals',
   },
   {
     label: 'Defective Items',
@@ -261,8 +263,8 @@ export const REFUND_POLICY_SECTIONS: LegalSection[] = [
     bullets: [
       'Pro-Rata Discount Calculation: For partial refunds on orders that used a voucher/coupon, the voucher discount is prorated proportionally across the refunded item(s).',
       'Original Shipping Fees: Refunded in full for pre-shipment cancellations or verified full-order returns caused by store error or defective items.',
-      'Midtrans Direct Refund (Credit/Debit Card, GoPay, QRIS, ShopeePay): Processed directly back to your original payment instrument via Midtrans. Funds typically appear within 3–14 business days depending on your bank or card issuer.',
-      'Manual Bank Transfer Refund (Virtual Accounts & Other Channels): Transferred directly to the Indonesian bank account you provided within 2–5 business days after approval/return verification. Transfer reference proof is attached to your order resolution record.',
+      'Manual Bank Transfer Refund (iPaymu, Virtual Accounts & Other Channels): Transferred directly to the Indonesian bank account you provided within 2–5 business days after approval/return verification. Transfer reference proof is attached to your order resolution record.',
+      'Direct Gateway Reversal (Cards / Eligible E-Wallets Where Supported): Where supported by the active payment gateway (such as Midtrans) and card issuer, refunds may be returned directly to your original payment instrument within 3–14 business days depending on your bank.',
     ],
   },
   {
@@ -283,7 +285,7 @@ export const REFUND_POLICY_SECTIONS: LegalSection[] = [
     number: '08',
     title: 'Customer Support & Dispute Resolution',
     paragraphs: [
-      'Our team in Malang is committed to resolving every concern fairly and promptly. If you have questions about an active refund request, bank transfer proof, or Midtrans settlement status, please contact us daily between 10:00 AM and 5:00 PM WIB via WhatsApp or email at halo@babyshalls.com.',
+      'Our team in Malang is committed to resolving every concern fairly and promptly. If you have questions about an active refund request, bank transfer proof, or payment settlement status, please contact us daily between 10:00 AM and 5:00 PM WIB via Phone/WhatsApp at 081384086083 (+62 813-8408-6083) or email at halo@babyshalls.com.',
     ],
   },
 ];

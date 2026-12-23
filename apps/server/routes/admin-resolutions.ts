@@ -462,6 +462,22 @@ adminResolutionsRouter.post('/:id/execute-refund', async (c) => {
       const isRealKey =
         Boolean(serverKey) && !serverKey.includes('xxxx') && !serverKey.includes('sample');
 
+      if (parsed.data.channel === 'MIDTRANS_DIRECT' && amount > 0 && existing.order.paymentGateway === 'ipaymu') {
+        await prisma.orderResolution.update({
+          where: { id },
+          data: { status: ResolutionStatus.RETURN_RECEIVED },
+        });
+        return {
+          status: 422,
+          body: {
+            success: false,
+            error:
+              'iPaymu orders cannot be refunded via Midtrans direct API. Please use Manual Bank Transfer.',
+            code: 'UNSUPPORTED_DIRECT_REFUND',
+          },
+        };
+      }
+
       if (parsed.data.channel === 'MIDTRANS_DIRECT' && amount > 0 && isRealKey) {
         if (!supportsMidtransDirectRefund(existing.order.paymentMethod)) {
           await prisma.orderResolution.update({

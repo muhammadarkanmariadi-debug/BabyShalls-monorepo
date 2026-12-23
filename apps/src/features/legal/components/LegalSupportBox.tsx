@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { Mail, MapPin, MessageCircle } from 'lucide-react';
+import { Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
 import { useCms } from '@/context/CmsContext';
 
 interface LegalSupportBoxProps {
@@ -14,7 +14,8 @@ export function LegalSupportBox({ variant }: LegalSupportBoxProps) {
   const store = cms.store;
 
   const waNumber =
-    store.whatsappNumber || process.env.NEXT_PUBLIC_WA_NUMBER || '6281234567890';
+    store.whatsappNumber || process.env.NEXT_PUBLIC_WA_NUMBER || '6281384086083';
+  const phoneDisplay = store.phone || '081384086083';
   const email = store.email || 'halo@babyshalls.com';
   const address =
     store.address || 'Citraland Puncak Tidar Blok HH-26, Malang';
@@ -38,11 +39,19 @@ export function LegalSupportBox({ variant }: LegalSupportBoxProps) {
         </p>
       </div>
 
-      <div className="flex flex-col sm:flex-row sm:items-center gap-3 text-xs text-[#7A5644]">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3 text-xs text-[#7A5644]">
         <span className="inline-flex items-center gap-1.5">
           <MapPin className="w-3.5 h-3.5 text-[#B05A26] shrink-0" />
           <span>{address}</span>
         </span>
+        <span className="hidden sm:inline text-[#E6D2C0]">|</span>
+        <a
+          href={`tel:+${waNumber.replace(/[^0-9]/g, '')}`}
+          className="inline-flex items-center gap-1.5 text-[#4A2A1C] hover:text-[#B05A26] font-medium transition-colors"
+        >
+          <Phone className="w-3.5 h-3.5 text-[#B05A26] shrink-0" />
+          <span>{phoneDisplay}</span>
+        </a>
         <span className="hidden sm:inline text-[#E6D2C0]">|</span>
         <a
           href={`mailto:${email}`}

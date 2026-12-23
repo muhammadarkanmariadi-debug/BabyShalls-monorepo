@@ -332,7 +332,7 @@ export function buildOrderReceiptEmailHtml(params: {
   const courierLabel = params.shippingCourier
     ? `${params.shippingCourier.toUpperCase()}${params.shippingService ? ` ${params.shippingService}` : ''} (Malang Origin)`
     : 'BabyShalls Store Courier (Malang)';
-  const paymentLabel = params.paymentMethod || 'Midtrans Payment Gateway';
+  const paymentLabel = params.paymentMethod || 'Online Payment Gateway';
   const receiptUrl = `${FRONTEND_URL}/order-success/${encodeURIComponent(params.orderNumber)}`;
 
   const rowsHtml = params.items

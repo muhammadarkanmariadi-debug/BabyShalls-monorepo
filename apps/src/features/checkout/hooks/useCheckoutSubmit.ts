@@ -7,7 +7,7 @@ import type { CartItem } from '@/types';
 import type { RegionOption } from '@/hooks/useShipping';
 import { useCreateOrder, type CreateOrderPayload } from '@/hooks/useOrders';
 import { extractApiError } from '@/lib/axios';
-import { openMidtransSnap } from '@/lib/midtrans-snap';
+import { launchPayment } from '@/lib/payment-launcher';
 import {
   CHECKOUT_IDEM_STORAGE_KEY,
   canonicalFingerprint,
@@ -175,7 +175,12 @@ export function useCheckoutSubmit(params: UseCheckoutSubmitParams) {
             customerEmail: params.recipientEmail.trim(),
             deliveryMethod: params.currentCourier.name,
             deliveryAddress,
-            paymentMethod: created.grandTotal === 0 ? 'Free Promo' : 'Midtrans Snap',
+            paymentMethod:
+              created.grandTotal === 0
+                ? 'Free Promo'
+                : created.paymentGateway === 'ipaymu'
+                  ? 'iPaymu'
+                  : 'Midtrans Snap',
             status: isAlreadyPaid ? 'PAID' : 'PENDING',
             courier: params.currentCourier.name,
             items: params.items.map((i) => {
@@ -215,18 +220,27 @@ export function useCheckoutSubmit(params: UseCheckoutSubmitParams) {
         return;
       }
 
-      const snapMode = openMidtransSnap(created.snapToken, created.redirectUrl, {
-        onSuccess: () => router.push(`/order-success/${encodeURIComponent(created!.orderNumber)}?status=paid`),
-        onPending: () => router.push(`/order-success/${encodeURIComponent(created!.orderNumber)}?status=pending`),
-        onClose: () => router.push(`/order-success/${encodeURIComponent(created!.orderNumber)}?status=pending`),
-        onError: () => {
-          setErrorMsg(
-            'Midtrans payment processing failed. Your order has been saved as PENDING in Order History.'
-          );
+      const payMode = launchPayment({
+        gateway: created.paymentGateway,
+        snapToken: created.snapToken,
+        redirectUrl: created.redirectUrl,
+        callbacks: {
+          onSuccess: () => router.push(`/order-success/${encodeURIComponent(created!.orderNumber)}?status=paid`),
+          onPending: () => router.push(`/order-success/${encodeURIComponent(created!.orderNumber)}?status=pending`),
+          onClose: () => router.push(`/order-success/${encodeURIComponent(created!.orderNumber)}?status=pending`),
+          onError: () => {
+            setErrorMsg(
+              'Payment processing failed. Your order has been saved as PENDING in Order History.'
+            );
+          },
         },
       });
 
-      if (snapMode === 'redirect' || snapMode === 'unavailable') {
+      if (payMode === 'redirect' && created.paymentGateway === 'ipaymu') {
+        return;
+      }
+
+      if (payMode === 'redirect' || payMode === 'unavailable') {
         router.push(`/order-success/${encodeURIComponent(created.orderNumber)}?status=pending`);
       }
     } catch (err: unknown) {

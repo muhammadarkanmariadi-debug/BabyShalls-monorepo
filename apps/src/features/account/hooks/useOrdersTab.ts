@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { useOrderSnapToken, type AccountOrder } from '@/hooks/useAccount';
 import { useCart } from '@/context/CartContext';
-import { openMidtransSnap } from '@/lib/midtrans-snap';
+import { launchPayment } from '@/lib/payment-launcher';
 import type { Product } from '@/types';
 import type { OrderFilterKey } from '../components/OrdersTab';
 
@@ -102,26 +102,31 @@ export function useOrdersTab({
     setPayingOrderNumber(orderNumber);
     try {
       const res = await snapTokenMutation.mutateAsync(orderNumber);
-      const mode = openMidtransSnap(res.snapToken, res.redirectUrl, {
-        onSuccess: () => {
-          toast.success(`Payment received for order ${orderNumber}!`);
-          onRefetchOrders();
+      const mode = launchPayment({
+        gateway: res.paymentGateway,
+        snapToken: res.snapToken,
+        redirectUrl: res.redirectUrl,
+        callbacks: {
+          onSuccess: () => {
+            toast.success(`Payment received for order ${orderNumber}!`);
+            onRefetchOrders();
+          },
+          onPending: () => {
+            toast(`Payment is awaiting completion for order ${orderNumber}.`);
+            onRefetchOrders();
+          },
+          onError: () => {
+            toast.error('Payment could not be completed. Please try again.');
+          },
+          onClose: () => onRefetchOrders(),
         },
-        onPending: () => {
-          toast(`Payment is awaiting completion for order ${orderNumber}.`);
-          onRefetchOrders();
-        },
-        onError: () => {
-          toast.error('Payment could not be completed. Please try again.');
-        },
-        onClose: () => onRefetchOrders(),
       });
 
       if (mode === 'dev') {
-        toast('Midtrans development placeholder active. Order status refreshed.');
+        toast('Payment gateway development placeholder active. Order status refreshed.');
         onRefetchOrders();
       } else if (mode === 'unavailable') {
-        toast.error('Payment gateway popup is unavailable right now.');
+        toast.error('Payment gateway is unavailable right now.');
       }
     } catch (err: unknown) {
       const apiErr = err as { response?: { data?: { error?: string } }; message?: string };

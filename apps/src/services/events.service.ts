@@ -26,6 +26,7 @@ export interface RegisterEventResult {
   finalAmount?: number;
   paymentStatus?: string;
   midtransOrderId?: string | null;
+  paymentGateway?: 'ipaymu' | 'midtrans' | string | null;
   snapToken?: string | null;
   redirectUrl?: string | null;
   status: string;
