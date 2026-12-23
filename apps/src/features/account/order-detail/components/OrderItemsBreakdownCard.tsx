@@ -12,7 +12,7 @@ interface OrderItemsBreakdownCardProps {
 }
 
 function formatPaymentMethod(raw: string | null): string {
-  if (!raw) return 'Midtrans Payment Gateway';
+  if (!raw) return 'Online Payment Gateway';
   if (raw === 'FREE_COUPON') return 'Voucher / Free Order';
   return raw
     .split('_')

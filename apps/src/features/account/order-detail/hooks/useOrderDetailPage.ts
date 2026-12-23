@@ -19,7 +19,7 @@ import {
 import { useStorefrontProducts } from '@/hooks/useProducts';
 import { extractApiError } from '@/lib/axios';
 import { mapOrderDetailToReceiptData } from '@/lib/domain/receipt-mapper';
-import { openMidtransSnap } from '@/lib/midtrans-snap';
+import { launchPayment } from '@/lib/payment-launcher';
 import { queryKeys } from '@/lib/query-keys';
 import type { BankRefundInfo } from '@/services/orders.service';
 
@@ -113,28 +113,33 @@ export function useOrderDetailPage(orderNumber: string) {
     if (!order) return;
     try {
       const res = await snapTokenMutation.mutateAsync(order.orderNumber);
-      const mode = openMidtransSnap(res.snapToken, res.redirectUrl, {
-        onSuccess: () => {
-          toast.success(`Payment completed for order ${order.orderNumber}!`);
-          refreshOrderQueries();
-        },
-        onPending: () => {
-          toast(`Payment is awaiting confirmation for order ${order.orderNumber}.`);
-          refreshOrderQueries();
-        },
-        onError: () => {
-          toast.error('Payment could not be completed. Please try again.');
-        },
-        onClose: () => {
-          refreshOrderQueries();
+      const mode = launchPayment({
+        gateway: res.paymentGateway ?? order.paymentGateway,
+        snapToken: res.snapToken,
+        redirectUrl: res.redirectUrl,
+        callbacks: {
+          onSuccess: () => {
+            toast.success(`Payment completed for order ${order.orderNumber}!`);
+            refreshOrderQueries();
+          },
+          onPending: () => {
+            toast(`Payment is awaiting confirmation for order ${order.orderNumber}.`);
+            refreshOrderQueries();
+          },
+          onError: () => {
+            toast.error('Payment could not be completed. Please try again.');
+          },
+          onClose: () => {
+            refreshOrderQueries();
+          },
         },
       });
 
       if (mode === 'dev') {
-        toast('Midtrans development placeholder active. Order status refreshed.');
+        toast('Payment gateway development placeholder active. Order status refreshed.');
         refreshOrderQueries();
       } else if (mode === 'unavailable') {
-        toast.error('Payment gateway popup is unavailable right now.');
+        toast.error('Payment gateway is unavailable right now.');
       }
     } catch (err: unknown) {
       toast.error(extractApiError(err, 'Unable to initiate payment for this order.'));

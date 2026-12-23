@@ -32,7 +32,7 @@ export function mapAdminOrderToReceiptData(ord: AdminOrder): ReceiptOrderData {
     courierCode: ord.courierCode,
     courierService: ord.courierService,
     waybillNumber: ord.waybillNumber,
-    paymentMethod: ord.paymentMethod || 'Midtrans Payment Gateway',
+    paymentMethod: ord.paymentMethod || 'Online Payment Gateway',
     paidAt: ord.paidAt || null,
     couponCode: ord.couponCode,
     subtotal: ord.totalAmount,

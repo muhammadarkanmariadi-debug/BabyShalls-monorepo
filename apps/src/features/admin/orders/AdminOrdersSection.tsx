@@ -64,7 +64,7 @@ export function AdminOrdersSection({
             Incoming Orders ({f.filteredOrders.length}/{orders.length})
           </h2>
           <p className="text-xs text-[#7A5644]">
-            Monitor Midtrans payments, enter shipping waybills, &amp; manage cancel/refund requests.
+            Monitor online payments, enter shipping waybills, &amp; manage cancel/refund requests.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

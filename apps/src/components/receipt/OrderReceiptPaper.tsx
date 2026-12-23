@@ -103,7 +103,7 @@ export function OrderReceiptPaper({ order }: { order: ReceiptOrderData }) {
             <p>
               <span className="text-[#7A5644]">Payment: </span>
               <strong className="text-[#4A2A1C]">
-                {order.paymentMethod || 'Midtrans Payment Gateway'}
+                {order.paymentMethod || 'Online Payment Gateway'}
               </strong>
             </p>
           </div>

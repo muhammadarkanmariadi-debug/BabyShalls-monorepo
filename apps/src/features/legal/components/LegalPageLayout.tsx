@@ -50,11 +50,7 @@ export function LegalPageLayout({
       <section className="bg-[#FFF6EA] py-10 sm:py-14 border-b border-[#F2E4D6]">
         <div className="max-w-[1100px] mx-auto px-4 sm:px-8">
           <div className="mb-5">
-            <BackButton
-              fallbackUrl="/"
-              label="Back to Home"
-              className="px-0 pt-0 pb-0 max-w-none"
-            />
+            <BackButton fallbackUrl="/" label="Back to Home" inline />
           </div>
 
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">

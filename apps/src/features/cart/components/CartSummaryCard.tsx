@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { ArrowRight, Check } from 'lucide-react';
+import { getPaymentGatewayDisplayName } from '@/lib/payment-launcher';
 import { formatIDR } from '@/lib/utils';
 
 interface CartSummaryCardProps {
@@ -58,7 +59,7 @@ export function CartSummaryCard({
         <div className="space-y-1.5 pt-1 text-[11px] text-[#7A5644]">
           <div className="flex items-center gap-2">
             <Check className="w-3.5 h-3.5 text-[#2A6E37] shrink-0" />
-            <span>Secure payment via Midtrans</span>
+            <span>Secure payment via {getPaymentGatewayDisplayName()}</span>
           </div>
           <div className="flex items-center gap-2">
             <Check className="w-3.5 h-3.5 text-[#2A6E37] shrink-0" />

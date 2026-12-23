@@ -409,7 +409,7 @@ export function buildPrintableReceiptHtml(order: ReceiptOrderData, siteOrigin = 
         <div><span style="color:#7A5644;">Origin:</span> <strong style="color:#4A2A1C;">Kota Malang Boutique Hub</strong></div>
         <div><span style="color:#7A5644;">Courier:</span> <strong style="color:#4A2A1C;">${escapeReceiptHtml(courierDisplay)}</strong></div>
         <div><span style="color:#7A5644;">Waybill:</span> <strong style="font-family:'Courier New',monospace;color:#B05A26;">${escapeReceiptHtml(order.waybillNumber || 'Pending Courier Handover')}</strong></div>
-        <div><span style="color:#7A5644;">Payment:</span> <strong style="color:#4A2A1C;">${escapeReceiptHtml(order.paymentMethod || 'Midtrans Payment Gateway')}${escapeReceiptHtml(paidAtText)}</strong></div>
+        <div><span style="color:#7A5644;">Payment:</span> <strong style="color:#4A2A1C;">${escapeReceiptHtml(order.paymentMethod || 'Online Payment Gateway')}${escapeReceiptHtml(paidAtText)}</strong></div>
       </div>
     </div>
 

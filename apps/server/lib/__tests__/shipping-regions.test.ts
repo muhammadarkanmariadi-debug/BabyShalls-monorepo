@@ -13,7 +13,12 @@ import {
   toTitleCase,
   writeRegionsBackupJson,
 } from '../shipping-regions';
-import { ORIGIN_RAJAONGKIR_ID } from '../shipping-calculator';
+import {
+  ORIGIN_RAJAONGKIR_ID,
+  buildFallbackRates,
+  filterPopularShippingRates,
+  isAllowedShippingService,
+} from '../shipping-calculator';
 
 test('toTitleCase preserves Indonesian uppercase acronyms', () => {
   assert.equal(toTitleCase('DKI JAKARTA'), 'DKI Jakarta');
@@ -131,5 +136,54 @@ test('checked-in JSON backup exists, preserves Malang origin, and covers Indones
       r.districtName.toLowerCase().includes('klojen')
   );
   assert.equal(hasMalang, true);
+});
+
+test('isAllowedShippingService keeps popular Regular/Economy/Cargo services and excludes NextDay/SameDay', () => {
+  // JNE
+  assert.equal(isAllowedShippingService('jne', 'REG', 'Layanan Reguler'), true);
+  assert.equal(isAllowedShippingService('jne', 'OKE', 'Ongkos Kirim Ekonomis'), true);
+  assert.equal(isAllowedShippingService('jne', 'CTC', 'JNE City Courier'), true);
+  assert.equal(isAllowedShippingService('jne', 'JTR', 'JNE Trucking'), true);
+  assert.equal(isAllowedShippingService('jne', 'YES', 'Yakin Esok Sampai'), false);
+  assert.equal(isAllowedShippingService('jne', 'CTCYES', 'City Courier Next Day'), false);
+  assert.equal(isAllowedShippingService('jne', 'SS', 'Super Speed Same Day'), false);
+  assert.equal(isAllowedShippingService('jne', 'SPS', 'Super Speed'), false);
+  assert.equal(isAllowedShippingService('jne', 'JTR<130', 'JNE Trucking Motor'), false);
+
+  // Lion Parcel
+  assert.equal(isAllowedShippingService('lion', 'REGPACK', 'Regular Service'), true);
+  assert.equal(isAllowedShippingService('lion', 'JAGOPACK', 'Economy Service'), true);
+  assert.equal(isAllowedShippingService('lion', 'BIGPACK', 'Cargo Service'), true);
+  assert.equal(isAllowedShippingService('lion', 'ONEPACK', 'Next Day Delivery'), false);
+  assert.equal(isAllowedShippingService('lion', 'BOSSPACK', 'Priority Next Day'), false);
+  assert.equal(isAllowedShippingService('lion', 'INTERPACK', 'International'), false);
+
+  // Wahana
+  assert.equal(isAllowedShippingService('wahana', 'Ekonomis', 'Layanan Ekonomis'), true);
+  assert.equal(isAllowedShippingService('wahana', 'Express', 'Wahana Express'), true);
+  assert.equal(isAllowedShippingService('wahana', 'Normal', 'Layanan Normal'), true);
+  assert.equal(isAllowedShippingService('wahana', 'Kargo', 'Wahana Kargo'), true);
+  assert.equal(isAllowedShippingService('wahana', 'NextDay', 'Layanan NextDay'), false);
+  assert.equal(isAllowedShippingService('wahana', 'Express', 'Next Day Service'), false);
+  assert.equal(isAllowedShippingService('wahana', 'SameDay', 'Same Day Delivery'), false);
+});
+
+test('filterPopularShippingRates preserves all fallback rates and strips excluded services', () => {
+  const fallback = buildFallbackRates(1200);
+  assert.equal(filterPopularShippingRates(fallback).length, fallback.length);
+
+  const mixed = [
+    { courierCode: 'jne', courierName: 'JNE', service: 'REG', cost: 18000, etd: '2-3 days' },
+    { courierCode: 'jne', courierName: 'JNE', service: 'YES', cost: 32000, etd: '1 day' },
+    { courierCode: 'lion', courierName: 'Lion Parcel', service: 'ONEPACK', cost: 29000, etd: '1 day' },
+    { courierCode: 'lion', courierName: 'Lion Parcel', service: 'JAGOPACK', cost: 14000, etd: '3-5 days' },
+    { courierCode: 'wahana', courierName: 'Wahana', service: 'NextDay', cost: 25000, etd: '1 day' },
+    { courierCode: 'wahana', courierName: 'Wahana', service: 'Ekonomis', cost: 13000, etd: '3-4 days' },
+  ];
+  const filtered = filterPopularShippingRates(mixed);
+  assert.deepEqual(
+    filtered.map((r) => `${r.courierCode}:${r.service}`),
+    ['jne:REG', 'lion:JAGOPACK', 'wahana:Ekonomis']
+  );
 });
 

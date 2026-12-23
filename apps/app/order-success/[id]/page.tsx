@@ -62,7 +62,7 @@ function OrderSuccessContent() {
             {state.isCancelled
               ? 'The payment window expired or the order was cancelled. Reserved items have been returned to catalog stock.'
               : state.isPending
-                ? 'Payment has not been completed or is awaiting Midtrans confirmation. You can complete payment now or anytime through Order History in your Account page.'
+                ? 'Payment has not been completed or is awaiting payment confirmation. You can complete payment now or anytime through Order History in your Account page.'
                 : 'We are carefully preparing your books. The automated tracking number will be updated in Order History once the package is handed over to the courier.'}
           </p>
 

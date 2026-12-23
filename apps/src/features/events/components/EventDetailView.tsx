@@ -104,7 +104,7 @@ export function EventDetailView({ initialEvent }: EventDetailViewProps) {
             </li>
           </ol>
         </nav>
-        <BackButton fallbackUrl="/events" label="Back to Events List" className="!px-0 !pt-0 !pb-1" />
+        <BackButton fallbackUrl="/events" label="Back to Events List" inline className="pb-1" />
       </div>
 
       <div className="flex-1">

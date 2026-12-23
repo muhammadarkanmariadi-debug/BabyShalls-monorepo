@@ -19,6 +19,20 @@ function isIpaymuUrl(url?: string | null): boolean {
   return /^https:\/\/(?:my|sandbox)\.ipaymu\.com\//i.test(url.trim());
 }
 
+export function getPaymentGatewayDisplayName(gateway?: string | null): string {
+  const normalized = (
+    gateway ||
+    process.env.NEXT_PUBLIC_PAYMENT_GATEWAY ||
+    ''
+  )
+    .trim()
+    .toLowerCase();
+
+  if (normalized === 'ipaymu') return 'iPaymu';
+  if (normalized === 'midtrans') return 'Midtrans';
+  return 'Online Payment';
+}
+
 export function launchPayment({
   gateway,
   snapToken,

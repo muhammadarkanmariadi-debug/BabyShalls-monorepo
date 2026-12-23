@@ -29,7 +29,7 @@ export function AdminOverviewTab({
   onSelectTab,
 }: AdminOverviewTabProps) {
   const todoItems = [
-    { label: 'Unpaid Orders', count: unpaidOrdersCount, sub: 'Awaiting Midtrans payment', onClick: () => onSelectTab('orders', { status: 'PENDING_PAYMENT' }) },
+    { label: 'Unpaid Orders', count: unpaidOrdersCount, sub: 'Awaiting customer payment', onClick: () => onSelectTab('orders', { status: 'PENDING_PAYMENT' }) },
     { label: 'To Process & Ship', count: pendingOrdersCount, sub: 'Ready for packing / waybill', onClick: () => onSelectTab('orders', { status: 'TO_SHIP' }) },
     { label: 'Low Stock SKUs', count: lowStockCount, sub: '1–5 units remaining', onClick: () => onSelectTab('products', { stock: 'LOW_STOCK' }) },
     { label: 'Sold Out SKUs', count: outOfStockCount, sub: 'Restock or archive', onClick: () => onSelectTab('products', { stock: 'OUT_OF_STOCK' }) },

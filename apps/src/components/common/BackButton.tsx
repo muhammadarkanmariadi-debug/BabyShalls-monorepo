@@ -3,17 +3,20 @@
 import React from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 export interface BackButtonProps {
   fallbackUrl?: string;
   label?: string;
   className?: string;
+  inline?: boolean;
 }
 
 export function BackButton({
   fallbackUrl = '/',
   label = 'Back',
   className = '',
+  inline = false,
 }: BackButtonProps) {
   const router = useRouter();
 
@@ -26,7 +29,14 @@ export function BackButton({
   };
 
   return (
-    <div className={`max-w-[1200px] w-full mx-auto px-4 sm:px-8 pt-4 pb-1 ${className}`}>
+    <div
+      className={cn(
+        inline
+          ? 'w-full'
+          : 'max-w-[1200px] w-full mx-auto px-4 sm:px-8 pt-4 pb-1',
+        className
+      )}
+    >
       <button
         onClick={handleBack}
         type="button"

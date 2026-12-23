@@ -142,7 +142,9 @@ export interface OrderDetailResult {
   grandTotal: number;
   status: OrderStatus;
   previousStatus?: OrderStatus | null;
+  paymentGateway?: 'ipaymu' | 'midtrans' | string | null;
   snapToken: string | null;
+  paymentUrl?: string | null;
   paymentMethod: string | null;
   paidAt: string | null;
   shippedAt?: string | null;

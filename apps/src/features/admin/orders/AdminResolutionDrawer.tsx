@@ -64,7 +64,7 @@ function AdminResolutionDrawerBody({ resolution, onClose }: AdminResolutionDrawe
           <div>
             <p className="font-bold text-[#4A2A1C] mb-1">Order Payment Info</p>
             <p className="text-[#7A5644]">
-              Method: <strong className="text-[#4A2A1C]">{resolution.order.paymentMethod || 'Midtrans'}</strong>
+              Method: <strong className="text-[#4A2A1C]">{resolution.order.paymentMethod || 'Online Payment'}</strong>
             </p>
             <p className="text-[#7A5644]">Paid Total: {formatIDR(resolution.order.grandTotal)}</p>
             <p className="font-bold text-[#B05A26] mt-1">
