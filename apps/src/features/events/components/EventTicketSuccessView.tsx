@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { Calendar, MapPin, QrCode } from 'lucide-react';
+import { Calendar, Clock, CreditCard, MapPin, QrCode } from 'lucide-react';
 import type { ChildData } from '../hooks/useEventRegistration';
 
 interface EventTicketSuccessViewProps {
@@ -18,6 +18,9 @@ interface EventTicketSuccessViewProps {
   childrenList: ChildData[];
   totalPrice: number;
   isFree: boolean;
+  paymentStatus?: 'confirmed' | 'pending';
+  canRetryPayment?: boolean;
+  onRetryPayment?: () => void;
 }
 
 export function EventTicketSuccessView({
@@ -32,42 +35,76 @@ export function EventTicketSuccessView({
   childrenList,
   totalPrice,
   isFree,
+  paymentStatus = 'confirmed',
+  canRetryPayment = false,
+  onRetryPayment,
 }: EventTicketSuccessViewProps) {
+  const isPendingPayment = !isFree && paymentStatus === 'pending';
+
   return (
     <main className="flex-1 py-12 sm:py-16">
       <div className="max-w-[800px] mx-auto px-4 sm:px-6">
         <div className="bg-white border border-[#E6D2C0] rounded-[2px] p-6 sm:p-10 shadow-sm text-center">
           <div className="relative w-44 h-44 sm:w-56 sm:h-56 mx-auto mb-6">
             <Image
-              src="/images/mascot/maskot-tiket.png"
-              alt="Ticket Issued Successfully"
+              src={isPendingPayment ? '/images/mascot/maskot-jam-pasir.png' : '/images/mascot/maskot-tiket.png'}
+              alt={isPendingPayment ? 'Awaiting Payment' : 'Ticket Issued Successfully'}
               fill
               priority
               className="object-contain"
             />
           </div>
 
-          <span className="inline-block px-3 py-1 bg-[#DDF1E5] text-[#2A6E37] text-xs font-semibold rounded-[2px] uppercase tracking-wider mb-3">
-            {isFree ? 'Complimentary Registration Confirmed' : 'Registration Confirmed'}
+          <span
+            className={`inline-block px-3 py-1 text-xs font-semibold rounded-[2px] uppercase tracking-wider mb-3 ${
+              isPendingPayment
+                ? 'bg-[#FFF1C7] text-[#8A5A00]'
+                : 'bg-[#DDF1E5] text-[#2A6E37]'
+            }`}
+          >
+            {isPendingPayment
+              ? 'Awaiting Payment'
+              : isFree
+                ? 'Complimentary Registration Confirmed'
+                : 'Registration Confirmed'}
           </span>
 
           <h1 className="text-2xl sm:text-3xl font-medium text-[#4A2A1C] mb-2">
-            Hooray! Your Ticket is Ready
+            {isPendingPayment
+              ? 'Complete Payment to Activate Your Ticket'
+              : 'Hooray! Your Ticket is Ready'}
           </h1>
           <p className="text-sm text-[#7A5644] max-w-lg mx-auto mb-8 leading-relaxed">
-            Registration confirmation and your QR Code have been recorded for email{' '}
-            <strong className="text-[#4A2A1C]">{email}</strong> and WhatsApp{' '}
-            <strong className="text-[#4A2A1C]">{phone}</strong>.
+            {isPendingPayment ? (
+              <>
+                Your seat reservation has been recorded for{' '}
+                <strong className="text-[#4A2A1C]">{email}</strong>. Your QR e-ticket will be
+                activated once payment is completed (in local dev mode without Midtrans/iPaymu
+                keys, settle via webhook or Admin).
+              </>
+            ) : (
+              <>
+                Registration confirmation and your QR Code have been recorded for email{' '}
+                <strong className="text-[#4A2A1C]">{email}</strong> and WhatsApp{' '}
+                <strong className="text-[#4A2A1C]">{phone}</strong>.
+              </>
+            )}
           </p>
 
           <div className="bg-[#FFFBF5] border border-[#E6D2C0] rounded-[2px] p-6 text-left max-w-lg mx-auto mb-8 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-[#F2E4D6]">
               <div>
-                <span className="text-[11px] text-[#7A5644] block">Ticket Code</span>
+                <span className="text-[11px] text-[#7A5644] block">
+                  {isPendingPayment ? 'Booking Reference' : 'Ticket Code'}
+                </span>
                 <span className="text-lg font-bold text-[#B05A26]">{issuedTicketId}</span>
               </div>
               <div className="bg-white p-2 rounded border border-[#E6D2C0]">
-                <QrCode className="w-10 h-10 text-[#4A2A1C]" />
+                {isPendingPayment ? (
+                  <Clock className="w-10 h-10 text-[#D89F29]" />
+                ) : (
+                  <QrCode className="w-10 h-10 text-[#4A2A1C]" />
+                )}
               </div>
             </div>
 
@@ -108,9 +145,23 @@ export function EventTicketSuccessView({
           </div>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 max-w-md mx-auto">
+            {isPendingPayment && canRetryPayment && onRetryPayment && (
+              <button
+                type="button"
+                onClick={onRetryPayment}
+                className="w-full sm:w-auto flex-1 py-3 px-6 bg-[#B05A26] hover:bg-[#8E431A] text-white text-xs font-semibold rounded-[2px] transition-colors flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <CreditCard className="w-4 h-4" />
+                <span>Pay Now</span>
+              </button>
+            )}
             <Link
               href="/account"
-              className="w-full sm:w-auto flex-1 py-3 px-6 bg-[#B05A26] hover:bg-[#8E431A] text-white text-xs font-semibold rounded-[2px] transition-colors flex items-center justify-center gap-2"
+              className={`w-full sm:w-auto flex-1 py-3 px-6 ${
+                isPendingPayment && canRetryPayment
+                  ? 'border border-[#E6D2C0] bg-white hover:bg-[#FFFBF5] text-[#4A2A1C]'
+                  : 'bg-[#B05A26] hover:bg-[#8E431A] text-white'
+              } text-xs font-semibold rounded-[2px] transition-colors flex items-center justify-center gap-2`}
             >
               <QrCode className="w-4 h-4" />
               <span>Go to Account &rarr; Event Tickets</span>

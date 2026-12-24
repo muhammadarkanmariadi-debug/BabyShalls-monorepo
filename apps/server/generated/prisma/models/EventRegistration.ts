@@ -45,6 +45,8 @@ export type EventRegistrationMinAggregateOutputType = {
   ticketQuantity: number | null
   ticketCode: string | null
   paymentStatus: string | null
+  paymentGateway: string | null
+  paymentUrl: string | null
   midtransOrderId: string | null
   status: string | null
   createdAt: Date | null
@@ -61,6 +63,8 @@ export type EventRegistrationMaxAggregateOutputType = {
   ticketQuantity: number | null
   ticketCode: string | null
   paymentStatus: string | null
+  paymentGateway: string | null
+  paymentUrl: string | null
   midtransOrderId: string | null
   status: string | null
   createdAt: Date | null
@@ -77,6 +81,8 @@ export type EventRegistrationCountAggregateOutputType = {
   ticketQuantity: number
   ticketCode: number
   paymentStatus: number
+  paymentGateway: number
+  paymentUrl: number
   midtransOrderId: number
   status: number
   createdAt: number
@@ -103,6 +109,8 @@ export type EventRegistrationMinAggregateInputType = {
   ticketQuantity?: true
   ticketCode?: true
   paymentStatus?: true
+  paymentGateway?: true
+  paymentUrl?: true
   midtransOrderId?: true
   status?: true
   createdAt?: true
@@ -119,6 +127,8 @@ export type EventRegistrationMaxAggregateInputType = {
   ticketQuantity?: true
   ticketCode?: true
   paymentStatus?: true
+  paymentGateway?: true
+  paymentUrl?: true
   midtransOrderId?: true
   status?: true
   createdAt?: true
@@ -135,6 +145,8 @@ export type EventRegistrationCountAggregateInputType = {
   ticketQuantity?: true
   ticketCode?: true
   paymentStatus?: true
+  paymentGateway?: true
+  paymentUrl?: true
   midtransOrderId?: true
   status?: true
   createdAt?: true
@@ -238,6 +250,8 @@ export type EventRegistrationGroupByOutputType = {
   ticketQuantity: number
   ticketCode: string | null
   paymentStatus: string
+  paymentGateway: string | null
+  paymentUrl: string | null
   midtransOrderId: string | null
   status: string
   createdAt: Date
@@ -277,6 +291,8 @@ export type EventRegistrationWhereInput = {
   ticketQuantity?: Prisma.IntFilter<"EventRegistration"> | number
   ticketCode?: Prisma.StringNullableFilter<"EventRegistration"> | string | null
   paymentStatus?: Prisma.StringFilter<"EventRegistration"> | string
+  paymentGateway?: Prisma.StringNullableFilter<"EventRegistration"> | string | null
+  paymentUrl?: Prisma.StringNullableFilter<"EventRegistration"> | string | null
   midtransOrderId?: Prisma.StringNullableFilter<"EventRegistration"> | string | null
   status?: Prisma.StringFilter<"EventRegistration"> | string
   createdAt?: Prisma.DateTimeFilter<"EventRegistration"> | Date | string
@@ -295,6 +311,8 @@ export type EventRegistrationOrderByWithRelationInput = {
   ticketQuantity?: Prisma.SortOrder
   ticketCode?: Prisma.SortOrderInput | Prisma.SortOrder
   paymentStatus?: Prisma.SortOrder
+  paymentGateway?: Prisma.SortOrderInput | Prisma.SortOrder
+  paymentUrl?: Prisma.SortOrderInput | Prisma.SortOrder
   midtransOrderId?: Prisma.SortOrderInput | Prisma.SortOrder
   status?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -316,6 +334,8 @@ export type EventRegistrationWhereUniqueInput = Prisma.AtLeast<{
   whatsappNumber?: Prisma.StringFilter<"EventRegistration"> | string
   ticketQuantity?: Prisma.IntFilter<"EventRegistration"> | number
   paymentStatus?: Prisma.StringFilter<"EventRegistration"> | string
+  paymentGateway?: Prisma.StringNullableFilter<"EventRegistration"> | string | null
+  paymentUrl?: Prisma.StringNullableFilter<"EventRegistration"> | string | null
   midtransOrderId?: Prisma.StringNullableFilter<"EventRegistration"> | string | null
   status?: Prisma.StringFilter<"EventRegistration"> | string
   createdAt?: Prisma.DateTimeFilter<"EventRegistration"> | Date | string
@@ -334,6 +354,8 @@ export type EventRegistrationOrderByWithAggregationInput = {
   ticketQuantity?: Prisma.SortOrder
   ticketCode?: Prisma.SortOrderInput | Prisma.SortOrder
   paymentStatus?: Prisma.SortOrder
+  paymentGateway?: Prisma.SortOrderInput | Prisma.SortOrder
+  paymentUrl?: Prisma.SortOrderInput | Prisma.SortOrder
   midtransOrderId?: Prisma.SortOrderInput | Prisma.SortOrder
   status?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -358,6 +380,8 @@ export type EventRegistrationScalarWhereWithAggregatesInput = {
   ticketQuantity?: Prisma.IntWithAggregatesFilter<"EventRegistration"> | number
   ticketCode?: Prisma.StringNullableWithAggregatesFilter<"EventRegistration"> | string | null
   paymentStatus?: Prisma.StringWithAggregatesFilter<"EventRegistration"> | string
+  paymentGateway?: Prisma.StringNullableWithAggregatesFilter<"EventRegistration"> | string | null
+  paymentUrl?: Prisma.StringNullableWithAggregatesFilter<"EventRegistration"> | string | null
   midtransOrderId?: Prisma.StringNullableWithAggregatesFilter<"EventRegistration"> | string | null
   status?: Prisma.StringWithAggregatesFilter<"EventRegistration"> | string
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"EventRegistration"> | Date | string
@@ -372,6 +396,8 @@ export type EventRegistrationCreateInput = {
   ticketQuantity?: number
   ticketCode?: string | null
   paymentStatus?: string
+  paymentGateway?: string | null
+  paymentUrl?: string | null
   midtransOrderId?: string | null
   status?: string
   createdAt?: Date | string
@@ -390,6 +416,8 @@ export type EventRegistrationUncheckedCreateInput = {
   ticketQuantity?: number
   ticketCode?: string | null
   paymentStatus?: string
+  paymentGateway?: string | null
+  paymentUrl?: string | null
   midtransOrderId?: string | null
   status?: string
   createdAt?: Date | string
@@ -404,6 +432,8 @@ export type EventRegistrationUpdateInput = {
   ticketQuantity?: Prisma.IntFieldUpdateOperationsInput | number
   ticketCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   paymentStatus?: Prisma.StringFieldUpdateOperationsInput | string
+  paymentGateway?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  paymentUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   midtransOrderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -422,6 +452,8 @@ export type EventRegistrationUncheckedUpdateInput = {
   ticketQuantity?: Prisma.IntFieldUpdateOperationsInput | number
   ticketCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   paymentStatus?: Prisma.StringFieldUpdateOperationsInput | string
+  paymentGateway?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  paymentUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   midtransOrderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -438,6 +470,8 @@ export type EventRegistrationCreateManyInput = {
   ticketQuantity?: number
   ticketCode?: string | null
   paymentStatus?: string
+  paymentGateway?: string | null
+  paymentUrl?: string | null
   midtransOrderId?: string | null
   status?: string
   createdAt?: Date | string
@@ -452,6 +486,8 @@ export type EventRegistrationUpdateManyMutationInput = {
   ticketQuantity?: Prisma.IntFieldUpdateOperationsInput | number
   ticketCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   paymentStatus?: Prisma.StringFieldUpdateOperationsInput | string
+  paymentGateway?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  paymentUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   midtransOrderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -468,6 +504,8 @@ export type EventRegistrationUncheckedUpdateManyInput = {
   ticketQuantity?: Prisma.IntFieldUpdateOperationsInput | number
   ticketCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   paymentStatus?: Prisma.StringFieldUpdateOperationsInput | string
+  paymentGateway?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  paymentUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   midtransOrderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -494,6 +532,8 @@ export type EventRegistrationCountOrderByAggregateInput = {
   ticketQuantity?: Prisma.SortOrder
   ticketCode?: Prisma.SortOrder
   paymentStatus?: Prisma.SortOrder
+  paymentGateway?: Prisma.SortOrder
+  paymentUrl?: Prisma.SortOrder
   midtransOrderId?: Prisma.SortOrder
   status?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -514,6 +554,8 @@ export type EventRegistrationMaxOrderByAggregateInput = {
   ticketQuantity?: Prisma.SortOrder
   ticketCode?: Prisma.SortOrder
   paymentStatus?: Prisma.SortOrder
+  paymentGateway?: Prisma.SortOrder
+  paymentUrl?: Prisma.SortOrder
   midtransOrderId?: Prisma.SortOrder
   status?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -530,6 +572,8 @@ export type EventRegistrationMinOrderByAggregateInput = {
   ticketQuantity?: Prisma.SortOrder
   ticketCode?: Prisma.SortOrder
   paymentStatus?: Prisma.SortOrder
+  paymentGateway?: Prisma.SortOrder
+  paymentUrl?: Prisma.SortOrder
   midtransOrderId?: Prisma.SortOrder
   status?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -632,6 +676,8 @@ export type EventRegistrationCreateWithoutUserInput = {
   ticketQuantity?: number
   ticketCode?: string | null
   paymentStatus?: string
+  paymentGateway?: string | null
+  paymentUrl?: string | null
   midtransOrderId?: string | null
   status?: string
   createdAt?: Date | string
@@ -648,6 +694,8 @@ export type EventRegistrationUncheckedCreateWithoutUserInput = {
   ticketQuantity?: number
   ticketCode?: string | null
   paymentStatus?: string
+  paymentGateway?: string | null
+  paymentUrl?: string | null
   midtransOrderId?: string | null
   status?: string
   createdAt?: Date | string
@@ -693,6 +741,8 @@ export type EventRegistrationScalarWhereInput = {
   ticketQuantity?: Prisma.IntFilter<"EventRegistration"> | number
   ticketCode?: Prisma.StringNullableFilter<"EventRegistration"> | string | null
   paymentStatus?: Prisma.StringFilter<"EventRegistration"> | string
+  paymentGateway?: Prisma.StringNullableFilter<"EventRegistration"> | string | null
+  paymentUrl?: Prisma.StringNullableFilter<"EventRegistration"> | string | null
   midtransOrderId?: Prisma.StringNullableFilter<"EventRegistration"> | string | null
   status?: Prisma.StringFilter<"EventRegistration"> | string
   createdAt?: Prisma.DateTimeFilter<"EventRegistration"> | Date | string
@@ -707,6 +757,8 @@ export type EventRegistrationCreateWithoutEventInput = {
   ticketQuantity?: number
   ticketCode?: string | null
   paymentStatus?: string
+  paymentGateway?: string | null
+  paymentUrl?: string | null
   midtransOrderId?: string | null
   status?: string
   createdAt?: Date | string
@@ -723,6 +775,8 @@ export type EventRegistrationUncheckedCreateWithoutEventInput = {
   ticketQuantity?: number
   ticketCode?: string | null
   paymentStatus?: string
+  paymentGateway?: string | null
+  paymentUrl?: string | null
   midtransOrderId?: string | null
   status?: string
   createdAt?: Date | string
@@ -764,6 +818,8 @@ export type EventRegistrationCreateManyUserInput = {
   ticketQuantity?: number
   ticketCode?: string | null
   paymentStatus?: string
+  paymentGateway?: string | null
+  paymentUrl?: string | null
   midtransOrderId?: string | null
   status?: string
   createdAt?: Date | string
@@ -778,6 +834,8 @@ export type EventRegistrationUpdateWithoutUserInput = {
   ticketQuantity?: Prisma.IntFieldUpdateOperationsInput | number
   ticketCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   paymentStatus?: Prisma.StringFieldUpdateOperationsInput | string
+  paymentGateway?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  paymentUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   midtransOrderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -794,6 +852,8 @@ export type EventRegistrationUncheckedUpdateWithoutUserInput = {
   ticketQuantity?: Prisma.IntFieldUpdateOperationsInput | number
   ticketCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   paymentStatus?: Prisma.StringFieldUpdateOperationsInput | string
+  paymentGateway?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  paymentUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   midtransOrderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -809,6 +869,8 @@ export type EventRegistrationUncheckedUpdateManyWithoutUserInput = {
   ticketQuantity?: Prisma.IntFieldUpdateOperationsInput | number
   ticketCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   paymentStatus?: Prisma.StringFieldUpdateOperationsInput | string
+  paymentGateway?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  paymentUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   midtransOrderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -824,6 +886,8 @@ export type EventRegistrationCreateManyEventInput = {
   ticketQuantity?: number
   ticketCode?: string | null
   paymentStatus?: string
+  paymentGateway?: string | null
+  paymentUrl?: string | null
   midtransOrderId?: string | null
   status?: string
   createdAt?: Date | string
@@ -838,6 +902,8 @@ export type EventRegistrationUpdateWithoutEventInput = {
   ticketQuantity?: Prisma.IntFieldUpdateOperationsInput | number
   ticketCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   paymentStatus?: Prisma.StringFieldUpdateOperationsInput | string
+  paymentGateway?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  paymentUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   midtransOrderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -854,6 +920,8 @@ export type EventRegistrationUncheckedUpdateWithoutEventInput = {
   ticketQuantity?: Prisma.IntFieldUpdateOperationsInput | number
   ticketCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   paymentStatus?: Prisma.StringFieldUpdateOperationsInput | string
+  paymentGateway?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  paymentUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   midtransOrderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -869,6 +937,8 @@ export type EventRegistrationUncheckedUpdateManyWithoutEventInput = {
   ticketQuantity?: Prisma.IntFieldUpdateOperationsInput | number
   ticketCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   paymentStatus?: Prisma.StringFieldUpdateOperationsInput | string
+  paymentGateway?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  paymentUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   midtransOrderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -887,6 +957,8 @@ export type EventRegistrationSelect<ExtArgs extends runtime.Types.Extensions.Int
   ticketQuantity?: boolean
   ticketCode?: boolean
   paymentStatus?: boolean
+  paymentGateway?: boolean
+  paymentUrl?: boolean
   midtransOrderId?: boolean
   status?: boolean
   createdAt?: boolean
@@ -905,6 +977,8 @@ export type EventRegistrationSelectCreateManyAndReturn<ExtArgs extends runtime.T
   ticketQuantity?: boolean
   ticketCode?: boolean
   paymentStatus?: boolean
+  paymentGateway?: boolean
+  paymentUrl?: boolean
   midtransOrderId?: boolean
   status?: boolean
   createdAt?: boolean
@@ -923,6 +997,8 @@ export type EventRegistrationSelectUpdateManyAndReturn<ExtArgs extends runtime.T
   ticketQuantity?: boolean
   ticketCode?: boolean
   paymentStatus?: boolean
+  paymentGateway?: boolean
+  paymentUrl?: boolean
   midtransOrderId?: boolean
   status?: boolean
   createdAt?: boolean
@@ -941,12 +1017,14 @@ export type EventRegistrationSelectScalar = {
   ticketQuantity?: boolean
   ticketCode?: boolean
   paymentStatus?: boolean
+  paymentGateway?: boolean
+  paymentUrl?: boolean
   midtransOrderId?: boolean
   status?: boolean
   createdAt?: boolean
 }
 
-export type EventRegistrationOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "eventId" | "userId" | "participantName" | "childName" | "childAge" | "whatsappNumber" | "ticketQuantity" | "ticketCode" | "paymentStatus" | "midtransOrderId" | "status" | "createdAt", ExtArgs["result"]["eventRegistration"]>
+export type EventRegistrationOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "eventId" | "userId" | "participantName" | "childName" | "childAge" | "whatsappNumber" | "ticketQuantity" | "ticketCode" | "paymentStatus" | "paymentGateway" | "paymentUrl" | "midtransOrderId" | "status" | "createdAt", ExtArgs["result"]["eventRegistration"]>
 export type EventRegistrationInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   event?: boolean | Prisma.EventDefaultArgs<ExtArgs>
   user?: boolean | Prisma.EventRegistration$userArgs<ExtArgs>
@@ -977,6 +1055,8 @@ export type $EventRegistrationPayload<ExtArgs extends runtime.Types.Extensions.I
     ticketQuantity: number
     ticketCode: string | null
     paymentStatus: string
+    paymentGateway: string | null
+    paymentUrl: string | null
     midtransOrderId: string | null
     status: string
     createdAt: Date
@@ -1415,6 +1495,8 @@ export interface EventRegistrationFieldRefs {
   readonly ticketQuantity: Prisma.FieldRef<"EventRegistration", 'Int'>
   readonly ticketCode: Prisma.FieldRef<"EventRegistration", 'String'>
   readonly paymentStatus: Prisma.FieldRef<"EventRegistration", 'String'>
+  readonly paymentGateway: Prisma.FieldRef<"EventRegistration", 'String'>
+  readonly paymentUrl: Prisma.FieldRef<"EventRegistration", 'String'>
   readonly midtransOrderId: Prisma.FieldRef<"EventRegistration", 'String'>
   readonly status: Prisma.FieldRef<"EventRegistration", 'String'>
   readonly createdAt: Prisma.FieldRef<"EventRegistration", 'DateTime'>

@@ -80,6 +80,9 @@ function EventRegistrationContent() {
           childrenList={reg.childrenList}
           totalPrice={reg.totalPrice}
           isFree={reg.isFree}
+          paymentStatus={reg.paymentStatus}
+          canRetryPayment={reg.canRetryPayment}
+          onRetryPayment={reg.handleRetryPayment}
         />
       ) : (
         <EventRegistrationForm

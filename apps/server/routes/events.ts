@@ -15,7 +15,14 @@ const registerEventSchema = z.object({
   participantName: z.string().trim().min(2).max(100),
   childName: z.string().trim().max(100).optional().nullable(),
   childAge: z.string().trim().max(50).optional().nullable(),
-  whatsappNumber: z.string().trim().min(8).max(20),
+  whatsappNumber: z
+    .string()
+    .trim()
+    .transform((val) => val.replace(/[\s()-]/g, ''))
+    .refine(
+      (val) => /^(?:\+62|62|0)8[0-9]{7,13}$/.test(val),
+      'Invalid WhatsApp number format. Please enter a valid number (e.g. 081234567890).'
+    ),
   ticketQuantity: z.coerce.number().int().min(1).max(10).default(1),
   couponCode: z.string().trim().max(50).optional().nullable(),
   unitPrice: z.coerce.number().min(0).optional(),

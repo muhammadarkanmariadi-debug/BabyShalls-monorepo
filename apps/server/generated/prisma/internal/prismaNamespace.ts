@@ -2730,7 +2730,9 @@ export const OrderScalarFieldEnum = {
   completedAt: 'completedAt',
   cancelledAt: 'cancelledAt',
   cancelReason: 'cancelReason',
+  paymentGateway: 'paymentGateway',
   snapToken: 'snapToken',
+  paymentUrl: 'paymentUrl',
   paymentMethod: 'paymentMethod',
   paidAt: 'paidAt',
   courierCode: 'courierCode',
@@ -2842,6 +2844,8 @@ export const EventRegistrationScalarFieldEnum = {
   ticketQuantity: 'ticketQuantity',
   ticketCode: 'ticketCode',
   paymentStatus: 'paymentStatus',
+  paymentGateway: 'paymentGateway',
+  paymentUrl: 'paymentUrl',
   midtransOrderId: 'midtransOrderId',
   status: 'status',
   createdAt: 'createdAt'

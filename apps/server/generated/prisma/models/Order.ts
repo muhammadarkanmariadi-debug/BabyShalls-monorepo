@@ -57,7 +57,9 @@ export type OrderMinAggregateOutputType = {
   completedAt: Date | null
   cancelledAt: Date | null
   cancelReason: string | null
+  paymentGateway: string | null
   snapToken: string | null
+  paymentUrl: string | null
   paymentMethod: string | null
   paidAt: Date | null
   courierCode: string | null
@@ -84,7 +86,9 @@ export type OrderMaxAggregateOutputType = {
   completedAt: Date | null
   cancelledAt: Date | null
   cancelReason: string | null
+  paymentGateway: string | null
   snapToken: string | null
+  paymentUrl: string | null
   paymentMethod: string | null
   paidAt: Date | null
   courierCode: string | null
@@ -111,7 +115,9 @@ export type OrderCountAggregateOutputType = {
   completedAt: number
   cancelledAt: number
   cancelReason: number
+  paymentGateway: number
   snapToken: number
+  paymentUrl: number
   paymentMethod: number
   paidAt: number
   courierCode: number
@@ -156,7 +162,9 @@ export type OrderMinAggregateInputType = {
   completedAt?: true
   cancelledAt?: true
   cancelReason?: true
+  paymentGateway?: true
   snapToken?: true
+  paymentUrl?: true
   paymentMethod?: true
   paidAt?: true
   courierCode?: true
@@ -183,7 +191,9 @@ export type OrderMaxAggregateInputType = {
   completedAt?: true
   cancelledAt?: true
   cancelReason?: true
+  paymentGateway?: true
   snapToken?: true
+  paymentUrl?: true
   paymentMethod?: true
   paidAt?: true
   courierCode?: true
@@ -210,7 +220,9 @@ export type OrderCountAggregateInputType = {
   completedAt?: true
   cancelledAt?: true
   cancelReason?: true
+  paymentGateway?: true
   snapToken?: true
+  paymentUrl?: true
   paymentMethod?: true
   paidAt?: true
   courierCode?: true
@@ -326,7 +338,9 @@ export type OrderGroupByOutputType = {
   completedAt: Date | null
   cancelledAt: Date | null
   cancelReason: string | null
+  paymentGateway: string | null
   snapToken: string | null
+  paymentUrl: string | null
   paymentMethod: string | null
   paidAt: Date | null
   courierCode: string | null
@@ -378,7 +392,9 @@ export type OrderWhereInput = {
   completedAt?: Prisma.DateTimeNullableFilter<"Order"> | Date | string | null
   cancelledAt?: Prisma.DateTimeNullableFilter<"Order"> | Date | string | null
   cancelReason?: Prisma.StringNullableFilter<"Order"> | string | null
+  paymentGateway?: Prisma.StringNullableFilter<"Order"> | string | null
   snapToken?: Prisma.StringNullableFilter<"Order"> | string | null
+  paymentUrl?: Prisma.StringNullableFilter<"Order"> | string | null
   paymentMethod?: Prisma.StringNullableFilter<"Order"> | string | null
   paidAt?: Prisma.DateTimeNullableFilter<"Order"> | Date | string | null
   courierCode?: Prisma.StringNullableFilter<"Order"> | string | null
@@ -411,7 +427,9 @@ export type OrderOrderByWithRelationInput = {
   completedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   cancelledAt?: Prisma.SortOrderInput | Prisma.SortOrder
   cancelReason?: Prisma.SortOrderInput | Prisma.SortOrder
+  paymentGateway?: Prisma.SortOrderInput | Prisma.SortOrder
   snapToken?: Prisma.SortOrderInput | Prisma.SortOrder
+  paymentUrl?: Prisma.SortOrderInput | Prisma.SortOrder
   paymentMethod?: Prisma.SortOrderInput | Prisma.SortOrder
   paidAt?: Prisma.SortOrderInput | Prisma.SortOrder
   courierCode?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -448,7 +466,9 @@ export type OrderWhereUniqueInput = Prisma.AtLeast<{
   completedAt?: Prisma.DateTimeNullableFilter<"Order"> | Date | string | null
   cancelledAt?: Prisma.DateTimeNullableFilter<"Order"> | Date | string | null
   cancelReason?: Prisma.StringNullableFilter<"Order"> | string | null
+  paymentGateway?: Prisma.StringNullableFilter<"Order"> | string | null
   snapToken?: Prisma.StringNullableFilter<"Order"> | string | null
+  paymentUrl?: Prisma.StringNullableFilter<"Order"> | string | null
   paymentMethod?: Prisma.StringNullableFilter<"Order"> | string | null
   paidAt?: Prisma.DateTimeNullableFilter<"Order"> | Date | string | null
   courierCode?: Prisma.StringNullableFilter<"Order"> | string | null
@@ -481,7 +501,9 @@ export type OrderOrderByWithAggregationInput = {
   completedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   cancelledAt?: Prisma.SortOrderInput | Prisma.SortOrder
   cancelReason?: Prisma.SortOrderInput | Prisma.SortOrder
+  paymentGateway?: Prisma.SortOrderInput | Prisma.SortOrder
   snapToken?: Prisma.SortOrderInput | Prisma.SortOrder
+  paymentUrl?: Prisma.SortOrderInput | Prisma.SortOrder
   paymentMethod?: Prisma.SortOrderInput | Prisma.SortOrder
   paidAt?: Prisma.SortOrderInput | Prisma.SortOrder
   courierCode?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -518,7 +540,9 @@ export type OrderScalarWhereWithAggregatesInput = {
   completedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Order"> | Date | string | null
   cancelledAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Order"> | Date | string | null
   cancelReason?: Prisma.StringNullableWithAggregatesFilter<"Order"> | string | null
+  paymentGateway?: Prisma.StringNullableWithAggregatesFilter<"Order"> | string | null
   snapToken?: Prisma.StringNullableWithAggregatesFilter<"Order"> | string | null
+  paymentUrl?: Prisma.StringNullableWithAggregatesFilter<"Order"> | string | null
   paymentMethod?: Prisma.StringNullableWithAggregatesFilter<"Order"> | string | null
   paidAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Order"> | Date | string | null
   courierCode?: Prisma.StringNullableWithAggregatesFilter<"Order"> | string | null
@@ -546,7 +570,9 @@ export type OrderCreateInput = {
   completedAt?: Date | string | null
   cancelledAt?: Date | string | null
   cancelReason?: string | null
+  paymentGateway?: string | null
   snapToken?: string | null
+  paymentUrl?: string | null
   paymentMethod?: string | null
   paidAt?: Date | string | null
   courierCode?: string | null
@@ -579,7 +605,9 @@ export type OrderUncheckedCreateInput = {
   completedAt?: Date | string | null
   cancelledAt?: Date | string | null
   cancelReason?: string | null
+  paymentGateway?: string | null
   snapToken?: string | null
+  paymentUrl?: string | null
   paymentMethod?: string | null
   paidAt?: Date | string | null
   courierCode?: string | null
@@ -610,7 +638,9 @@ export type OrderUpdateInput = {
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  paymentGateway?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   snapToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  paymentUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   paymentMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   paidAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   courierCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -643,7 +673,9 @@ export type OrderUncheckedUpdateInput = {
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  paymentGateway?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   snapToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  paymentUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   paymentMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   paidAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   courierCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -675,7 +707,9 @@ export type OrderCreateManyInput = {
   completedAt?: Date | string | null
   cancelledAt?: Date | string | null
   cancelReason?: string | null
+  paymentGateway?: string | null
   snapToken?: string | null
+  paymentUrl?: string | null
   paymentMethod?: string | null
   paidAt?: Date | string | null
   courierCode?: string | null
@@ -703,7 +737,9 @@ export type OrderUpdateManyMutationInput = {
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  paymentGateway?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   snapToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  paymentUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   paymentMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   paidAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   courierCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -732,7 +768,9 @@ export type OrderUncheckedUpdateManyInput = {
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  paymentGateway?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   snapToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  paymentUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   paymentMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   paidAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   courierCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -776,7 +814,9 @@ export type OrderCountOrderByAggregateInput = {
   completedAt?: Prisma.SortOrder
   cancelledAt?: Prisma.SortOrder
   cancelReason?: Prisma.SortOrder
+  paymentGateway?: Prisma.SortOrder
   snapToken?: Prisma.SortOrder
+  paymentUrl?: Prisma.SortOrder
   paymentMethod?: Prisma.SortOrder
   paidAt?: Prisma.SortOrder
   courierCode?: Prisma.SortOrder
@@ -812,7 +852,9 @@ export type OrderMaxOrderByAggregateInput = {
   completedAt?: Prisma.SortOrder
   cancelledAt?: Prisma.SortOrder
   cancelReason?: Prisma.SortOrder
+  paymentGateway?: Prisma.SortOrder
   snapToken?: Prisma.SortOrder
+  paymentUrl?: Prisma.SortOrder
   paymentMethod?: Prisma.SortOrder
   paidAt?: Prisma.SortOrder
   courierCode?: Prisma.SortOrder
@@ -839,7 +881,9 @@ export type OrderMinOrderByAggregateInput = {
   completedAt?: Prisma.SortOrder
   cancelledAt?: Prisma.SortOrder
   cancelReason?: Prisma.SortOrder
+  paymentGateway?: Prisma.SortOrder
   snapToken?: Prisma.SortOrder
+  paymentUrl?: Prisma.SortOrder
   paymentMethod?: Prisma.SortOrder
   paidAt?: Prisma.SortOrder
   courierCode?: Prisma.SortOrder
@@ -969,7 +1013,9 @@ export type OrderCreateWithoutUserInput = {
   completedAt?: Date | string | null
   cancelledAt?: Date | string | null
   cancelReason?: string | null
+  paymentGateway?: string | null
   snapToken?: string | null
+  paymentUrl?: string | null
   paymentMethod?: string | null
   paidAt?: Date | string | null
   courierCode?: string | null
@@ -1000,7 +1046,9 @@ export type OrderUncheckedCreateWithoutUserInput = {
   completedAt?: Date | string | null
   cancelledAt?: Date | string | null
   cancelReason?: string | null
+  paymentGateway?: string | null
   snapToken?: string | null
+  paymentUrl?: string | null
   paymentMethod?: string | null
   paidAt?: Date | string | null
   courierCode?: string | null
@@ -1061,7 +1109,9 @@ export type OrderScalarWhereInput = {
   completedAt?: Prisma.DateTimeNullableFilter<"Order"> | Date | string | null
   cancelledAt?: Prisma.DateTimeNullableFilter<"Order"> | Date | string | null
   cancelReason?: Prisma.StringNullableFilter<"Order"> | string | null
+  paymentGateway?: Prisma.StringNullableFilter<"Order"> | string | null
   snapToken?: Prisma.StringNullableFilter<"Order"> | string | null
+  paymentUrl?: Prisma.StringNullableFilter<"Order"> | string | null
   paymentMethod?: Prisma.StringNullableFilter<"Order"> | string | null
   paidAt?: Prisma.DateTimeNullableFilter<"Order"> | Date | string | null
   courierCode?: Prisma.StringNullableFilter<"Order"> | string | null
@@ -1089,7 +1139,9 @@ export type OrderCreateWithoutItemsInput = {
   completedAt?: Date | string | null
   cancelledAt?: Date | string | null
   cancelReason?: string | null
+  paymentGateway?: string | null
   snapToken?: string | null
+  paymentUrl?: string | null
   paymentMethod?: string | null
   paidAt?: Date | string | null
   courierCode?: string | null
@@ -1121,7 +1173,9 @@ export type OrderUncheckedCreateWithoutItemsInput = {
   completedAt?: Date | string | null
   cancelledAt?: Date | string | null
   cancelReason?: string | null
+  paymentGateway?: string | null
   snapToken?: string | null
+  paymentUrl?: string | null
   paymentMethod?: string | null
   paidAt?: Date | string | null
   courierCode?: string | null
@@ -1167,7 +1221,9 @@ export type OrderUpdateWithoutItemsInput = {
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  paymentGateway?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   snapToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  paymentUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   paymentMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   paidAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   courierCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1199,7 +1255,9 @@ export type OrderUncheckedUpdateWithoutItemsInput = {
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  paymentGateway?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   snapToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  paymentUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   paymentMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   paidAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   courierCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1229,7 +1287,9 @@ export type OrderCreateWithoutResolutionsInput = {
   completedAt?: Date | string | null
   cancelledAt?: Date | string | null
   cancelReason?: string | null
+  paymentGateway?: string | null
   snapToken?: string | null
+  paymentUrl?: string | null
   paymentMethod?: string | null
   paidAt?: Date | string | null
   courierCode?: string | null
@@ -1261,7 +1321,9 @@ export type OrderUncheckedCreateWithoutResolutionsInput = {
   completedAt?: Date | string | null
   cancelledAt?: Date | string | null
   cancelReason?: string | null
+  paymentGateway?: string | null
   snapToken?: string | null
+  paymentUrl?: string | null
   paymentMethod?: string | null
   paidAt?: Date | string | null
   courierCode?: string | null
@@ -1307,7 +1369,9 @@ export type OrderUpdateWithoutResolutionsInput = {
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  paymentGateway?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   snapToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  paymentUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   paymentMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   paidAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   courierCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1339,7 +1403,9 @@ export type OrderUncheckedUpdateWithoutResolutionsInput = {
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  paymentGateway?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   snapToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  paymentUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   paymentMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   paidAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   courierCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1369,7 +1435,9 @@ export type OrderCreateWithoutStatusLogsInput = {
   completedAt?: Date | string | null
   cancelledAt?: Date | string | null
   cancelReason?: string | null
+  paymentGateway?: string | null
   snapToken?: string | null
+  paymentUrl?: string | null
   paymentMethod?: string | null
   paidAt?: Date | string | null
   courierCode?: string | null
@@ -1401,7 +1469,9 @@ export type OrderUncheckedCreateWithoutStatusLogsInput = {
   completedAt?: Date | string | null
   cancelledAt?: Date | string | null
   cancelReason?: string | null
+  paymentGateway?: string | null
   snapToken?: string | null
+  paymentUrl?: string | null
   paymentMethod?: string | null
   paidAt?: Date | string | null
   courierCode?: string | null
@@ -1447,7 +1517,9 @@ export type OrderUpdateWithoutStatusLogsInput = {
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  paymentGateway?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   snapToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  paymentUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   paymentMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   paidAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   courierCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1479,7 +1551,9 @@ export type OrderUncheckedUpdateWithoutStatusLogsInput = {
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  paymentGateway?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   snapToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  paymentUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   paymentMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   paidAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   courierCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1509,7 +1583,9 @@ export type OrderCreateManyUserInput = {
   completedAt?: Date | string | null
   cancelledAt?: Date | string | null
   cancelReason?: string | null
+  paymentGateway?: string | null
   snapToken?: string | null
+  paymentUrl?: string | null
   paymentMethod?: string | null
   paidAt?: Date | string | null
   courierCode?: string | null
@@ -1537,7 +1613,9 @@ export type OrderUpdateWithoutUserInput = {
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  paymentGateway?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   snapToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  paymentUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   paymentMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   paidAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   courierCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1568,7 +1646,9 @@ export type OrderUncheckedUpdateWithoutUserInput = {
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  paymentGateway?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   snapToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  paymentUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   paymentMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   paidAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   courierCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1599,7 +1679,9 @@ export type OrderUncheckedUpdateManyWithoutUserInput = {
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  paymentGateway?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   snapToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  paymentUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   paymentMethod?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   paidAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   courierCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1677,7 +1759,9 @@ export type OrderSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   completedAt?: boolean
   cancelledAt?: boolean
   cancelReason?: boolean
+  paymentGateway?: boolean
   snapToken?: boolean
+  paymentUrl?: boolean
   paymentMethod?: boolean
   paidAt?: boolean
   courierCode?: boolean
@@ -1711,7 +1795,9 @@ export type OrderSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensi
   completedAt?: boolean
   cancelledAt?: boolean
   cancelReason?: boolean
+  paymentGateway?: boolean
   snapToken?: boolean
+  paymentUrl?: boolean
   paymentMethod?: boolean
   paidAt?: boolean
   courierCode?: boolean
@@ -1741,7 +1827,9 @@ export type OrderSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensi
   completedAt?: boolean
   cancelledAt?: boolean
   cancelReason?: boolean
+  paymentGateway?: boolean
   snapToken?: boolean
+  paymentUrl?: boolean
   paymentMethod?: boolean
   paidAt?: boolean
   courierCode?: boolean
@@ -1771,7 +1859,9 @@ export type OrderSelectScalar = {
   completedAt?: boolean
   cancelledAt?: boolean
   cancelReason?: boolean
+  paymentGateway?: boolean
   snapToken?: boolean
+  paymentUrl?: boolean
   paymentMethod?: boolean
   paidAt?: boolean
   courierCode?: boolean
@@ -1783,7 +1873,7 @@ export type OrderSelectScalar = {
   updatedAt?: boolean
 }
 
-export type OrderOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "orderNumber" | "userId" | "idempotencyKey" | "totalAmount" | "discountAmount" | "couponCode" | "shippingCost" | "grandTotal" | "status" | "previousStatus" | "shippedAt" | "deliveredAt" | "completedAt" | "cancelledAt" | "cancelReason" | "snapToken" | "paymentMethod" | "paidAt" | "courierCode" | "courierService" | "waybillNumber" | "trackingHistory" | "shippingAddress" | "createdAt" | "updatedAt", ExtArgs["result"]["order"]>
+export type OrderOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "orderNumber" | "userId" | "idempotencyKey" | "totalAmount" | "discountAmount" | "couponCode" | "shippingCost" | "grandTotal" | "status" | "previousStatus" | "shippedAt" | "deliveredAt" | "completedAt" | "cancelledAt" | "cancelReason" | "paymentGateway" | "snapToken" | "paymentUrl" | "paymentMethod" | "paidAt" | "courierCode" | "courierService" | "waybillNumber" | "trackingHistory" | "shippingAddress" | "createdAt" | "updatedAt", ExtArgs["result"]["order"]>
 export type OrderInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   items?: boolean | Prisma.Order$itemsArgs<ExtArgs>
@@ -1823,7 +1913,9 @@ export type $OrderPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs 
     completedAt: Date | null
     cancelledAt: Date | null
     cancelReason: string | null
+    paymentGateway: string | null
     snapToken: string | null
+    paymentUrl: string | null
     paymentMethod: string | null
     paidAt: Date | null
     courierCode: string | null
@@ -2276,7 +2368,9 @@ export interface OrderFieldRefs {
   readonly completedAt: Prisma.FieldRef<"Order", 'DateTime'>
   readonly cancelledAt: Prisma.FieldRef<"Order", 'DateTime'>
   readonly cancelReason: Prisma.FieldRef<"Order", 'String'>
+  readonly paymentGateway: Prisma.FieldRef<"Order", 'String'>
   readonly snapToken: Prisma.FieldRef<"Order", 'String'>
+  readonly paymentUrl: Prisma.FieldRef<"Order", 'String'>
   readonly paymentMethod: Prisma.FieldRef<"Order", 'String'>
   readonly paidAt: Prisma.FieldRef<"Order", 'DateTime'>
   readonly courierCode: Prisma.FieldRef<"Order", 'String'>

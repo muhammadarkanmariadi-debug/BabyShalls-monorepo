@@ -2,6 +2,7 @@
 
 import { useRef, useState, useSyncExternalStore } from 'react';
 import type React from 'react';
+import { useRouter } from 'next/navigation';
 import { useAccountProfile } from '@/hooks/useAccount';
 import { usePublicEvent, useRegisterEvent } from '@/hooks/useEvents';
 import { hasCustomerToken } from '@/lib/auth-storage';
@@ -28,6 +29,7 @@ function buildInitialChildren(qtyRaw: string | null): ChildData[] {
 }
 
 export function useEventRegistration(rawId: string, qtyParam: string | null) {
+  const router = useRouter();
   const hasUserToken = useSyncExternalStore(
     emptySubscribe,
     () => hasCustomerToken(),
@@ -76,6 +78,12 @@ export function useEventRegistration(rawId: string, qtyParam: string | null) {
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+  const [paymentStatus, setPaymentStatus] = useState<'confirmed' | 'pending'>('confirmed');
+  const [pendingPaymentInfo, setPendingPaymentInfo] = useState<{
+    gateway: string | null;
+    snapToken: string | null;
+    redirectUrl: string | null;
+  } | null>(null);
   const [issuedTicketId, setIssuedTicketId] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
   const eventIdemKeyRef = useRef<{ fingerprint: string; key: string } | null>(null);
@@ -108,6 +116,24 @@ export function useEventRegistration(rawId: string, qtyParam: string | null) {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmitting || registerEventMutation.isPending) return;
+
+    if (!hasCustomerToken()) {
+      const registerPath = qtyParam
+        ? `/events/${encodeURIComponent(rawId)}/register?qty=${encodeURIComponent(qtyParam)}`
+        : `/events/${encodeURIComponent(rawId)}/register`;
+      router.push(`/login?redirect=${encodeURIComponent(registerPath)}`);
+      return;
+    }
+
+    const normalizedPhone = phone.trim().replace(/[\s()-]/g, '');
+    if (!/^(?:\+62|62|0)8[0-9]{7,13}$/.test(normalizedPhone)) {
+      setErrorMessage(
+        'Invalid WhatsApp number format. Please enter a valid number starting with 08 or +62 (e.g. 081234567890).'
+      );
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
     setIsSubmitting(true);
 
     const payload = {
@@ -119,7 +145,7 @@ export function useEventRegistration(rawId: string, qtyParam: string | null) {
           .filter(Boolean)
           .join(', ') || 'Child Participant',
       childAge: childrenList.map((c) => c.age).join(', '),
-      whatsappNumber: phone.trim(),
+      whatsappNumber: normalizedPhone,
       ticketQuantity: childrenList.length,
       unitPrice: eventData.price,
     };
@@ -155,8 +181,9 @@ export function useEventRegistration(rawId: string, qtyParam: string | null) {
       return;
     }
 
-    const completeRegistration = () => {
+    const completeRegistration = (nextPaymentStatus: 'confirmed' | 'pending') => {
       setIssuedTicketId(ticketId);
+      setPaymentStatus(nextPaymentStatus);
       const newTicket = {
         ticketId,
         eventId: eventData.id,
@@ -165,7 +192,7 @@ export function useEventRegistration(rawId: string, qtyParam: string | null) {
         eventTime: eventData.time,
         location: eventData.location,
         parentName,
-        phone,
+        phone: normalizedPhone,
         email,
         children: childrenList,
         totalPaid: totalPrice,
@@ -189,30 +216,53 @@ export function useEventRegistration(rawId: string, qtyParam: string | null) {
     };
 
     if (!isFree && (snapToken || redirectUrl)) {
+      setPendingPaymentInfo({ gateway: paymentGateway, snapToken, redirectUrl });
       const payMode = launchPayment({
         gateway: paymentGateway,
         snapToken,
         redirectUrl,
         callbacks: {
-          onSuccess: () => completeRegistration(),
-          onPending: () => completeRegistration(),
+          onSuccess: () => completeRegistration('confirmed'),
+          onPending: () => completeRegistration('pending'),
           onError: () => {
             setErrorMessage('Payment was unsuccessful. Please try again.');
             setIsSubmitting(false);
           },
-          onClose: () => completeRegistration(),
+          onClose: () => completeRegistration('pending'),
         },
       });
       if (payMode === 'redirect' && paymentGateway === 'ipaymu') {
         return;
       }
       if (payMode === 'dev' || payMode === 'redirect' || payMode === 'unavailable') {
-        completeRegistration();
+        completeRegistration('pending');
       }
     } else {
-      completeRegistration();
+      completeRegistration(isFree ? 'confirmed' : 'pending');
     }
   };
+
+  const handleRetryPayment = () => {
+    if (!pendingPaymentInfo) return;
+    launchPayment({
+      gateway: pendingPaymentInfo.gateway,
+      snapToken: pendingPaymentInfo.snapToken,
+      redirectUrl: pendingPaymentInfo.redirectUrl,
+      callbacks: {
+        onSuccess: () => setPaymentStatus('confirmed'),
+        onPending: () => setPaymentStatus('pending'),
+      },
+    });
+  };
+
+  const canRetryPayment = Boolean(
+    pendingPaymentInfo &&
+      ((pendingPaymentInfo.snapToken &&
+        !pendingPaymentInfo.snapToken.startsWith('snap-dev-') &&
+        !pendingPaymentInfo.snapToken.startsWith('snap-evt-dev-') &&
+        !pendingPaymentInfo.snapToken.startsWith('ipaymu-dev-')) ||
+        (pendingPaymentInfo.redirectUrl && !pendingPaymentInfo.redirectUrl.includes('/vtweb/dev-')))
+  );
 
   return {
     dbEvent,
@@ -233,6 +283,9 @@ export function useEventRegistration(rawId: string, qtyParam: string | null) {
     totalPrice,
     isSubmitting: isSubmitting || registerEventMutation.isPending,
     isSuccess,
+    paymentStatus,
+    canRetryPayment,
+    handleRetryPayment,
     issuedTicketId,
     errorMessage,
     setErrorMessage,
