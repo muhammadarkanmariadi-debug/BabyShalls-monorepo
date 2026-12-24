@@ -9,7 +9,7 @@
   --color-cream-50: #FFFBF5;
   --color-cream-100: #FFF6EA;
   --color-cream-200: #F9E0C8;
-  
+
   --color-line-100: #F2E4D6;
   --color-line-200: #E6D2C0;
 
@@ -109,7 +109,12 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
-  h1, h2, h3, h4, h5, h6 {
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
     font-family: var(--font-quicksand), var(--font-poppins), 'Poppins', sans-serif;
   }
 }

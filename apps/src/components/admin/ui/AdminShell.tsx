@@ -1,11 +1,18 @@
-'use client';
+"use client";
 
-import React from 'react';
-import { Calendar, Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
-import { useAdminSidebarPrefs } from './useAdminSidebarPrefs';
-import { AdminSidebarNav } from './AdminSidebarNav';
+import React from "react";
+import { Calendar, Menu, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { useAdminSidebarPrefs } from "./useAdminSidebarPrefs";
+import { AdminSidebarNav } from "./AdminSidebarNav";
 
-export type NavItemTheme = 'terracotta' | 'blue' | 'yellow' | 'purple' | 'teal' | 'green' | 'pink';
+export type NavItemTheme =
+  | "terracotta"
+  | "blue"
+  | "yellow"
+  | "purple"
+  | "teal"
+  | "green"
+  | "pink";
 
 export interface AdminNavItem {
   id: string;
@@ -14,7 +21,7 @@ export interface AdminNavItem {
   badge?: string | number;
   group?: string;
   theme?: NavItemTheme;
-  badgeTheme?: 'yellow' | 'teal' | 'blue' | 'pink' | 'green' | 'terracotta';
+  badgeTheme?: "yellow" | "teal" | "blue" | "pink" | "green" | "terracotta";
 }
 
 interface AdminShellProps {
@@ -34,8 +41,8 @@ export function AdminShell({
   activeTab,
   onSelectTab,
   pageTitle,
-  adminName = 'Admin',
-  adminEmail = 'ADMIN',
+  adminName = "Admin",
+  adminEmail = "ADMIN",
   onLogout,
   headerActions,
   children,
@@ -51,10 +58,10 @@ export function AdminShell({
     handleResetWidth,
   } = useAdminSidebarPrefs();
 
-  const todayLabel = new Date().toLocaleDateString('en-US', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
+  const todayLabel = new Date().toLocaleDateString("en-US", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
   });
 
   return (
@@ -62,7 +69,7 @@ export function AdminShell({
       <aside
         style={{ width: `${effectiveDesktopWidth}px` }}
         className={`hidden lg:block shrink-0 sticky top-0 h-screen relative ${
-          isResizing ? '' : 'transition-[width] duration-200 ease-out'
+          isResizing ? "" : "transition-[width] duration-200 ease-out"
         }`}
       >
         <AdminSidebarNav
@@ -87,7 +94,9 @@ export function AdminShell({
         >
           <div
             className={`mx-auto w-[2px] h-full transition-colors ${
-              isResizing ? 'bg-[#B05A26]' : 'bg-transparent group-hover:bg-[#B05A26]/60'
+              isResizing
+                ? "bg-[#B05A26]"
+                : "bg-transparent group-hover:bg-[#B05A26]/60"
             }`}
           />
         </div>
@@ -130,8 +139,12 @@ export function AdminShell({
               onClick={toggleCollapsed}
               className="hidden lg:inline-flex p-2 rounded-md border border-[#E6D2C0] text-[#4A2A1C] hover:bg-[#FFFBF5] hover:border-[#B05A26] cursor-pointer transition-colors"
               aria-expanded={!collapsed}
-              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              title={collapsed ? 'Expand sidebar (Ctrl+B)' : 'Collapse sidebar (Ctrl+B)'}
+              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              title={
+                collapsed
+                  ? "Expand sidebar (Ctrl+B)"
+                  : "Collapse sidebar (Ctrl+B)"
+              }
             >
               {collapsed ? (
                 <PanelLeftOpen className="w-4 h-4 text-[#B05A26]" />
@@ -144,7 +157,8 @@ export function AdminShell({
                 {pageTitle}
               </h1>
               <p className="text-[11px] text-[#7A5644] hidden sm:block truncate">
-                BabyShalls Boutique Citraland Malang · Curated Children&apos;s Books &amp; Wooden Toys
+                BabyShalls Boutique Citraland Malang · Curated Children&apos;s
+                Books &amp; Wooden Toys
               </p>
             </div>
           </div>
@@ -164,7 +178,7 @@ export function AdminShell({
                   {adminName}
                 </p>
                 <p className="text-[11px] text-[#7A5644] max-w-[140px] truncate">
-                  {adminEmail || 'Administrator'}
+                  {adminEmail || "Administrator"}
                 </p>
               </div>
             </div>
