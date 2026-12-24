@@ -1,12 +1,25 @@
 'use client';
 
-import React from 'react';
+import React, { useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { useRouter } from 'next/navigation';
+import toast from 'react-hot-toast';
+import { Heart, Plus } from 'lucide-react';
 import { Product } from '@/types';
 import { useCart } from '@/context/CartContext';
-import { Plus } from 'lucide-react';
+import { hasCustomerToken } from '@/lib/auth-storage';
+import { useAccountWishlist, useUpdateAccountWishlist } from '@/hooks/useAccount';
 import { formatIDR } from '@/lib/utils';
+
+function subscribeAuth(onStoreChange: () => void) {
+  window.addEventListener('babyshalls-auth-changed', onStoreChange);
+  window.addEventListener('storage', onStoreChange);
+  return () => {
+    window.removeEventListener('babyshalls-auth-changed', onStoreChange);
+    window.removeEventListener('storage', onStoreChange);
+  };
+}
 
 interface WireProductCardProps {
   product: Product;
@@ -17,10 +30,16 @@ export const WireProductCard: React.FC<WireProductCardProps> = ({
   product,
   className = '',
 }) => {
+  const router = useRouter();
   const { addToCart, showToast } = useCart();
+  const hasCustomerSession = useSyncExternalStore(subscribeAuth, hasCustomerToken, () => false);
+  const { data: wishlistIds = [] } = useAccountWishlist(hasCustomerSession);
+  const updateWishlistMutation = useUpdateAccountWishlist();
+
   const hasDiscount = Boolean(product.discountPercent && product.discountPercent > 0);
   const isPreloved = product.category === 'Preloved Item' || product.condition === 'preloved';
   const isOutOfStock = product.stock !== undefined ? product.stock <= 0 : product.inStock === false;
+  const isWishlisted = wishlistIds.includes(product.id);
 
   const handleQuickAdd = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -28,6 +47,25 @@ export const WireProductCard: React.FC<WireProductCardProps> = ({
     if (isOutOfStock) return;
     addToCart(product, 1);
     showToast(`"${product.title}" added to shopping bag!`);
+  };
+
+  const handleToggleWishlist = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!hasCustomerSession) {
+      toast.error('Please sign in to save items to your wishlist.');
+      router.push('/login?redirect=/shop');
+      return;
+    }
+    const nextIds = isWishlisted
+      ? wishlistIds.filter((wid) => wid !== product.id)
+      : [...wishlistIds, product.id];
+    try {
+      await updateWishlistMutation.mutateAsync(nextIds);
+      toast.success(isWishlisted ? 'Removed from wishlist.' : 'Saved to wishlist.');
+    } catch {
+      toast.error('Could not update wishlist. Please try again.');
+    }
   };
 
   // Age label mapping
@@ -76,6 +114,22 @@ export const WireProductCard: React.FC<WireProductCardProps> = ({
           </div>
         )}
 
+        {/* Wishlist Heart Toggle on top-right of image */}
+        <button
+          type="button"
+          disabled={updateWishlistMutation.isPending}
+          onClick={(e) => void handleToggleWishlist(e)}
+          aria-label={isWishlisted ? `Remove ${product.title} from wishlist` : `Save ${product.title} to wishlist`}
+          title={isWishlisted ? 'Remove from Wishlist' : 'Save to Wishlist'}
+          className={`absolute top-2 right-2 z-10 w-7 h-7 sm:w-8 sm:h-8 rounded-full border flex items-center justify-center transition-colors cursor-pointer disabled:opacity-60 shadow-xs ${
+            isWishlisted
+              ? 'bg-[#FDE3E8] border-[#C0392B] text-[#C0392B]'
+              : 'bg-white/90 border-[#E6D2C0] text-[#7A5644] hover:border-[#B05A26] hover:text-[#B05A26]'
+          }`}
+        >
+          <Heart className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${isWishlisted ? 'fill-current' : ''}`} />
+        </button>
+
         {/* Out of Stock Overlay Badge */}
         {isOutOfStock && (
           <div className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
@@ -107,7 +161,13 @@ export const WireProductCard: React.FC<WireProductCardProps> = ({
 
         {isPreloved && (
           <span className="border border-[#2A6E37] text-[#2A6E37] text-[11px] sm:text-[13px] font-normal px-1.5 sm:px-2 py-0.5 rounded-[2px]">
-            Like New
+            {product.prelovedGrade || 'Like New'}
+          </span>
+        )}
+
+        {product.featured && (
+          <span className="bg-[#FBE6D8] text-[#B05A26] text-[11px] sm:text-[13px] font-medium px-2 py-0.5 rounded-[2px]">
+            Featured
           </span>
         )}
       </div>

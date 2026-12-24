@@ -21,6 +21,7 @@ export interface CmsPrelovedStep {
 
 export interface CmsData {
   home: {
+    announcementBar?: string;
     heroTitle: string;
     heroSubtitle: string;
     heroPrimaryCtaText: string;

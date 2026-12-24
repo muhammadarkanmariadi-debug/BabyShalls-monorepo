@@ -481,6 +481,7 @@ export const adminOrderStatusSchema = z.object({
     .refine((v) => !v || !/\s/.test(v), 'Waybill number cannot contain spaces.')
     .optional()
     .nullable(),
+  note: z.string().trim().max(500).optional().nullable(),
 });
 
 export const adminBookRequestUpdateSchema = z.object({

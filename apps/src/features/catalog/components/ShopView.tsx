@@ -86,6 +86,10 @@ function ShopContent({ initialProducts }: ShopContentProps) {
               filteredTotal={filters.filteredProducts.length}
               nextPageHref={filters.nextPageHref}
               onLoadMore={() => filters.setVisibleCount((prev) => prev + 9)}
+              isLoading={filters.isLoading}
+              isError={filters.isError}
+              error={filters.error}
+              onRetry={() => void filters.refetch()}
             />
           </div>
         </div>

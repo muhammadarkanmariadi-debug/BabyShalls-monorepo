@@ -2,8 +2,9 @@
 
 import React, { Suspense, useState } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
-import { Check, Clock, XCircle } from 'lucide-react';
+import { Check, Clock, Lock, XCircle } from 'lucide-react';
 import { OrderReceiptModal } from '@/components/receipt/OrderReceiptModal';
 import { OrderSuccessSummaryBox } from '@/features/checkout/components/OrderSuccessSummaryBox';
 import { useOrderSuccess } from '@/features/checkout/hooks/useOrderSuccess';
@@ -16,6 +17,58 @@ function OrderSuccessContent() {
   const [receiptOpen, setReceiptOpen] = useState(false);
 
   const state = useOrderSuccess(orderId, statusParam);
+
+  if (!state.snapshotLoaded || (state.hasUserToken && state.isLiveLoading)) {
+    return (
+      <div className="min-h-screen bg-white flex items-center justify-center font-sans text-xs text-[#7A5644]">
+        Loading order confirmation...
+      </div>
+    );
+  }
+
+  if (state.accessDenied) {
+    return (
+      <div className="min-h-screen bg-white flex flex-col font-sans">
+        <main className="flex-1 py-14 sm:py-20 flex items-center justify-center px-4 bg-white">
+          <div className="w-full max-w-[520px] bg-white border border-[#F2E4D6] rounded-[2px] p-8 sm:p-10 flex flex-col items-center text-center shadow-sm">
+            <div className="inline-flex items-center gap-1.5 bg-[#FDF0ED] border border-[#F5C2B8] text-[#C0392B] text-xs font-semibold px-3 py-1 rounded-[2px] mb-4">
+              <Lock className="w-3.5 h-3.5 stroke-[2.5]" />
+              <span>{state.accessDeniedTitle}</span>
+            </div>
+            <h1 className="font-heading text-2xl font-medium text-[#4A2A1C] mb-2">
+              {state.accessDeniedTitle}
+            </h1>
+            <p className="text-sm text-[#7A5644] max-w-sm mb-6 leading-relaxed">
+              {state.accessDeniedMessage}
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              {!state.hasUserToken ? (
+                <Link
+                  href={`/login?redirect=/order-success/${encodeURIComponent(orderId)}`}
+                  className="px-6 py-2.5 bg-[#B05A26] hover:bg-[#8E431A] text-white text-sm font-medium rounded-[2px] transition-colors"
+                >
+                  Sign In
+                </Link>
+              ) : (
+                <Link
+                  href="/account?tab=orders"
+                  className="px-6 py-2.5 bg-[#B05A26] hover:bg-[#8E431A] text-white text-sm font-medium rounded-[2px] transition-colors"
+                >
+                  Back to My Orders
+                </Link>
+              )}
+              <Link
+                href="/shop"
+                className="px-6 py-2.5 bg-[#FFF6EA] border border-[#E6D2C0] hover:border-[#B05A26] text-[#4A2A1C] text-sm font-medium rounded-[2px] transition-colors"
+              >
+                Browse Shop
+              </Link>
+            </div>
+          </div>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-white flex flex-col font-sans">

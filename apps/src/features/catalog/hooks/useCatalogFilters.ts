@@ -39,10 +39,61 @@ export const CATEGORY_COPY: Record<string, { heading: string; description: strin
 export const AGE_OPTIONS = ['All', '0–1 yrs', '1–3 yrs', '3+ yrs', '6+ yrs'];
 export const CONDITION_OPTIONS = ['All', 'New', 'Preloved'];
 
+function normalizeCategoryParam(rawCat: string | null): string {
+  if (!rawCat) return 'All Categories';
+  const trimmed = rawCat.trim();
+  const lower = trimmed.toLowerCase();
+  if (lower === 'all' || lower === 'all categories') return 'All Categories';
+  if (lower.includes('preloved')) return 'Preloved';
+  if (lower.includes('hamper') || lower.includes('gift') || lower.includes('kado')) return 'Hampers';
+  if (
+    lower.includes('mainan') ||
+    lower.includes('toy') ||
+    lower.includes('wooden') ||
+    lower.includes('montessori') ||
+    lower.includes('puzzle') ||
+    lower.includes('sensory')
+  ) {
+    return 'Toys';
+  }
+  if (lower.includes('book') || lower.includes('buku')) return 'Books';
+  return trimmed;
+}
+
+function normalizeAgeParam(rawAge: string | null): string {
+  if (!rawAge) return 'All';
+  const trimmed = rawAge.trim();
+  const upper = trimmed.toUpperCase();
+  if (upper === 'NEWBORN_PLUS' || trimmed === '0-12m' || trimmed === '0–1 th') return '0–1 yrs';
+  if (upper === 'AGES_1_3' || trimmed === '1-3y' || trimmed === '1–3 th') return '1–3 yrs';
+  if (upper === 'AGES_3_PLUS' || trimmed === '3-5y' || trimmed === '3+ th') return '3+ yrs';
+  if (upper === 'AGES_6_PLUS' || trimmed === '6y' || trimmed === '6+ th') return '6+ yrs';
+  if (AGE_OPTIONS.includes(trimmed)) return trimmed;
+  return 'All';
+}
+
+function normalizeConditionParam(rawCondition: string | null): string {
+  if (!rawCondition) return 'All';
+  const lower = rawCondition.trim().toLowerCase();
+  if (lower === 'new' || lower === 'baru') return 'New';
+  if (lower === 'preloved') return 'Preloved';
+  return 'All';
+}
+
+function normalizePriceParam(rawPrice: string | null): string {
+  if (!rawPrice) return '';
+  const num = Number(rawPrice);
+  if (!Number.isFinite(num) || num < 0) return '';
+  return String(Math.floor(num));
+}
+
 export function useCatalogFilters(initialProducts?: Product[]) {
   const searchParams = useSearchParams();
   const initialCategoryParam = searchParams.get('category');
-  const initialAgeParam = searchParams.get('age');
+  const initialAgeParam = searchParams.get('age') || searchParams.get('ageGroup');
+  const initialConditionParam = searchParams.get('condition');
+  const initialMinPriceParam = searchParams.get('minPrice');
+  const initialMaxPriceParam = searchParams.get('maxPrice');
   const initialSearchParam = searchParams.get('q');
   const initialPageParam = Number(searchParams.get('page') || '1');
   const initialVisible =
@@ -50,15 +101,25 @@ export function useCatalogFilters(initialProducts?: Product[]) {
       ? Math.min(initialPageParam, 10) * 9
       : 9;
 
-  const { products: catalogItems } = useStorefrontProducts(initialProducts);
+  const {
+    products: catalogItems,
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useStorefrontProducts(initialProducts);
 
-  const [activeCategory, setActiveCategory] = useState(initialCategoryParam || 'All Categories');
-  const [selectedAge, setSelectedAge] = useState(initialAgeParam || 'All');
-  const [selectedCondition, setSelectedCondition] = useState('All');
+  const [activeCategory, setActiveCategory] = useState(
+    normalizeCategoryParam(initialCategoryParam)
+  );
+  const [selectedAge, setSelectedAge] = useState(normalizeAgeParam(initialAgeParam));
+  const [selectedCondition, setSelectedCondition] = useState(
+    normalizeConditionParam(initialConditionParam)
+  );
   const [onlyInStock, setOnlyInStock] = useState(false);
   const [onlyDiscount, setOnlyDiscount] = useState(false);
-  const [minPrice, setMinPrice] = useState('');
-  const [maxPrice, setMaxPrice] = useState('');
+  const [minPrice, setMinPrice] = useState(normalizePriceParam(initialMinPriceParam));
+  const [maxPrice, setMaxPrice] = useState(normalizePriceParam(initialMaxPriceParam));
   const [sortBy, setSortBy] = useState<ShopSortOption>('newest');
   const [searchQuery, setSearchQuery] = useState(initialSearchParam || '');
   const [visibleCount, setVisibleCount] = useState(initialVisible);
@@ -69,28 +130,17 @@ export function useCatalogFilters(initialProducts?: Product[]) {
       if (cancelled) return;
       const cat = searchParams.get('category');
       const cond = searchParams.get('condition');
-      const age = searchParams.get('age');
+      const age = searchParams.get('age') || searchParams.get('ageGroup');
+      const minP = searchParams.get('minPrice');
+      const maxP = searchParams.get('maxPrice');
       const q = searchParams.get('q');
 
-      const normalizedCat =
-        cat === 'Buku' ? 'Books' : cat === 'Mainan' ? 'Toys' : cat || 'All Categories';
+      const normalizedCat = normalizeCategoryParam(cat);
       setActiveCategory(normalizedCat);
-      setSelectedCondition(cond === 'Baru' ? 'New' : cond || 'All');
-      if (age) {
-        const normalizedAge =
-          age === '0-12m' || age === '0–1 th'
-            ? '0–1 yrs'
-            : age === '1-3y' || age === '1–3 th'
-              ? '1–3 yrs'
-              : age === '3-5y' || age === '3+ th'
-                ? '3+ yrs'
-                : age === '6y' || age === '6+ th'
-                  ? '6+ yrs'
-                  : age;
-        setSelectedAge(normalizedAge);
-      } else {
-        setSelectedAge('All');
-      }
+      setSelectedCondition(normalizeConditionParam(cond));
+      setSelectedAge(normalizeAgeParam(age));
+      setMinPrice(normalizePriceParam(minP));
+      setMaxPrice(normalizePriceParam(maxP));
       if (q !== null) setSearchQuery(q);
     });
     return () => {
@@ -230,6 +280,10 @@ export function useCatalogFilters(initialProducts?: Product[]) {
     displayedProducts,
     activeCopy,
     nextPageHref,
+    isLoading,
+    isError,
+    error,
+    refetch,
   };
 }
 

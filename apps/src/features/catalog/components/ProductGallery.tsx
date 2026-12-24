@@ -118,7 +118,7 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
           <button
             type="button"
             onClick={() => setIsImageZoomOpen(false)}
-            aria-label="Tutup pratinjau gambar"
+            aria-label="Close image preview"
             className="absolute top-4 right-4 z-10 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center cursor-pointer transition-colors"
           >
             <X className="w-5 h-5" />
@@ -134,7 +134,7 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
                   const prevIdx = (idx - 1 + galleryImages.length) % galleryImages.length;
                   onSelectImage(galleryImages[prevIdx]);
                 }}
-                aria-label="Gambar sebelumnya"
+                aria-label="Previous image"
                 className="absolute left-3 sm:left-6 z-10 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center cursor-pointer transition-colors"
               >
                 <ChevronLeft className="w-6 h-6" />
@@ -147,7 +147,7 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
                   const nextIdx = (idx + 1) % galleryImages.length;
                   onSelectImage(galleryImages[nextIdx]);
                 }}
-                aria-label="Gambar berikutnya"
+                aria-label="Next image"
                 className="absolute right-3 sm:right-6 z-10 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center cursor-pointer transition-colors"
               >
                 <ChevronRight className="w-6 h-6" />

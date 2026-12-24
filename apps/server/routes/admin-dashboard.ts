@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { revalidatePath } from 'next/cache';
 import { OrderStatus, Prisma } from '@/server/generated/prisma/client';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
@@ -40,6 +41,26 @@ function getPrismaErrorCode(err: unknown): string | undefined {
     return typeof code === 'string' ? code : undefined;
   }
   return undefined;
+}
+
+async function invalidateProductCaches(slugs: Array<string | null | undefined> = []) {
+  await Promise.all([
+    delCacheByPattern('products:*'),
+    delCacheByPattern('seo:products:*'),
+    delCacheByPattern('seo:product:*'),
+  ]);
+  try {
+    revalidatePath('/');
+    revalidatePath('/shop');
+    revalidatePath('/product/[id]', 'page');
+    for (const s of slugs) {
+      if (s) {
+        revalidatePath(`/product/${encodeURIComponent(s)}`);
+      }
+    }
+  } catch {
+    // Ignore outside Next.js request runtime (e.g., standalone unit tests).
+  }
 }
 
 adminDashboardRouter.get('/stats', async (c) => {
@@ -97,7 +118,31 @@ adminDashboardRouter.get('/stats', async (c) => {
 
 adminDashboardRouter.get('/orders', async (c) => {
   try {
+    const statusParam = c.req.query('status')?.trim().toUpperCase();
+    const q = c.req.query('q')?.trim();
+
+    const where: Prisma.OrderWhereInput = {};
+    if (statusParam === 'TO_SHIP') {
+      where.status = { in: [OrderStatus.PAID, OrderStatus.PROCESSING] };
+    } else if (
+      statusParam &&
+      statusParam !== 'ALL' &&
+      Object.values(OrderStatus).includes(statusParam as OrderStatus)
+    ) {
+      where.status = statusParam as OrderStatus;
+    }
+
+    if (q) {
+      where.OR = [
+        { orderNumber: { contains: q, mode: 'insensitive' } },
+        { waybillNumber: { contains: q, mode: 'insensitive' } },
+        { user: { name: { contains: q, mode: 'insensitive' } } },
+        { user: { email: { contains: q, mode: 'insensitive' } } },
+      ];
+    }
+
     const orders = await prisma.order.findMany({
+      where,
       include: {
         user: { select: { name: true, email: true, phone: true } },
         items: {
@@ -156,6 +201,16 @@ adminDashboardRouter.patch('/orders/:id/waybill', async (c) => {
     if (existing.status === OrderStatus.CANCELLED || existing.status === OrderStatus.REFUNDED) {
       return c.json(
         { success: false, error: 'Cannot assign a waybill to a cancelled or refunded order.' },
+        400
+      );
+    }
+    if (existing.status === OrderStatus.PENDING_PAYMENT) {
+      return c.json(
+        {
+          success: false,
+          error: 'Cannot assign a waybill to an unpaid (PENDING_PAYMENT) order.',
+          code: 'UNPAID_ORDER',
+        },
         400
       );
     }
@@ -298,6 +353,37 @@ adminDashboardRouter.patch('/orders/:id/status', async (c) => {
       );
     }
 
+    if (existing.status === OrderStatus.COMPLETED && parsed.data.status !== OrderStatus.COMPLETED) {
+      return c.json(
+        {
+          success: false,
+          error: 'Completed orders cannot be transitioned back to an earlier status.',
+          code: 'INVALID_STATUS_TRANSITION',
+        },
+        400
+      );
+    }
+
+    const paidOrFulfilledStatuses: OrderStatus[] = [
+      OrderStatus.PAID,
+      OrderStatus.PROCESSING,
+      OrderStatus.SHIPPED,
+      OrderStatus.COMPLETED,
+    ];
+    if (
+      paidOrFulfilledStatuses.includes(existing.status) &&
+      parsed.data.status === OrderStatus.PENDING_PAYMENT
+    ) {
+      return c.json(
+        {
+          success: false,
+          error: 'Paid or fulfilled orders cannot be reverted to PENDING_PAYMENT.',
+          code: 'INVALID_STATUS_TRANSITION',
+        },
+        400
+      );
+    }
+
     const waybillUpdate =
       parsed.data.waybillNumber === undefined
         ? undefined
@@ -327,7 +413,7 @@ adminDashboardRouter.patch('/orders/:id/status', async (c) => {
           toStatus: ord.status,
           actorRole: 'ADMIN',
           actorId: admin.id,
-          note: `Status updated to ${ord.status} by admin.`,
+          note: parsed.data.note?.trim() || `Status updated to ${ord.status} by admin.`,
         });
       }
       return ord;
@@ -455,6 +541,8 @@ adminDashboardRouter.post('/products', async (c) => {
       'product';
     const slug = rest.slug ? baseSlug : `${baseSlug}-${Date.now().toString().slice(-4)}`;
 
+    const finalImages = images.length > 0 ? images : ['/images/placeholder-book.jpg'];
+
     const created = await prisma.product.create({
       data: {
         ...rest,
@@ -463,14 +551,18 @@ adminDashboardRouter.post('/products', async (c) => {
         sku: rest.sku || null,
         condition,
         stock: condition === 'PRELOVED' ? 1 : stock,
-        images: (images.length > 0 ? images : ['/images/placeholder-book.jpg']) as Prisma.InputJsonValue,
+        images: finalImages as Prisma.InputJsonValue,
+        galleryImages: {
+          create: finalImages.map((url, idx) => ({ url, sortOrder: idx })),
+        },
         dimensions: toNullableJson(dimensions),
         variants: toNullableJson(variants),
         features: toNullableJson(features),
       },
+      include: { galleryImages: { orderBy: { sortOrder: 'asc' } } },
     });
 
-    await delCacheByPattern('products:*');
+    await invalidateProductCaches([created.slug]);
     return c.json(
       {
         success: true,
@@ -513,7 +605,7 @@ adminDashboardRouter.patch('/products/:id', async (c) => {
 
     const existing = await prisma.product.findUnique({
       where: { id },
-      select: { id: true, price: true, condition: true },
+      select: { id: true, slug: true, price: true, condition: true },
     });
     if (!existing) {
       return c.json({ success: false, error: 'Product not found.' }, 404);
@@ -554,14 +646,23 @@ adminDashboardRouter.patch('/products/:id', async (c) => {
         ...(rest.sku !== undefined ? { sku: rest.sku || null } : {}),
         ...(condition !== undefined ? { condition } : {}),
         ...(nextStock !== undefined ? { stock: nextStock } : {}),
-        ...(images !== undefined ? { images: images as Prisma.InputJsonValue } : {}),
+        ...(images !== undefined
+          ? {
+              images: images as Prisma.InputJsonValue,
+              galleryImages: {
+                deleteMany: {},
+                create: images.map((url, idx) => ({ url, sortOrder: idx })),
+              },
+            }
+          : {}),
         ...(dimensions !== undefined ? { dimensions: toNullableJson(dimensions) } : {}),
         ...(variants !== undefined ? { variants: toNullableJson(variants) } : {}),
         ...(features !== undefined ? { features: toNullableJson(features) } : {}),
       },
+      include: { galleryImages: { orderBy: { sortOrder: 'asc' } } },
     });
 
-    await delCacheByPattern('products:*');
+    await invalidateProductCaches([existing.slug, updated.slug]);
     return c.json({
       success: true,
       data: {
@@ -589,8 +690,8 @@ adminDashboardRouter.patch('/products/:id', async (c) => {
 adminDashboardRouter.delete('/products/:id', async (c) => {
   try {
     const id = c.req.param('id');
-    await prisma.product.delete({ where: { id } });
-    await delCacheByPattern('products:*');
+    const deleted = await prisma.product.delete({ where: { id } });
+    await invalidateProductCaches([deleted.slug]);
     return c.json({ success: true, message: 'Product deleted successfully.' });
   } catch (err: unknown) {
     const code = getPrismaErrorCode(err);
@@ -660,7 +761,10 @@ adminDashboardRouter.patch('/book-requests/:id', async (c) => {
     return c.json({ success: true, data: updated });
   } catch (err: unknown) {
     if (getPrismaErrorCode(err) === 'P2025') {
-      return c.json({ success: false, error: 'Book request not found.' }, 404);
+      return c.json(
+        { success: false, error: 'Book request not found.', code: 'NOT_FOUND' },
+        404
+      );
     }
     const message = err instanceof Error ? err.message : 'Failed to update book request.';
     return c.json({ success: false, error: message }, 500);
@@ -684,7 +788,22 @@ const cmsMapSchema = z.record(
 
 adminDashboardRouter.put('/cms', async (c) => {
   try {
-    const body = await c.req.json();
+    let body: unknown;
+    try {
+      body = await c.req.json();
+    } catch {
+      return c.json(
+        { success: false, error: 'Invalid JSON body for CMS update.', code: 'VALIDATION_ERROR' },
+        400
+      );
+    }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return c.json(
+        { success: false, error: 'CMS payload must be a JSON object.', code: 'VALIDATION_ERROR' },
+        400
+      );
+    }
+
     const parsed = cmsMapSchema.safeParse(body);
     if (!parsed.success) {
       return c.json(
@@ -694,12 +813,32 @@ adminDashboardRouter.put('/cms', async (c) => {
     }
 
     const entries = Object.entries(parsed.data);
+    if (entries.length === 0) {
+      return c.json(
+        {
+          success: false,
+          error: 'At least one CMS content entry is required.',
+          code: 'VALIDATION_ERROR',
+        },
+        400
+      );
+    }
     if (entries.length > 100) {
       return c.json({ success: false, error: 'Too many CMS keys in a single update.' }, 400);
     }
 
+    const sanitizedEntries = entries.map(([key, value]): [string, string] => {
+      if (key.endsWith('_json')) {
+        const cleanedJson = value
+          .replace(/<\s*script\b[^>]*>[\s\S]*?<\s*\/\s*script\s*>/gi, '')
+          .replace(/<\s*script\b[^>]*\/?>/gi, '');
+        return [key, cleanedJson];
+      }
+      return [key, sanitizeBroadcastHtml(value).trim()];
+    });
+
     await prisma.$transaction(
-      entries.map(([key, value]) =>
+      sanitizedEntries.map(([key, value]) =>
         prisma.siteContent.upsert({
           where: { key },
           create: { key, value },
@@ -707,6 +846,16 @@ adminDashboardRouter.put('/cms', async (c) => {
         })
       )
     );
+
+    await delCacheByPattern('cms:*');
+    try {
+      revalidatePath('/');
+      revalidatePath('/about');
+      revalidatePath('/faq');
+    } catch {
+      // Ignore outside Next.js request runtime.
+    }
+
     return c.json({ success: true, message: 'Website content updated and published successfully.' });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Failed to update CMS content.';

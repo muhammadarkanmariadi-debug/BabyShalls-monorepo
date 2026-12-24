@@ -53,6 +53,8 @@ export interface Product {
   featured?: boolean;
   badge?: string; // e.g. "New", "Bestseller", "Staff Pick"
   condition?: 'baru' | 'preloved' | string;
+  prelovedGrade?: string;
+  conditionNote?: string;
   isPreloved?: boolean;
   isNewArrival?: boolean;
   isBestSeller?: boolean;

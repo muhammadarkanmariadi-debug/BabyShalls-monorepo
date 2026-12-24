@@ -10,6 +10,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useCart } from "@/context/CartContext";
+import { useCms } from "@/context/CmsContext";
 import { MegaMenu } from "@/components/common/MegaMenu";
 import { HeaderSearchPanel } from "@/components/layout/HeaderSearchPanel";
 import { HeaderActions } from "@/components/layout/HeaderActions";
@@ -43,6 +44,8 @@ function subscribeAuth(onStoreChange: () => void) {
 export const Header: React.FC<HeaderProps> = ({ onCategorySelect }) => {
   const router = useRouter();
   const { totalItemsCount, searchQuery, setSearchQuery } = useCart();
+  const { cms } = useCms();
+  const announcementBar = cms.home.announcementBar?.trim();
   const [isMegaMenuOpen, setIsMegaMenuOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -112,6 +115,11 @@ export const Header: React.FC<HeaderProps> = ({ onCategorySelect }) => {
           : "bg-white border-[#F2E4D6]"
       }`}
     >
+      {announcementBar && (
+        <div className="w-full bg-[#B05A26] text-white text-xs font-medium text-center py-1.5 px-4">
+          {announcementBar}
+        </div>
+      )}
       <div className="w-full">
         <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12">
           <div className="flex items-center justify-between h-[64px] sm:h-[70px]">

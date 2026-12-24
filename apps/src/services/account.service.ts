@@ -1,5 +1,6 @@
 import { apiClient } from '../lib/axios';
 import type { OrderStatus } from '../lib/domain/order-status';
+import type { CartItem } from '../types';
 
 export interface AccountProfile {
   id: string;
@@ -278,6 +279,70 @@ export async function payEventTicket(registrationId: string): Promise<{
       redirectUrl: string;
     };
   }>(`/events/registrations/${encodeURIComponent(registrationId)}/pay`);
+  return res.data.data;
+}
+
+export interface AccountCartSyncPayload {
+  items: Array<{ productId: string; quantity: number }>;
+}
+
+interface RawAccountCartRow {
+  quantity: number;
+  product: {
+    id: string;
+    slug?: string;
+    title: string;
+    authorOrBrand?: string;
+    price: number;
+    originalPrice?: number;
+    weightInGrams?: number;
+    ageGroup: string;
+    category: string;
+    stock?: number;
+    images?: string[];
+    description?: string;
+    isNewArrival?: boolean;
+    isBestSeller?: boolean;
+  };
+}
+
+export async function fetchAccountCart(): Promise<CartItem[]> {
+  const res = await apiClient.get<{ success: boolean; data: RawAccountCartRow[] }>('/account/cart');
+  const rows = Array.isArray(res.data.data) ? res.data.data : [];
+  return rows.map((row) => {
+    const p = row.product;
+    const images = Array.isArray(p.images) ? p.images : [];
+    return {
+      quantity: Math.max(1, Number(row.quantity) || 1),
+      product: {
+        id: p.id,
+        slug: p.slug,
+        title: p.title,
+        authorOrBrand: p.authorOrBrand,
+        price: Number(p.price) || 0,
+        originalPrice: p.originalPrice !== undefined ? Number(p.originalPrice) : undefined,
+        weightInGrams: p.weightInGrams,
+        ageGroup: p.ageGroup,
+        category: p.category,
+        stock: typeof p.stock === 'number' ? p.stock : undefined,
+        inStock: typeof p.stock === 'number' ? p.stock > 0 : true,
+        images,
+        coverImage: images[0] || '/images/prod-boardbook.jpg',
+        description: p.description || '',
+        isNewArrival: p.isNewArrival,
+        isBestSeller: p.isBestSeller,
+      },
+    };
+  });
+}
+
+export async function syncAccountCart(
+  items: AccountCartSyncPayload['items']
+): Promise<{ count: number }> {
+  const res = await apiClient.put<{ success: boolean; data: { count: number } }>(
+    '/account/cart',
+    { items }
+  );
   return res.data.data;
 }
 

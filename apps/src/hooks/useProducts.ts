@@ -31,6 +31,8 @@ export function useStorefrontProducts(initialProducts?: Product[], enabled = tru
     enabled,
     queryFn: fetchStorefrontProducts,
     initialData: hasInitial ? initialProducts : undefined,
+    initialDataUpdatedAt: hasInitial ? 0 : undefined,
+    retry: 1,
     staleTime: 60_000,
   });
 

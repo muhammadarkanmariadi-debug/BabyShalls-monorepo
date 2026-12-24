@@ -7,7 +7,7 @@ import {
   signIpaymuRequest,
   verifyIpaymuWebhookSignature,
 } from '../ipaymu';
-import { getActivePaymentGateway } from '../payment-gateway';
+import { getActivePaymentGateway, resolveIpaymuNotifyUrl } from '../payment-gateway';
 
 test('signIpaymuRequest computes deterministic HMAC-SHA256 matching iPaymu v2 spec', () => {
   const va = '1179000818533903';
@@ -113,5 +113,44 @@ test('getActivePaymentGateway switches cleanly between ipaymu and midtrans', () 
       process.env.PAYMENT_GATEWAY = prev;
     }
   }
+});
+
+test('resolveIpaymuNotifyUrl handles explicit override, public URL, and sandbox localhost fallback', () => {
+  assert.equal(
+    resolveIpaymuNotifyUrl({
+      siteUrl: 'http://localhost:3000',
+      explicitNotifyUrl: 'https://staging.example.com/api/orders/ipaymu-webhook',
+      isProduction: false,
+    }),
+    'https://staging.example.com/api/orders/ipaymu-webhook'
+  );
+  assert.equal(
+    resolveIpaymuNotifyUrl({
+      siteUrl: 'https://babyshalls.com',
+      isProduction: true,
+    }),
+    'https://babyshalls.com/api/orders/ipaymu-webhook'
+  );
+  assert.equal(
+    resolveIpaymuNotifyUrl({
+      siteUrl: 'http://localhost:3000',
+      isProduction: false,
+    }),
+    'https://babyshalls.com/api/orders/ipaymu-webhook'
+  );
+  assert.equal(
+    resolveIpaymuNotifyUrl({
+      siteUrl: 'http://127.0.0.1:3005',
+      isProduction: false,
+    }),
+    'https://babyshalls.com/api/orders/ipaymu-webhook'
+  );
+  assert.equal(
+    resolveIpaymuNotifyUrl({
+      siteUrl: 'http://localhost:3000',
+      isProduction: true,
+    }),
+    'http://localhost:3000/api/orders/ipaymu-webhook'
+  );
 });
 

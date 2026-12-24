@@ -100,6 +100,8 @@ export const ShopFilterSidebar: React.FC<ShopFilterSidebarProps> = ({
           <div className="relative">
             <Search className="w-3.5 h-3.5 text-[#7A5644] absolute left-3 top-1/2 -translate-y-1/2" />
             <input
+              id="shop-search"
+              name="q"
               type="text"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
@@ -181,6 +183,8 @@ export const ShopFilterSidebar: React.FC<ShopFilterSidebarProps> = ({
           <h4 className="text-[15px] font-semibold text-[#4A2A1C]">Price Range</h4>
           <div className="flex items-center gap-2">
             <input
+              id="shop-min-price"
+              name="minPrice"
               type="number"
               placeholder="Min"
               value={minPrice}
@@ -189,6 +193,8 @@ export const ShopFilterSidebar: React.FC<ShopFilterSidebarProps> = ({
             />
             <span className="text-gray-400 text-xs">-</span>
             <input
+              id="shop-max-price"
+              name="maxPrice"
               type="number"
               placeholder="Max"
               value={maxPrice}

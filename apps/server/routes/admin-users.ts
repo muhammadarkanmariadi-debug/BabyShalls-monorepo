@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { Prisma, Role } from '@/server/generated/prisma/client';
 import { prisma } from '../lib/prisma';
 import { requireAdmin, requireAuth, type AuthVariables } from '../middleware/auth';
 import { adminUserRoleSchema, formatZodFieldErrors } from '../lib/admin-validation';
@@ -8,7 +9,23 @@ adminUsersRouter.use('*', requireAuth, requireAdmin);
 
 adminUsersRouter.get('/', async (c) => {
   try {
+    const q = c.req.query('q')?.trim();
+    const roleParam = c.req.query('role')?.trim().toUpperCase();
+
+    const where: Prisma.UserWhereInput = {};
+    if (roleParam === 'USER' || roleParam === 'ADMIN') {
+      where.role = roleParam as Role;
+    }
+    if (q) {
+      where.OR = [
+        { name: { contains: q, mode: 'insensitive' } },
+        { email: { contains: q, mode: 'insensitive' } },
+        { phone: { contains: q, mode: 'insensitive' } },
+      ];
+    }
+
     const users = await prisma.user.findMany({
+      where,
       select: {
         id: true,
         name: true,

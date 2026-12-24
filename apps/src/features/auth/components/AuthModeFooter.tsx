@@ -60,7 +60,13 @@ export function AuthModeFooter({
       {(authMode === 'login' || authMode === 'register') && GOOGLE_CLIENT_ID && (
         <div className="pt-3 border-t border-[#F2E4D6] flex flex-col items-center gap-2.5">
           <span className="text-[11px] text-[#7A5644]">Or sign in with Google</span>
-          <GoogleLogin width="650px" onSuccess={(res) => onGoogleSuccess(res.credential)} onError={onGoogleError} />
+          <div className="max-w-full overflow-hidden flex justify-center">
+            <GoogleLogin
+              width="300"
+              onSuccess={(res) => onGoogleSuccess(res.credential)}
+              onError={onGoogleError}
+            />
+          </div>
         </div>
       )}
 

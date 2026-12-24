@@ -78,6 +78,10 @@ export function useCheckoutSubmit(params: UseCheckoutSubmitParams) {
       setErrorMsg('Please complete recipient name and WhatsApp phone number.');
       return;
     }
+    if (!/^[+\d][\d\s-]{7,19}$/.test(params.recipientPhone.trim())) {
+      setErrorMsg('Please provide a valid WhatsApp phone number (digits only, 8–20 characters).');
+      return;
+    }
     if (params.currentCourier.courierCode !== 'pickup') {
       if (params.addressLine.trim().length < 5) {
         setErrorMsg('Please provide a complete shipping address (at least 5 characters).');

@@ -26,5 +26,9 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
     return content;
   }
 
-  return <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>{content}</GoogleOAuthProvider>;
+  return (
+    <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID} locale="en">
+      {content}
+    </GoogleOAuthProvider>
+  );
 }

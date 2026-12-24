@@ -6,6 +6,7 @@ import { BackButton } from '@/components/common/BackButton';
 import { useCart } from '@/context/CartContext';
 import { useCustomerGuard } from '@/hooks/useAuthGuard';
 import { CheckoutAddressSection } from '@/features/checkout/components/CheckoutAddressSection';
+import { CheckoutEmptyCart } from '@/features/checkout/components/CheckoutEmptyCart';
 import { CheckoutGiftNotesSection } from '@/features/checkout/components/CheckoutGiftNotesSection';
 import { CheckoutHeader } from '@/features/checkout/components/CheckoutHeader';
 import { CheckoutShippingSection } from '@/features/checkout/components/CheckoutShippingSection';
@@ -15,7 +16,7 @@ import { useCheckoutCoupon } from '@/features/checkout/hooks/useCheckoutCoupon';
 import { useCheckoutSubmit } from '@/features/checkout/hooks/useCheckoutSubmit';
 
 export default function CheckoutPage() {
-  const { items, subtotal, clearCart } = useCart();
+  const { items, isHydrated, subtotal, clearCart } = useCart();
   const { isAuthenticated: hasUserToken, isAuthChecked } = useCustomerGuard({
     redirectTo: '/login?redirect=/checkout',
   });
@@ -68,13 +69,23 @@ export default function CheckoutPage() {
     clearCart,
   });
 
-  if (!isAuthChecked) {
+  if (!isAuthChecked || !isHydrated) {
     return (
       <div className="min-h-screen bg-white flex items-center justify-center font-sans">
         <div className="flex items-center gap-2 text-xs text-[#7A5644]">
           <Loader2 className="w-4 h-4 animate-spin text-[#B05A26]" />
           <span>Verifying account session...</span>
         </div>
+      </div>
+    );
+  }
+
+  if (items.length === 0) {
+    return (
+      <div className="min-h-screen bg-white flex flex-col font-sans">
+        <CheckoutHeader />
+        <BackButton fallbackUrl="/shop" label="Back to Shopping" />
+        <CheckoutEmptyCart />
       </div>
     );
   }

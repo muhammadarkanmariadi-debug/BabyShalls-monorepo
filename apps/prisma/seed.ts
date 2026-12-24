@@ -2,7 +2,7 @@ import { config } from 'dotenv';
 config({ path: '.env.local' });
 config();
 
-import { AgeGroup, DiscountType, Role } from '../server/generated/prisma/client';
+import { AgeGroup, DiscountType, ProductCondition, Role } from '../server/generated/prisma/client';
 import { hashPassword } from '../server/lib/password';
 
 async function main() {
@@ -492,6 +492,9 @@ async function main() {
       price: 85000,
       originalPrice: 195000,
       authorOrBrand: 'BabyShalls Curated Preloved',
+      condition: ProductCondition.PRELOVED,
+      prelovedGrade: 'Like New',
+      conditionNote: 'Inspected page-by-page, thoroughly UV-C sanitized, 95% like-new condition.',
       stock: 1,
       weight: 380,
       ageGroup: AgeGroup.AGES_1_3,

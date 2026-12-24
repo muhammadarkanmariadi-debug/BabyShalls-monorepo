@@ -577,30 +577,75 @@ accountRouter.get('/cart', async (c) => {
 
     return c.json({ success: true, data });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Gagal memuat keranjang dari akun.';
+    const message = err instanceof Error ? err.message : 'Failed to load account cart.';
     return c.json({ success: false, error: message }, 500);
   }
+});
+
+const cartSyncSchema = z.object({
+  items: z.array(
+    z.object({
+      productId: z.string().trim().min(1),
+      quantity: z.number().int().min(0),
+    })
+  ),
 });
 
 accountRouter.put('/cart', async (c) => {
   try {
     const currentUser = c.get('user');
-    const body = (await c.req.json()) as { items?: Array<{ productId: string; quantity: number }> };
-    const items = Array.isArray(body.items) ? body.items : [];
-    const requestedIds = items.map((i) => i.productId);
+    let rawBody: unknown;
+    try {
+      rawBody = await c.req.json();
+    } catch {
+      return c.json(
+        {
+          success: false,
+          code: 'VALIDATION_ERROR',
+          error: 'Invalid cart payload JSON.',
+        },
+        400
+      );
+    }
+
+    const parsed = cartSyncSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return c.json(
+        {
+          success: false,
+          code: 'VALIDATION_ERROR',
+          error: 'Invalid cart item quantity. Quantity must be a non-negative integer.',
+        },
+        400
+      );
+    }
+
+    const positiveItems = parsed.data.items.filter((i) => i.quantity > 0);
+    const requestedIds = positiveItems.map((i) => i.productId);
 
     const dbProducts =
       requestedIds.length > 0
         ? await prisma.product.findMany({
-          where: { OR: [{ id: { in: requestedIds } }, { slug: { in: requestedIds } }] },
-          select: { id: true, slug: true },
-        })
+            where: { OR: [{ id: { in: requestedIds } }, { slug: { in: requestedIds } }] },
+            select: { id: true, slug: true, name: true, stock: true },
+          })
         : [];
 
     const deduped = new Map<string, number>();
-    for (const item of items) {
+    for (const item of positiveItems) {
       const match = dbProducts.find((p) => p.id === item.productId || p.slug === item.productId);
-      if (match) deduped.set(match.id, Math.min(99, Math.max(1, item.quantity)));
+      if (!match) continue;
+      if (match.stock <= 0 || item.quantity > match.stock) {
+        return c.json(
+          {
+            success: false,
+            code: 'INSUFFICIENT_STOCK',
+            error: `Requested quantity exceeds available stock (${match.stock}) for ${match.name}.`,
+          },
+          400
+        );
+      }
+      deduped.set(match.id, item.quantity);
     }
 
     await prisma.$transaction(async (tx) => {
@@ -618,7 +663,7 @@ accountRouter.put('/cart', async (c) => {
 
     return c.json({ success: true, data: { count: deduped.size } });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Gagal menyinkronkan keranjang.';
+    const message = err instanceof Error ? err.message : 'Failed to sync cart.';
     return c.json({ success: false, error: message }, 500);
   }
 });
@@ -659,7 +704,7 @@ accountRouter.put('/wishlist', async (c) => {
 
     return c.json({ success: true, data: { count: uniqueIds.length } });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Gagal menyinkronkan wishlist.';
+    const message = err instanceof Error ? err.message : 'Failed to sync wishlist.';
     return c.json({ success: false, error: message }, 500);
   }
 });

@@ -42,6 +42,11 @@ export function useOrderDetail(orderNumber: string, enabled: boolean, shouldPoll
   return useQuery<OrderDetailResult>({
     queryKey: queryKeys.orders.detail(orderNumber),
     enabled: Boolean(orderNumber) && enabled,
+    retry: (failureCount, err) => {
+      const status = (err as { response?: { status?: number } })?.response?.status;
+      if (status === 401 || status === 403 || status === 404) return false;
+      return failureCount < 2;
+    },
     refetchInterval: (query) =>
       shouldPoll && query.state.data?.status === 'PENDING_PAYMENT' ? 3000 : false,
     queryFn: () => fetchOrderDetail(orderNumber),

@@ -27,14 +27,22 @@ export function mergeSiteContentToCmsData(
   }
 
   const slides = siteContent.hero_slides_json ? parseHeroSlides(siteContent.hero_slides_json) : null;
-  const firstSlide = slides?.[0];
+  const heroHeadline = siteContent.hero_headline?.trim();
+  const announcementBar = siteContent.announcement_bar?.trim();
+  const rawSlides = slides ?? nextBase.home.heroSlides;
+  const mergedSlides =
+    heroHeadline && Array.isArray(rawSlides) && rawSlides.length > 0
+      ? [{ ...rawSlides[0], title: heroHeadline }, ...rawSlides.slice(1)]
+      : rawSlides;
+  const firstSlide = mergedSlides?.[0];
   const waMatch = siteContent.announcement_wa_url?.match(/wa\.me\/(\d+)/);
 
   return {
     ...nextBase,
     home: {
       ...nextBase.home,
-      ...(slides ? { heroSlides: slides } : {}),
+      ...(announcementBar ? { announcementBar } : {}),
+      ...(mergedSlides ? { heroSlides: mergedSlides } : {}),
       ...(firstSlide
         ? {
           heroTitle: firstSlide.title || nextBase.home.heroTitle,
@@ -43,6 +51,7 @@ export function mergeSiteContentToCmsData(
           heroImage: firstSlide.image || nextBase.home.heroImage,
         }
         : {}),
+      ...(heroHeadline ? { heroTitle: heroHeadline } : {}),
       ...(siteContent.hampers_title ? { hampersBannerTitle: siteContent.hampers_title } : {}),
       ...(siteContent.hampers_description ? { hampersBannerSubtitle: siteContent.hampers_description } : {}),
       ...(siteContent.hampers_image ? { hampersBannerImage: siteContent.hampers_image } : {}),

@@ -154,7 +154,10 @@ const createOrderSchema = z.object({
     .min(1, 'Your shopping bag cannot be empty.'),
   shippingAddress: z.object({
     recipientName: z.string().trim().min(2).max(100),
-    phone: z.string().trim().min(8).max(20),
+    phone: z
+      .string()
+      .trim()
+      .regex(/^[+\d][\d\s-]{7,19}$/, 'Please provide a valid phone number (8-20 digits).'),
     email: z.string().trim().email().optional().or(z.literal('')),
     address: z.string().trim().min(5).max(500),
     city: z.string().trim().min(2).max(100),
@@ -518,7 +521,17 @@ ordersRouter.post('/', requireAuth, async (c) => {
               },
             });
 
-            // 4. Clear synced DB cart items once order is committed
+            // 4. Record initial OrderStatusLog entry & clear synced DB cart items
+            await appendOrderStatusLog(tx, {
+              orderId: created.id,
+              toStatus: created.status,
+              actorRole: authUser.role === Role.ADMIN ? 'ADMIN' : 'USER',
+              actorId: authUser.id,
+              note: isFreeOrder
+                ? 'Order created and marked paid (free/fully discounted).'
+                : 'Order created at checkout.',
+            });
+
             await tx.cartItem.deleteMany({
               where: { userId: authUser.id },
             });

@@ -37,6 +37,31 @@ export function RevenueOverviewRow({
   onEndDateChange,
 }: RevenueOverviewRowProps) {
   const summary = analytics?.summary;
+  const presets = [
+    { label: '7d', days: 7 },
+    { label: '30d', days: 30 },
+    { label: '90d', days: 90 },
+  ] as const;
+
+  const formatDate = (d: Date) => d.toISOString().slice(0, 10);
+  const activePresetDays = (() => {
+    const today = formatDate(new Date());
+    if (endDate !== today) return null;
+    for (const p of presets) {
+      const start = new Date();
+      start.setDate(start.getDate() - (p.days - 1));
+      if (startDate === formatDate(start)) return p.days;
+    }
+    return null;
+  })();
+
+  const applyPreset = (days: number) => {
+    const end = new Date();
+    const start = new Date();
+    start.setDate(end.getDate() - (days - 1));
+    onStartDateChange(formatDate(start));
+    onEndDateChange(formatDate(end));
+  };
 
   return (
     <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
@@ -64,6 +89,25 @@ export function RevenueOverviewRow({
                 </span>
               </div>
             )}
+            <div className="inline-flex items-center rounded-md border border-[#E6D2C0] bg-[#FFFBF5] p-0.5 text-[11px]">
+              {presets.map((p) => {
+                const isActive = activePresetDays === p.days;
+                return (
+                  <button
+                    key={p.label}
+                    type="button"
+                    onClick={() => applyPreset(p.days)}
+                    className={`px-2 py-1 rounded-sm font-semibold transition-colors cursor-pointer ${
+                      isActive
+                        ? 'bg-[#B05A26] text-white'
+                        : 'text-[#4A2A1C] hover:bg-[#FBE6D8]'
+                    }`}
+                  >
+                    {p.label}
+                  </button>
+                );
+              })}
+            </div>
             <div className="inline-flex flex-wrap items-center gap-1.5 rounded-md bg-[#FFFBF5] border border-[#E6D2C0] px-2.5 py-1.5 text-xs">
               <label className="text-[11px] font-semibold text-[#7A5644]">From</label>
               <input

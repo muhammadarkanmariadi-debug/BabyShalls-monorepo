@@ -26,12 +26,33 @@ const BINDERBYTE_BASE_URL = (
 const BINDERBYTE_API_KEY = (process.env.BINDERBYTE_API_KEY || '').trim();
 const BINDERBYTE_TOTAL_QUOTA = 100;
 
-const calculateSchema = z.object({
-  destinationId: z.string().trim().min(1).optional(),
-  destinationSubdistrictId: z.coerce.number().int().positive().optional(),
-  weightInGrams: z.coerce.number().int().min(1).max(50000),
-  courier: z.string().trim().optional().default('lion:wahana:jne'),
-});
+const calculateSchema = z
+  .object({
+    destinationId: z.string().trim().optional(),
+    destinationSubdistrictId: z.coerce.number().int().positive().optional(),
+    weightInGrams: z.coerce.number().int().optional(),
+    weightGram: z.coerce.number().int().optional(),
+    courier: z.string().trim().optional().default('lion:wahana:jne'),
+  })
+  .superRefine((val, ctx) => {
+    const rawWeight = val.weightInGrams ?? val.weightGram;
+    if (rawWeight === undefined || !Number.isFinite(rawWeight) || rawWeight < 1 || rawWeight > 50000) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Weight in grams must be an integer between 1 and 50000.',
+        path: ['weightInGrams'],
+      });
+    }
+    const destId =
+      val.destinationId || (val.destinationSubdistrictId ? String(val.destinationSubdistrictId) : '');
+    if (!destId || !/^\d+$/.test(destId)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Valid numeric shipping destinationId is required.',
+        path: ['destinationId'],
+      });
+    }
+  });
 
 shippingRouter.get('/regions', async (c) => {
   try {
@@ -94,16 +115,11 @@ shippingRouter.post('/calculate', async (c) => {
     const destId =
       parsed.data.destinationId ||
       (parsed.data.destinationSubdistrictId ? String(parsed.data.destinationSubdistrictId) : '');
-    if (!destId) {
-      return c.json(
-        { success: false, error: 'Shipping destination is required.', code: 'VALIDATION_ERROR' },
-        400
-      );
-    }
+    const weightInGrams = parsed.data.weightInGrams ?? parsed.data.weightGram ?? 0;
 
     const result = await calculateMalangShippingRates({
       destinationId: destId,
-      weightInGrams: parsed.data.weightInGrams,
+      weightInGrams,
     });
 
     return c.json({

@@ -2,9 +2,13 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { Check, ChevronDown, X } from 'lucide-react';
 import { WireProductCard } from '@/components/common/WireProductCard';
+import { ShopEmptyState } from '@/features/catalog/components/ShopEmptyState';
+import {
+  ShopErrorBanner,
+  ShopGridSkeleton,
+} from '@/features/catalog/components/ShopGridState';
 import type { Product } from '@/types';
 import type { ShopSortOption } from '../hooks/useCatalogFilters';
 
@@ -23,6 +27,10 @@ interface ShopToolbarAndGridProps {
   filteredTotal: number;
   nextPageHref: string;
   onLoadMore: () => void;
+  isLoading?: boolean;
+  isError?: boolean;
+  error?: unknown;
+  onRetry?: () => void;
 }
 
 const SORT_OPTIONS: Array<{ value: ShopSortOption; label: string }> = [
@@ -47,6 +55,10 @@ export function ShopToolbarAndGrid({
   filteredTotal,
   nextPageHref,
   onLoadMore,
+  isLoading = false,
+  isError = false,
+  error,
+  onRetry,
 }: ShopToolbarAndGridProps) {
   const [isSortOpen, setIsSortOpen] = useState(false);
   const sortRef = useRef<HTMLDivElement>(null);
@@ -180,35 +192,18 @@ export function ShopToolbarAndGrid({
         </div>
       </div>
 
-      {displayedProducts.length > 0 ? (
+      {isError && onRetry && <ShopErrorBanner error={error} onRetry={onRetry} />}
+
+      {isLoading && displayedProducts.length === 0 ? (
+        <ShopGridSkeleton />
+      ) : displayedProducts.length > 0 ? (
         <div className="grid grid-cols-2 md:grid-cols-3 gap-x-5 gap-y-10 sm:gap-x-7 sm:gap-y-12">
           {displayedProducts.map((product) => (
             <WireProductCard key={product.id} product={product} />
           ))}
         </div>
       ) : (
-        <div className="text-center py-16 px-4 bg-[#FFFBF5] rounded-[2px] border border-[#F2E4D6] flex flex-col items-center">
-          <div className="relative w-32 h-32 mb-4">
-            <Image
-              src="/images/mascot/maskot-kaca-pembesar.png"
-              alt="Not found"
-              fill
-              className="object-contain"
-            />
-          </div>
-          <h3 className="text-lg font-medium text-[#4A2A1C] mb-1">No Products Found</h3>
-          <p className="text-sm text-[#7A5644] max-w-sm mb-6 leading-relaxed">
-            We couldn&apos;t find any products matching your current filter combination or search
-            query.
-          </p>
-          <button
-            type="button"
-            onClick={onResetFilters}
-            className="px-6 py-2.5 bg-[#B05A26] text-white text-sm font-medium rounded-[2px] hover:bg-[#8E431A] transition-colors cursor-pointer"
-          >
-            Reset Filters
-          </button>
-        </div>
+        <ShopEmptyState onResetFilters={onResetFilters} />
       )}
 
       {displayedProducts.length < filteredTotal && (

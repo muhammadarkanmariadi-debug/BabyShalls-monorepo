@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { AgeGroup, Prisma } from '@/server/generated/prisma/client';
+import { AgeGroup, Prisma, ProductCondition } from '@/server/generated/prisma/client';
 import { prisma } from '../lib/prisma';
 import { getCache, setCache } from '../lib/redis';
 
@@ -37,6 +37,9 @@ productsRouter.get('/', async (c) => {
     const category = c.req.query('category')?.trim();
     const subCategory = c.req.query('subCategory')?.trim();
     const ageGroup = c.req.query('ageGroup')?.trim();
+    const condition = c.req.query('condition')?.trim().toUpperCase();
+    const rawMinPrice = c.req.query('minPrice')?.trim();
+    const rawMaxPrice = c.req.query('maxPrice')?.trim();
     const search = c.req.query('search')?.trim();
     const sort = c.req.query('sort') || 'newest';
     const rawPage = Number(c.req.query('page'));
@@ -44,7 +47,16 @@ productsRouter.get('/', async (c) => {
     const page = Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1;
     const limit = Number.isFinite(rawLimit) && rawLimit >= 1 ? Math.min(Math.floor(rawLimit), 100) : 20;
 
-    const cacheKey = `products:list:${category || 'all'}:${subCategory || 'all'}:${ageGroup || 'all'}:${search || ''}:${sort}:${page}:${limit}`;
+    const parsedMinPrice = rawMinPrice ? Number(rawMinPrice) : NaN;
+    const parsedMaxPrice = rawMaxPrice ? Number(rawMaxPrice) : NaN;
+    const minPrice = Number.isFinite(parsedMinPrice) && parsedMinPrice >= 0 ? parsedMinPrice : undefined;
+    const maxPrice = Number.isFinite(parsedMaxPrice) && parsedMaxPrice >= 0 ? parsedMaxPrice : undefined;
+    const validCondition =
+      condition && Object.values(ProductCondition).includes(condition as ProductCondition)
+        ? (condition as ProductCondition)
+        : undefined;
+
+    const cacheKey = `products:list:${category || 'all'}:${subCategory || 'all'}:${ageGroup || 'all'}:${validCondition || 'all'}:${minPrice ?? ''}:${maxPrice ?? ''}:${search || ''}:${sort}:${page}:${limit}`;
     const cached = await getCache<{
       data: ReturnType<typeof formatProduct>[];
       meta: { total: number; page: number; limit: number; totalPages: number };
@@ -52,6 +64,14 @@ productsRouter.get('/', async (c) => {
 
     if (cached) {
       return c.json({ success: true, ...cached }, 200, EDGE_CACHE_HEADERS);
+    }
+
+    if (minPrice !== undefined && maxPrice !== undefined && minPrice > maxPrice) {
+      const emptyPayload = {
+        data: [],
+        meta: { total: 0, page, limit, totalPages: 1 },
+      };
+      return c.json({ success: true, ...emptyPayload }, 200, EDGE_CACHE_HEADERS);
     }
 
     const where: Prisma.ProductWhereInput = {};
@@ -63,6 +83,15 @@ productsRouter.get('/', async (c) => {
     }
     if (ageGroup && Object.values(AgeGroup).includes(ageGroup as AgeGroup)) {
       where.ageGroup = ageGroup as AgeGroup;
+    }
+    if (validCondition) {
+      where.condition = validCondition;
+    }
+    if (minPrice !== undefined || maxPrice !== undefined) {
+      where.price = {
+        ...(minPrice !== undefined ? { gte: minPrice } : {}),
+        ...(maxPrice !== undefined ? { lte: maxPrice } : {}),
+      };
     }
     if (search) {
       where.OR = [
@@ -102,7 +131,7 @@ productsRouter.get('/', async (c) => {
     await setCache(cacheKey, payload, PRODUCTS_CACHE_TTL_SECONDS);
     return c.json({ success: true, ...payload }, 200, EDGE_CACHE_HEADERS);
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Gagal memuat daftar produk.';
+    const message = err instanceof Error ? err.message : 'Failed to load product list.';
     return c.json({ success: false, error: message }, 500);
   }
 });
@@ -139,7 +168,7 @@ productsRouter.get('/categories', async (c) => {
     await setCache(cacheKey, data, PRODUCTS_CACHE_TTL_SECONDS);
     return c.json({ success: true, data }, 200, EDGE_CACHE_HEADERS);
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Gagal memuat daftar kategori produk.';
+    const message = err instanceof Error ? err.message : 'Failed to load product categories.';
     return c.json({ success: false, error: message }, 500);
   }
 });
@@ -162,7 +191,7 @@ productsRouter.get('/:slug', async (c) => {
     });
 
     if (!product) {
-      return c.json({ success: false, error: 'Produk tidak ditemukan.', code: 'NOT_FOUND' }, 404);
+      return c.json({ success: false, error: 'Product not found.', code: 'NOT_FOUND' }, 404);
     }
 
     const formatted = formatProduct(product);
@@ -170,7 +199,7 @@ productsRouter.get('/:slug', async (c) => {
 
     return c.json({ success: true, data: formatted }, 200, EDGE_CACHE_HEADERS);
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Gagal memuat detail produk.';
+    const message = err instanceof Error ? err.message : 'Failed to load product details.';
     return c.json({ success: false, error: message }, 500);
   }
 });

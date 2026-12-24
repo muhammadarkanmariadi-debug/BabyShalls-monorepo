@@ -53,31 +53,34 @@ export function ProductPurchasePanel({
         </span>
         {isPreloved ? (
           <span className="border border-[#2A6E37] text-[#2A6E37] text-xs font-medium px-2.5 py-1 rounded-[2px]">
-            Preloved · Like New
+            Preloved · {product.prelovedGrade || 'Like New'}
           </span>
         ) : (
           <span className="bg-[#DDF1E5] text-[#2A6E37] text-xs font-medium px-2.5 py-1 rounded-[2px]">
             Brand New
           </span>
         )}
+        {product.featured && (
+          <span className="bg-[#FBE6D8] text-[#B05A26] border border-[#E6D2C0] text-xs font-medium px-2.5 py-1 rounded-[2px]">
+            Featured
+          </span>
+        )}
       </div>
-
       <h1 className="text-2xl sm:text-3xl font-medium text-[#4A2A1C] leading-tight mb-2 tracking-tight">
         {product.title}
       </h1>
-
       {(product.author || product.publisher || product.publicationYear) && (
         <p className="text-sm text-[#7A5644] mb-3">
-          {product.author && (
-            <>
-              by <span className="font-medium text-[#4A2A1C]">{product.author}</span>
-            </>
-          )}
+          {product.author && <>by <span className="font-medium text-[#4A2A1C]">{product.author}</span></>}
           {product.publisher && ` · ${product.publisher}`}
           {product.publicationYear && ` (${product.publicationYear})`}
         </p>
       )}
-
+      {isPreloved && product.conditionNote && (
+        <div className="bg-[#FFFBF5] border border-[#E6D2C0] rounded-[2px] px-3.5 py-2.5 mb-4 text-xs text-[#4A2A1C]">
+          <span className="font-semibold">Curator&apos;s Condition Note: </span>{product.conditionNote}
+        </div>
+      )}
       <div className="flex items-center gap-2 text-xs text-[#7A5644] mb-5">
         <span>Stock: {product.stock ?? (product.inStock ? 'Available' : 'Sold Out')}</span>
       </div>
@@ -144,26 +147,22 @@ export function ProductPurchasePanel({
 
       <div className="flex flex-col gap-3 mb-6">
         <div className="flex items-center gap-3">
-          <div className="flex items-center border border-[#E6D2C0] rounded-[2px] bg-white h-12 w-28 sm:w-36 shrink-0 justify-between px-2 sm:px-3">
+          <div className={`flex items-center border border-[#E6D2C0] rounded-[2px] h-12 w-28 sm:w-36 shrink-0 justify-between px-2 sm:px-3 ${isOutOfStock ? 'bg-[#FFF6EA] opacity-60' : 'bg-white'}`}>
             <button
               type="button"
+              disabled={isOutOfStock || quantity <= 1}
               onClick={() => onQuantityChange(Math.max(1, quantity - 1))}
-              className="text-lg text-[#7A5644] hover:text-[#B05A26] font-medium px-1.5 cursor-pointer"
+              className="text-lg text-[#7A5644] hover:text-[#B05A26] disabled:text-[#C9B3A5] disabled:cursor-not-allowed font-medium px-1.5 cursor-pointer"
               aria-label="Decrease quantity"
-            >
-              -
-            </button>
-            <span className="text-sm font-semibold text-[#4A2A1C] min-w-[20px] text-center">
-              {quantity}
-            </span>
+            >-</button>
+            <span className="text-sm font-semibold text-[#4A2A1C] min-w-[20px] text-center">{isOutOfStock ? 0 : quantity}</span>
             <button
               type="button"
-              onClick={() => onQuantityChange(quantity + 1)}
-              className="text-lg text-[#7A5644] hover:text-[#B05A26] font-medium px-1.5 cursor-pointer"
+              disabled={isOutOfStock || (typeof product.stock === 'number' && quantity >= product.stock)}
+              onClick={() => onQuantityChange(typeof product.stock === 'number' ? Math.min(product.stock, quantity + 1) : quantity + 1)}
+              className="text-lg text-[#7A5644] hover:text-[#B05A26] disabled:text-[#C9B3A5] disabled:cursor-not-allowed font-medium px-1.5 cursor-pointer"
               aria-label="Increase quantity"
-            >
-              +
-            </button>
+            >+</button>
           </div>
 
           <button

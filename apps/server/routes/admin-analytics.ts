@@ -30,10 +30,31 @@ const ORDER_STATUS_ORDER: OrderStatus[] = [
   OrderStatus.CANCELLED,
 ];
 
+function parseRangeToDays(rangeParam?: string): number | null {
+  if (!rangeParam) return null;
+  const trimmed = rangeParam.trim().toLowerCase();
+  if (trimmed === '7d') return 7;
+  if (trimmed === '30d') return 30;
+  if (trimmed === '90d') return 90;
+  if (trimmed === '12m') return 365;
+  const dayMatch = trimmed.match(/^(\d+)d$/);
+  if (dayMatch) {
+    const n = Number(dayMatch[1]);
+    return Number.isFinite(n) && n > 0 ? Math.min(n, 365) : null;
+  }
+  const monthMatch = trimmed.match(/^(\d+)m$/);
+  if (monthMatch) {
+    const n = Number(monthMatch[1]);
+    return Number.isFinite(n) && n > 0 ? Math.min(n * 30, 365) : null;
+  }
+  return null;
+}
+
 function parseDateRange(
   startDateParam?: string,
   endDateParam?: string,
-  daysParam?: string
+  daysParam?: string,
+  rangeParam?: string
 ): { start: Date; end: Date; diffDays: number } {
   if (startDateParam && endDateParam) {
     const startCandidate = new Date(`${startDateParam}T00:00:00.000Z`);
@@ -56,7 +77,8 @@ function parseDateRange(
     }
   }
 
-  const parsedDays = Number(daysParam || '30');
+  const rangeDays = parseRangeToDays(rangeParam);
+  const parsedDays = rangeDays ?? Number(daysParam || '30');
   const days = Number.isFinite(parsedDays) && parsedDays > 0 ? Math.min(parsedDays, 365) : 30;
   const end = new Date();
   end.setUTCHours(23, 59, 59, 999);
@@ -70,7 +92,8 @@ adminAnalyticsRouter.get('/', async (c) => {
     const { start, end, diffDays } = parseDateRange(
       c.req.query('startDate'),
       c.req.query('endDate'),
-      c.req.query('days')
+      c.req.query('days'),
+      c.req.query('range')
     );
 
     const range: '7d' | '30d' | '12m' =

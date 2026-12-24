@@ -60,6 +60,20 @@ export interface CreateGatewayPaymentResult {
   isDevPlaceholder: boolean;
 }
 
+const LOCALHOST_ORIGIN_REGEX = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i;
+
+export function resolveIpaymuNotifyUrl(params: {
+  siteUrl: string;
+  explicitNotifyUrl?: string;
+  isProduction: boolean;
+}): string {
+  const candidate = (params.explicitNotifyUrl || `${params.siteUrl}/api/orders/ipaymu-webhook`).trim();
+  if (!params.isProduction && LOCALHOST_ORIGIN_REGEX.test(candidate)) {
+    return 'https://babyshalls.com/api/orders/ipaymu-webhook';
+  }
+  return candidate;
+}
+
 export async function createGatewayPayment(
   params: CreateGatewayPaymentParams
 ): Promise<CreateGatewayPaymentResult> {
@@ -90,12 +104,18 @@ export async function createGatewayPayment(
       grandTotal: roundedGrandTotal,
     });
 
+    const notifyUrl = resolveIpaymuNotifyUrl({
+      siteUrl,
+      explicitNotifyUrl: process.env.IPAYMU_NOTIFY_URL,
+      isProduction: config.isProduction,
+    });
+
     const created = await createIpaymuRedirectPayment({
       referenceId: params.referenceId,
       lineItems,
       returnUrl: params.returnUrl || defaultReturn,
       cancelUrl: params.cancelUrl || defaultCancel,
-      notifyUrl: `${siteUrl}/api/orders/ipaymu-webhook`,
+      notifyUrl,
       buyerName: params.customer.name,
       buyerEmail: params.customer.email,
       buyerPhone: params.customer.phone,

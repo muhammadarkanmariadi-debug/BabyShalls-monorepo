@@ -125,6 +125,8 @@ export function mapProductDtoToProduct(dto: ProductDto): Product {
     features,
     badge,
     condition: isPreloved ? 'preloved' : 'baru',
+    prelovedGrade: dto.prelovedGrade || undefined,
+    conditionNote: dto.conditionNote || undefined,
     featured: dto.isFeatured,
     isNewArrival: dto.isNewArrival,
     isBestSeller: dto.isBestSeller,

@@ -21,6 +21,11 @@ export function CartItemRow({
   onSaveWishlist,
 }: CartItemRowProps) {
   const productHref = `/product/${encodeURIComponent(item.product.slug || item.product.id)}`;
+  const maxStock =
+    typeof item.product.stock === 'number' && Number.isFinite(item.product.stock)
+      ? Math.max(0, item.product.stock)
+      : null;
+  const isAtMaxStock = maxStock !== null && item.quantity >= maxStock;
 
   return (
     <div className="py-5 first:pt-3 last:pb-0 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -86,35 +91,44 @@ export function CartItemRow({
         </div>
       </div>
 
-      <div className="flex items-center justify-between sm:justify-end gap-6 w-full sm:w-auto pt-2 sm:pt-0 border-t sm:border-t-0 border-[#F2E4D6]">
-        <div className="flex items-center border border-[#E6D2C0] rounded-[2px] bg-white h-9 px-1">
-          <button
-            type="button"
-            onClick={() => {
-              if (item.quantity > 1) onUpdateQuantity(item.product.id, -1);
-              else onRequestDelete(item.product.id);
-            }}
-            className="text-base text-[#7A5644] hover:text-[#B05A26] px-2.5 font-medium cursor-pointer"
-            aria-label="Decrease quantity"
-          >
-            -
-          </button>
-          <span className="text-xs font-semibold text-[#4A2A1C] px-2 min-w-[24px] text-center">
-            {item.quantity}
-          </span>
-          <button
-            type="button"
-            onClick={() => onUpdateQuantity(item.product.id, 1)}
-            className="text-base text-[#7A5644] hover:text-[#B05A26] px-2.5 font-medium cursor-pointer"
-            aria-label="Increase quantity"
-          >
-            +
-          </button>
-        </div>
+      <div className="flex flex-col items-end gap-1 w-full sm:w-auto pt-2 sm:pt-0 border-t sm:border-t-0 border-[#F2E4D6]">
+        <div className="flex items-center justify-between sm:justify-end gap-6 w-full sm:w-auto">
+          <div className="flex items-center border border-[#E6D2C0] rounded-[2px] bg-white h-9 px-1">
+            <button
+              type="button"
+              onClick={() => {
+                if (item.quantity > 1) onUpdateQuantity(item.product.id, -1);
+                else onRequestDelete(item.product.id);
+              }}
+              className="text-base text-[#7A5644] hover:text-[#B05A26] px-2.5 font-medium cursor-pointer"
+              aria-label="Decrease quantity"
+            >
+              -
+            </button>
+            <span className="text-xs font-semibold text-[#4A2A1C] px-2 min-w-[24px] text-center">
+              {item.quantity}
+            </span>
+            <button
+              type="button"
+              disabled={isAtMaxStock}
+              onClick={() => onUpdateQuantity(item.product.id, 1)}
+              className="text-base text-[#7A5644] hover:text-[#B05A26] disabled:text-[#C9B3A5] disabled:hover:text-[#C9B3A5] disabled:cursor-not-allowed px-2.5 font-medium cursor-pointer"
+              aria-label="Increase quantity"
+              title={isAtMaxStock && maxStock !== null ? `Max stock (${maxStock}) reached` : 'Increase quantity'}
+            >
+              +
+            </button>
+          </div>
 
-        <span className="text-sm font-semibold text-[#4A2A1C] min-w-[100px] text-right">
-          {formatIDR(item.product.price * item.quantity)}
-        </span>
+          <span className="text-sm font-semibold text-[#4A2A1C] min-w-[100px] text-right">
+            {formatIDR(item.product.price * item.quantity)}
+          </span>
+        </div>
+        {isAtMaxStock && maxStock !== null && (
+          <span className="text-[11px] text-[#B05A26] font-medium">
+            Max stock ({maxStock}) reached
+          </span>
+        )}
       </div>
     </div>
   );
