@@ -1,6 +1,10 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
+import {
+  fetchOrLoadWaybillTracking,
+  normalizeTrackingHistory,
+} from '../lib/tracking-normalizer';
 import { hashPassword, verifyPassword } from '../lib/password';
 import { signJwt } from '../lib/jwt';
 import { issueEmailChangeOtp, verifyEmailChangeOtp } from '../lib/otp';
@@ -401,92 +405,80 @@ accountRouter.get('/orders/:orderNumber/tracking', async (c) => {
       return c.json({ success: false, error: 'Anda tidak memiliki akses ke pelacakan pesanan ini.' }, 403);
     }
 
-    const courier = (order.courierCode || 'jne').toLowerCase();
+    const courier = (order.courierCode || 'jnt').toLowerCase();
 
-    let trackingRecord = order.waybillNumber
-      ? await prisma.waybillTrackingCache.findUnique({
+    let isDelivered = order.status === 'COMPLETED';
+    let lastCheckedAt = new Date().toISOString();
+    let history = normalizeTrackingHistory(order.trackingHistory);
+
+    if (order.waybillNumber) {
+      const live = await fetchOrLoadWaybillTracking({
+        courier,
+        waybillNumber: order.waybillNumber,
+      }).catch(() => null);
+
+      if (live?.ok) {
+        isDelivered = live.data.isDelivered;
+        history = live.data.history;
+        lastCheckedAt = live.data.lastCheckedAt;
+      } else {
+        const cached = await prisma.waybillTrackingCache.findUnique({
           where: {
             waybill_courier_key: {
               courier,
               waybillNumber: order.waybillNumber,
             },
           },
-        })
-      : null;
-
-    if (!trackingRecord && order.waybillNumber) {
-      const isDelivered = order.status === 'COMPLETED';
-      const history: Array<{
-        timestamp: string;
-        status: string;
-        message: string;
-        location?: string;
-      }> = Array.isArray(order.trackingHistory)
-        ? ([...order.trackingHistory] as Array<{
+        });
+        if (cached) {
+          isDelivered = cached.isDelivered;
+          history = normalizeTrackingHistory(cached.historyJson);
+          lastCheckedAt = cached.lastCheckedAt.toISOString();
+        } else {
+          const fallbackEvents: Array<{
             timestamp: string;
             status: string;
             message: string;
-            location?: string;
-          }>)
-        : [
+            location: string;
+          }> = [
             {
               timestamp: order.createdAt.toISOString(),
-              status: 'PICKUP_REQUESTED',
-              message: 'Paket siap diambil oleh kurir di Toko BabyShalls Malang.',
+              status: 'PICKUP REQUESTED',
+              message: 'Package is ready for courier pickup at BabyShalls Boutique Malang.',
               location: 'Kota Malang',
             },
           ];
-      if (order.status === 'SHIPPED' || order.status === 'COMPLETED') {
-        history.push({
-          timestamp: new Date().toISOString(),
-          status: order.status === 'COMPLETED' ? 'DELIVERED' : 'IN_TRANSIT',
-          message:
-            order.status === 'COMPLETED'
-              ? 'Paket telah berhasil diterima oleh pemesan.'
-              : 'Paket sedang dalam perjalanan menuju kota tujuan.',
-          location: 'Kota Malang / Gateway',
-        });
+          if (order.status === 'SHIPPED' || order.status === 'COMPLETED') {
+            fallbackEvents.unshift({
+              timestamp: (order.completedAt ?? order.shippedAt ?? order.updatedAt).toISOString(),
+              status: order.status === 'COMPLETED' ? 'DELIVERED' : 'IN TRANSIT',
+              message:
+                order.status === 'COMPLETED'
+                  ? 'Package has been delivered to the recipient.'
+                  : 'Package is in transit to the destination city.',
+              location: 'Kota Malang / Courier Hub',
+            });
+          }
+          history = normalizeTrackingHistory(fallbackEvents);
+        }
       }
-
-      trackingRecord = await prisma.waybillTrackingCache.upsert({
-        where: {
-          waybill_courier_key: {
-            courier,
-            waybillNumber: order.waybillNumber,
-          },
-        },
-        create: {
-          courier,
-          waybillNumber: order.waybillNumber,
-          status: isDelivered ? 'DELIVERED' : 'IN_TRANSIT',
-          isDelivered,
-          summaryJson: {
-            courier,
-            waybillNumber: order.waybillNumber,
-            service: order.courierService || 'REG',
-          },
-          historyJson: history,
-          nextCheckAfter: new Date(Date.now() + 3600 * 1000),
-        },
-        update: {},
-      });
     }
 
     return c.json({
       success: true,
       data: {
         orderNumber: order.orderNumber,
-        courier: order.courierCode || 'Kurir KiriminAja Malang',
-        courierService: order.courierService || 'Reguler',
+        courier: order.courierCode || 'BabyShalls Malang Courier',
+        courierService: order.courierService || 'Regular',
         waybillNumber: order.waybillNumber || null,
         orderStatus: order.status,
-        isDelivered: trackingRecord?.isDelivered ?? (order.status === 'COMPLETED'),
-        history: trackingRecord ? trackingRecord.historyJson : (order.trackingHistory || []),
-        lastCheckedAt: trackingRecord?.lastCheckedAt || new Date().toISOString(),
+        isDelivered,
+        history,
+        lastCheckedAt,
       },
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Gagal melacak resi pengiriman.';
+    const message = err instanceof Error ? err.message : 'Failed to track shipment waybill.';
     return c.json({ success: false, error: message }, 500);
   }
 });

@@ -1,12 +1,8 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import {
-  LogisticsProvider,
-  WaybillDeliveryStatus,
-} from '@/server/generated/prisma/client';
+import { LogisticsProvider } from '@/server/generated/prisma/client';
 import { prisma } from '../lib/prisma';
 import {
-  ALLOWED_COURIERS,
   RAJAONGKIR_DAILY_LIMIT,
   calculateMalangShippingRates,
   getRajaOngkirKeys,
@@ -17,13 +13,10 @@ import {
   fetchAndPersistLiveRegions,
   shouldTriggerLiveRegionFetch,
 } from '../lib/shipping-regions';
+import { fetchOrLoadWaybillTracking } from '../lib/tracking-normalizer';
 
 const shippingRouter = new Hono();
 
-const BINDERBYTE_BASE_URL = (
-  process.env.BINDERBYTE_BASE_URL || 'https://api.binderbyte.com'
-).replace(/\/+$/, '');
-const BINDERBYTE_API_KEY = (process.env.BINDERBYTE_API_KEY || '').trim();
 const BINDERBYTE_TOTAL_QUOTA = 100;
 
 const calculateSchema = z
@@ -32,7 +25,7 @@ const calculateSchema = z
     destinationSubdistrictId: z.coerce.number().int().positive().optional(),
     weightInGrams: z.coerce.number().int().optional(),
     weightGram: z.coerce.number().int().optional(),
-    courier: z.string().trim().optional().default('lion:wahana:jne'),
+    courier: z.string().trim().optional().default('jnt:jne:wahana:lion'),
   })
   .superRefine((val, ctx) => {
     const rawWeight = val.weightInGrams ?? val.weightGram;
@@ -132,164 +125,16 @@ shippingRouter.post('/calculate', async (c) => {
   }
 });
 
-function mapBinderbyteStatus(rawStatus?: string): WaybillDeliveryStatus {
-  const s = (rawStatus || '').toUpperCase();
-  if (s.includes('DELIVERED') || s.includes('TERKIRIM') || s.includes('SELESAI')) {
-    return WaybillDeliveryStatus.DELIVERED;
-  }
-  if (s.includes('WITH COURIER') || s.includes('ANTAR') || s.includes('OUT FOR DELIVERY')) {
-    return WaybillDeliveryStatus.OUT_FOR_DELIVERY;
-  }
-  if (s.includes('RETURN') || s.includes('RETUR')) {
-    return WaybillDeliveryStatus.RETURNED;
-  }
-  if (s.includes('ON PROCESS') || s.includes('TRANSIT') || s.includes('MANIFEST') || s.includes('PICKUP')) {
-    return WaybillDeliveryStatus.IN_TRANSIT;
-  }
-  return WaybillDeliveryStatus.UNKNOWN;
-}
-
 shippingRouter.get('/track/:courier/:waybillNumber', async (c) => {
   try {
-    const courier = c.req.param('courier').trim().toLowerCase();
-    const waybillNumber = c.req.param('waybillNumber').trim();
-
-    if (!courier || !waybillNumber) {
-      return c.json({ success: false, error: 'Courier and waybill number are required.' }, 400);
-    }
-
-    const now = new Date();
-    const cached = await prisma.waybillTrackingCache.findUnique({
-      where: {
-        waybill_courier_key: { courier, waybillNumber },
-      },
+    const result = await fetchOrLoadWaybillTracking({
+      courier: c.req.param('courier'),
+      waybillNumber: c.req.param('waybillNumber'),
     });
-
-    if (cached && (cached.isDelivered || cached.nextCheckAfter > now)) {
-      return c.json({
-        success: true,
-        data: {
-          courier: cached.courier,
-          courierName: ALLOWED_COURIERS[courier] || courier.toUpperCase(),
-          waybillNumber: cached.waybillNumber,
-          status: cached.status,
-          isDelivered: cached.isDelivered,
-          fromCache: true,
-          lastCheckedAt: cached.lastCheckedAt.toISOString(),
-          nextCheckAfter: cached.nextCheckAfter.toISOString(),
-          summary: (cached.summaryJson as Record<string, unknown>) || undefined,
-          history: (cached.historyJson as unknown[]) || [],
-        },
-      });
+    if (!result.ok) {
+      return c.json({ success: false, error: result.error }, result.status);
     }
-
-    if (!BINDERBYTE_API_KEY) {
-      return c.json(
-        {
-          success: false,
-          error: 'Binderbyte API key is not configured for automated waybill tracking.',
-        },
-        503
-      );
-    }
-
-    const url = `${BINDERBYTE_BASE_URL}/v1/track?api_key=${encodeURIComponent(
-      BINDERBYTE_API_KEY
-    )}&courier=${encodeURIComponent(courier)}&awb=${encodeURIComponent(waybillNumber)}`;
-
-    const res = await fetch(url);
-    const json = (await res.json().catch(() => ({}))) as {
-      status?: number;
-      message?: string;
-      data?: {
-        summary?: { status?: string; date?: string; desc?: string };
-        detail?: { receiver?: string; shipped_at?: string };
-        history?: Array<{ date?: string; desc?: string; location?: string }>;
-      };
-    };
-
-    const dateKey = getTodayDateKey();
-    await prisma.logisticsApiUsageLog.upsert({
-      where: {
-        usage_date_provider_key: {
-          dateKey,
-          provider: LogisticsProvider.BINDERBYTE,
-          keyAlias: 'DEFAULT',
-        },
-      },
-      update: {
-        hitCount: { increment: 1 },
-        lastError: res.ok && json.status === 200 ? null : json.message || `HTTP ${res.status}`,
-      },
-      create: {
-        dateKey,
-        provider: LogisticsProvider.BINDERBYTE,
-        keyAlias: 'DEFAULT',
-        hitCount: 1,
-        lastError: res.ok && json.status === 200 ? null : json.message || `HTTP ${res.status}`,
-      },
-    });
-
-    if (!res.ok || json.status !== 200 || !json.data) {
-      return c.json(
-        { success: false, error: json.message || 'Waybill not found or not yet processed by the courier.' },
-        404
-      );
-    }
-
-    const mappedStatus = mapBinderbyteStatus(json.data.summary?.status);
-    const isDelivered = mappedStatus === WaybillDeliveryStatus.DELIVERED;
-    const history = (json.data.history || []).map((h) => ({
-      date: h.date || '',
-      description: h.desc || '',
-      location: h.location || '',
-    }));
-    const summary = {
-      receiver: json.data.detail?.receiver || undefined,
-      shippedAt: json.data.summary?.date || undefined,
-      currentLocation: history[0]?.location || undefined,
-    };
-    const nextCheckAfter = new Date(Date.now() + 2 * 60 * 60 * 1000);
-
-    await prisma.waybillTrackingCache.upsert({
-      where: {
-        waybill_courier_key: { courier, waybillNumber },
-      },
-      update: {
-        status: mappedStatus,
-        isDelivered,
-        summaryJson: summary,
-        historyJson: history,
-        lastCheckedAt: now,
-        nextCheckAfter,
-      },
-      create: {
-        courier,
-        waybillNumber,
-        status: mappedStatus,
-        isDelivered,
-        summaryJson: summary,
-        historyJson: history,
-        lastCheckedAt: now,
-        nextCheckAfter,
-      },
-    });
-
-    return c.json({
-      success: true,
-      data: {
-        courier,
-        courierName: ALLOWED_COURIERS[courier] || courier.toUpperCase(),
-        waybillNumber,
-        status: mappedStatus,
-        isDelivered,
-        fromCache: false,
-        lastCheckedAt: now.toISOString(),
-        nextCheckAfter: nextCheckAfter.toISOString(),
-        summary,
-        history,
-      },
-    });
+    return c.json({ success: true, data: result.data });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Failed to track shipment waybill.';
     return c.json({ success: false, error: message }, 500);

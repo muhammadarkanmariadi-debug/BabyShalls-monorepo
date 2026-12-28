@@ -139,6 +139,13 @@ test('checked-in JSON backup exists, preserves Malang origin, and covers Indones
 });
 
 test('isAllowedShippingService keeps popular Regular/Economy/Cargo services and excludes NextDay/SameDay', () => {
+  // J&T Express
+  assert.equal(isAllowedShippingService('jnt', 'EZ', 'Regular Service'), true);
+  assert.equal(isAllowedShippingService('jnt', 'ECO', 'Economy Service'), true);
+  assert.equal(isAllowedShippingService('jnt', 'J&T Cargo', 'Cargo Service'), true);
+  assert.equal(isAllowedShippingService('jnt', 'NextDay', 'Next Day Delivery'), false);
+  assert.equal(isAllowedShippingService('jnt', 'SameDay', 'Same Day Delivery'), false);
+
   // JNE
   assert.equal(isAllowedShippingService('jne', 'REG', 'Layanan Reguler'), true);
   assert.equal(isAllowedShippingService('jne', 'OKE', 'Ongkos Kirim Ekonomis'), true);
@@ -171,8 +178,14 @@ test('isAllowedShippingService keeps popular Regular/Economy/Cargo services and 
 test('filterPopularShippingRates preserves all fallback rates and strips excluded services', () => {
   const fallback = buildFallbackRates(1200);
   assert.equal(filterPopularShippingRates(fallback).length, fallback.length);
+  assert.deepEqual(
+    fallback.map((r) => r.courierCode).sort(),
+    ['jne', 'jnt', 'lion', 'wahana']
+  );
 
   const mixed = [
+    { courierCode: 'jnt', courierName: 'J&T Express', service: 'EZ', cost: 15000, etd: '2-3 days' },
+    { courierCode: 'jnt', courierName: 'J&T Express', service: 'NextDay', cost: 28000, etd: '1 day' },
     { courierCode: 'jne', courierName: 'JNE', service: 'REG', cost: 18000, etd: '2-3 days' },
     { courierCode: 'jne', courierName: 'JNE', service: 'YES', cost: 32000, etd: '1 day' },
     { courierCode: 'lion', courierName: 'Lion Parcel', service: 'ONEPACK', cost: 29000, etd: '1 day' },
@@ -183,7 +196,7 @@ test('filterPopularShippingRates preserves all fallback rates and strips exclude
   const filtered = filterPopularShippingRates(mixed);
   assert.deepEqual(
     filtered.map((r) => `${r.courierCode}:${r.service}`),
-    ['jne:REG', 'lion:JAGOPACK', 'wahana:Ekonomis']
+    ['jnt:EZ', 'jne:REG', 'lion:JAGOPACK', 'wahana:Ekonomis']
   );
 });
 

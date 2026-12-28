@@ -14,6 +14,11 @@ import {
 } from 'lucide-react';
 import type { OrderTrackingData } from '@/hooks/useAccount';
 import type { OrderDetailResult } from '@/services/orders.service';
+import {
+  formatTrackingDate,
+  getTrackingMessage,
+  getTrackingStatus,
+} from '@/lib/domain/tracking-format';
 
 interface OrderLogisticsSectionProps {
   order: OrderDetailResult;
@@ -163,8 +168,17 @@ export function OrderLogisticsSection({
             ) : latestCheckpoint ? (
               <>
                 <div className="relative pl-5 space-y-3 before:absolute before:left-[7px] before:top-2 before:bottom-2 before:w-px before:bg-[#E6D2C0]">
-                  {visibleCheckpoints.map((step, idx) => (
-                    <div key={`${step.timestamp}-${idx}`} className="relative">
+                  {visibleCheckpoints.map((step, idx) => {
+                    const statusLabel = getTrackingStatus(step);
+                    const messageText = getTrackingMessage(step);
+                    const dateLabel = formatTrackingDate(step, {
+                      day: 'numeric',
+                      month: 'short',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    });
+                    return (
+                    <div key={`${step.timestamp || step.date || idx}-${idx}`} className="relative">
                       <span
                         className={`absolute -left-5 top-0.5 w-3.5 h-3.5 rounded-full border flex items-center justify-center bg-white ${
                           idx === 0
@@ -180,23 +194,19 @@ export function OrderLogisticsSection({
                       </span>
                       <div className="flex flex-wrap items-center justify-between gap-1 text-[11px]">
                         <span className="font-semibold text-[#4A2A1C] uppercase">
-                          {step.status}
+                          {statusLabel}
                         </span>
-                        <span className="text-[#7A5644]">
-                          {new Date(step.timestamp).toLocaleString('en-US', {
-                            day: 'numeric',
-                            month: 'short',
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}
-                        </span>
+                        {dateLabel && <span className="text-[#7A5644]">{dateLabel}</span>}
                       </div>
-                      <p className="text-[#4A2A1C] mt-0.5 leading-relaxed">{step.message}</p>
+                      {messageText && (
+                        <p className="text-[#4A2A1C] mt-0.5 leading-relaxed">{messageText}</p>
+                      )}
                       {step.location && (
                         <p className="text-[11px] text-[#7A5644] mt-0.5">{step.location}</p>
                       )}
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
 
                 {history.length > 1 && (

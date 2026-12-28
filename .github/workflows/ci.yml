@@ -47,8 +47,8 @@ jobs:
       - name: Run UI Guardrails Check
         run: npm run check:ui --prefix apps
 
-      - name: Run unit tests (idempotency, checkout, admin, mailer, seller alerts, admin i18n, notifications, resolution & shipping regions)
-        run: npm run test:idempotency --prefix apps && npm run test:checkout --prefix apps && npm run test:admin --prefix apps && npm run test:mailer --prefix apps && npm run test:seller-notifications --prefix apps && npm run test:admin-i18n --prefix apps && npm run test:notifications --prefix apps && npm run test:resolution --prefix apps && npm run test:shipping --prefix apps
+      - name: Run unit tests (idempotency, checkout, admin, mailer, seller alerts, admin i18n, notifications, resolution, shipping regions & tracking)
+        run: npm run test:idempotency --prefix apps && npm run test:checkout --prefix apps && npm run test:admin --prefix apps && npm run test:mailer --prefix apps && npm run test:seller-notifications --prefix apps && npm run test:admin-i18n --prefix apps && npm run test:notifications --prefix apps && npm run test:resolution --prefix apps && npm run test:shipping --prefix apps && npm run test:tracking --prefix apps
 
       - name: Build monolith production bundle
         env:

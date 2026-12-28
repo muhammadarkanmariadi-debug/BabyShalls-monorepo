@@ -3,6 +3,11 @@
 import React from 'react';
 import { X, Truck, MapPin, PackageCheck, AlertCircle, Loader2 } from 'lucide-react';
 import { useOrderTracking } from '@/hooks/useAccount';
+import {
+  formatTrackingDate,
+  getTrackingMessage,
+  getTrackingStatus,
+} from '@/lib/domain/tracking-format';
 
 interface OrderTrackingModalProps {
   isOpen: boolean;
@@ -97,8 +102,12 @@ export const OrderTrackingModal: React.FC<OrderTrackingModalProps> = ({
 
               {Array.isArray(data.history) && data.history.length > 0 ? (
                 <div className="relative pl-6 space-y-6 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-[#E6D2C0]">
-                  {data.history.map((step, idx) => (
-                    <div key={idx} className="relative">
+                  {data.history.map((step, idx) => {
+                    const statusLabel = getTrackingStatus(step);
+                    const messageText = getTrackingMessage(step);
+                    const dateLabel = formatTrackingDate(step);
+                    return (
+                    <div key={`${step.timestamp || step.date || idx}-${idx}`} className="relative">
                       {/* Checkpoint marker icon */}
                       <div
                         className={`absolute -left-6 top-0 w-4.5 h-4.5 rounded-full flex items-center justify-center border-2 bg-white ${
@@ -117,21 +126,15 @@ export const OrderTrackingModal: React.FC<OrderTrackingModalProps> = ({
                       <div>
                         <div className="flex flex-wrap items-center justify-between gap-1 text-[11px]">
                           <span className="font-semibold text-[#4A2A1C] uppercase tracking-wide">
-                            {step.status}
+                            {statusLabel}
                           </span>
-                          <span className="text-[#7A5644]">
-                            {new Date(step.timestamp).toLocaleString('en-US', {
-                              day: 'numeric',
-                              month: 'short',
-                              year: 'numeric',
-                              hour: '2-digit',
-                              minute: '2-digit',
-                            })}
-                          </span>
+                          {dateLabel && <span className="text-[#7A5644]">{dateLabel}</span>}
                         </div>
-                        <p className="text-xs text-[#4A2A1C] mt-0.5 leading-relaxed">
-                          {step.message}
-                        </p>
+                        {messageText && (
+                          <p className="text-xs text-[#4A2A1C] mt-0.5 leading-relaxed">
+                            {messageText}
+                          </p>
+                        )}
                         {step.location && (
                           <div className="flex items-center gap-1 text-[11px] text-[#7A5644] mt-0.5">
                             <MapPin className="w-3 h-3 text-[#B05A26]" />
@@ -140,7 +143,8 @@ export const OrderTrackingModal: React.FC<OrderTrackingModalProps> = ({
                         )}
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               ) : (
                 <div className="p-4 bg-[#FFFBF5] border border-[#F2E4D6] rounded-[2px] text-center text-xs text-[#7A5644]">

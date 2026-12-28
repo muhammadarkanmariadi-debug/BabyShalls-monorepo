@@ -19,6 +19,7 @@
     "test:notifications": "tsx --test server/lib/__tests__/notifications-broadcast.test.ts",
     "test:resolution": "tsx --test server/lib/__tests__/order-resolution.test.ts",
     "test:shipping": "tsx --test server/lib/__tests__/shipping-regions.test.ts",
+    "test:tracking": "tsx --test server/lib/__tests__/tracking-normalizer.test.ts",
     "test:sprint2": "tsx --test server/lib/__tests__/account-sprint2.test.ts",
     "test:sprint2:events": "tsx --test server/lib/__tests__/events-bookrequests-sprint2.test.ts",
     "test:sprint2:info": "tsx --test server/lib/__tests__/storefront-info-sprint2.test.ts",

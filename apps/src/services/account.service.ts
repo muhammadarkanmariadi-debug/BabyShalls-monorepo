@@ -115,8 +115,11 @@ export interface AccountBookRequest {
 
 export interface OrderTrackingHistoryItem {
   timestamp: string;
+  date?: string;
+  rawDate?: string;
   status: string;
   message: string;
+  description?: string;
   location?: string;
 }
 

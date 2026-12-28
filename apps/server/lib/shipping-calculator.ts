@@ -15,9 +15,10 @@ export const RAJAONGKIR_V2_BASE_URL = (
 export const RAJAONGKIR_DAILY_LIMIT = 100;
 
 export const ALLOWED_COURIERS: Record<string, string> = {
-  lion: 'Lion Parcel',
-  wahana: 'Wahana',
+  jnt: 'J&T Express',
   jne: 'JNE',
+  wahana: 'Wahana',
+  lion: 'Lion Parcel',
 };
 
 const EXCLUDED_SERVICE_PATTERN =
@@ -39,6 +40,10 @@ export function isAllowedShippingService(
 
   if (!svc) return false;
   if (EXCLUDED_SERVICE_PATTERN.test(combined)) return false;
+
+  if (code === 'jnt') {
+    return /^(EZ|ECO|REG|J&T\s*CARGO|CARGO)$/i.test(svc);
+  }
 
   if (code === 'jne') {
     if (/JTR\s*[<>]/i.test(svc)) return false;
@@ -114,6 +119,14 @@ export function buildFallbackRates(weightInGrams: number): NormalizedShippingRat
   const baseKg = Math.max(1, Math.ceil(Math.max(1, weightInGrams) / 1000));
   return [
     {
+      courierCode: 'jnt',
+      courierName: 'J&T Express',
+      service: 'EZ',
+      description: 'Estimated Regular Delivery',
+      cost: 15000 * baseKg,
+      etd: '2-3 days',
+    },
+    {
       courierCode: 'lion',
       courierName: 'Lion Parcel',
       service: 'REGPACK',
@@ -150,9 +163,9 @@ export async function calculateMalangShippingRates(params: {
   const destId = params.destinationId.trim();
   const roundedKg = Math.max(1, Math.ceil(Math.max(1, params.weightInGrams) / 1000));
   const normalizedWeight = roundedKg * 1000;
-  const courierScope = 'lion:wahana:jne';
+  const courierScope = 'jnt:jne:wahana:lion';
   const originLabel = `${ORIGIN_CITY} (Jl. Cempaka No. 12)`;
-  const redisKey = `shipping:rates:v5:${ORIGIN_RAJAONGKIR_ID}:${destId}:${normalizedWeight}:${courierScope}`;
+  const redisKey = `shipping:rates:v6:${ORIGIN_RAJAONGKIR_ID}:${destId}:${normalizedWeight}:${courierScope}`;
 
   // 1. Check Redis cache first
   const redisCached = await getCache<{

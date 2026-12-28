@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import type { AdminOrder } from '@/hooks/useAdminDashboard';
 import { useSetOrderWaybill } from '@/hooks/useShipping';
@@ -8,7 +8,13 @@ import { extractApiError, extractApiFieldErrors } from '@/lib/axios';
 import { AdminDrawer } from '@/components/admin/ui/AdminDrawer';
 import { AdminField } from '@/components/admin/ui/AdminField';
 import { useAdminI18n } from '@/features/admin/i18n/AdminPreferencesContext';
-import { COURIER_OPTIONS } from './constants';
+import {
+  COURIER_SERVICE_OPTIONS,
+  WAYBILL_COURIER_OPTIONS,
+  getDefaultServiceForCourier,
+} from './constants';
+
+const CUSTOM_SERVICE_VALUE = '__CUSTOM__';
 
 interface OrderWaybillDrawerProps {
   order: AdminOrder | null;
@@ -19,13 +25,55 @@ export function OrderWaybillDrawer({ order, onClose }: OrderWaybillDrawerProps) 
   return <OrderWaybillDrawerForm key={order?.id ?? 'closed'} order={order} onClose={onClose} />;
 }
 
+function resolveInitialCourier(raw?: string | null): string {
+  const normalized = (raw || '').trim().toLowerCase();
+  if (!normalized || normalized === 'pickup') return 'jnt';
+  return normalized;
+}
+
 function OrderWaybillDrawerForm({ order, onClose }: OrderWaybillDrawerProps) {
   const { t } = useAdminI18n();
   const setWaybillMutation = useSetOrderWaybill();
-  const [courier, setCourier] = useState((order?.courierCode || 'wahana').toLowerCase());
-  const [service, setService] = useState(order?.courierService || 'Reguler');
+
+  const initialCourier = resolveInitialCourier(order?.courierCode);
+  const initialServiceOptions = COURIER_SERVICE_OPTIONS[initialCourier] || [];
+  const rawInitialService = (order?.courierService || '').trim();
+  const matchedPreset = initialServiceOptions.find(
+    (opt) => opt.value.toLowerCase() === rawInitialService.toLowerCase()
+  );
+
+  const [courier, setCourier] = useState(initialCourier);
+  const [selectedService, setSelectedService] = useState(
+    matchedPreset
+      ? matchedPreset.value
+      : rawInitialService
+        ? CUSTOM_SERVICE_VALUE
+        : getDefaultServiceForCourier(initialCourier)
+  );
+  const [customService, setCustomService] = useState(matchedPreset ? '' : rawInitialService);
   const [waybillInput, setWaybillInput] = useState(order?.waybillNumber || '');
   const [errors, setErrors] = useState<Record<string, string>>({});
+
+  const courierOptions = useMemo(() => {
+    const exists = WAYBILL_COURIER_OPTIONS.some((c) => c.value === initialCourier);
+    if (exists) return WAYBILL_COURIER_OPTIONS;
+    return [
+      ...WAYBILL_COURIER_OPTIONS,
+      { label: `${initialCourier.toUpperCase()} (${initialCourier})`, value: initialCourier },
+    ];
+  }, [initialCourier]);
+
+  const serviceOptions = COURIER_SERVICE_OPTIONS[courier] || [];
+  const effectiveService =
+    selectedService === CUSTOM_SERVICE_VALUE ? customService.trim() : selectedService.trim();
+
+  const handleCourierChange = (nextCourier: string) => {
+    setCourier(nextCourier);
+    const nextDefault = getDefaultServiceForCourier(nextCourier);
+    setSelectedService(nextDefault || CUSTOM_SERVICE_VALUE);
+    setCustomService('');
+    setErrors((prev) => ({ ...prev, courierCode: '', waybillNumber: '' }));
+  };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -56,7 +104,7 @@ function OrderWaybillDrawerForm({ order, onClose }: OrderWaybillDrawerProps) {
       await setWaybillMutation.mutateAsync({
         orderId: order.id,
         courierCode: courier,
-        courierService: service.trim() || undefined,
+        courierService: effectiveService || undefined,
         waybillNumber: cleanWaybill,
       });
       toast.success(t('orders.toast.waybillSaved'));
@@ -72,8 +120,8 @@ function OrderWaybillDrawerForm({ order, onClose }: OrderWaybillDrawerProps) {
     <AdminDrawer
       isOpen={Boolean(order)}
       onClose={onClose}
-      title={`Enter Shipping Waybill ${order?.orderNumber || ''}`}
-      subtitle="Save the courier tracking number (Wahana Express requires min. 8 alphanumeric characters)."
+      title={`${t('orders.drawer.waybillTitle')} ${order?.orderNumber || ''}`}
+      subtitle="Select courier & service tier, then enter the tracking waybill number."
       width="md"
     >
       {order && (
@@ -81,13 +129,10 @@ function OrderWaybillDrawerForm({ order, onClose }: OrderWaybillDrawerProps) {
           <AdminField label="Shipping Courier" required error={errors.courierCode}>
             <select
               value={courier}
-              onChange={(e) => {
-                setCourier(e.target.value);
-                setErrors((prev) => ({ ...prev, courierCode: '', waybillNumber: '' }));
-              }}
+              onChange={(e) => handleCourierChange(e.target.value)}
               className="w-full h-10 px-3 bg-white border border-[#E6D2C0] rounded-md text-[#4A2A1C] focus:outline-none focus:border-[#B05A26]"
             >
-              {COURIER_OPTIONS.map((c) => (
+              {courierOptions.map((c) => (
                 <option key={c.value} value={c.value}>
                   {c.label}
                 </option>
@@ -95,15 +140,35 @@ function OrderWaybillDrawerForm({ order, onClose }: OrderWaybillDrawerProps) {
             </select>
           </AdminField>
 
-          <AdminField label="Courier Service" hint="Optional service tier (e.g., Normal, REG, EZ)">
-            <input
-              type="text"
-              value={service}
-              onChange={(e) => setService(e.target.value)}
-              placeholder="Normal / REG / EZ"
-              className="w-full h-10 px-3.5 bg-white border border-[#E6D2C0] rounded-md text-[#4A2A1C] focus:outline-none focus:border-[#B05A26]"
-            />
+          <AdminField
+            label="Courier Service"
+            hint="Auto-populated based on the selected courier."
+          >
+            <select
+              value={selectedService}
+              onChange={(e) => setSelectedService(e.target.value)}
+              className="w-full h-10 px-3 bg-white border border-[#E6D2C0] rounded-md text-[#4A2A1C] focus:outline-none focus:border-[#B05A26]"
+            >
+              {serviceOptions.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+              <option value={CUSTOM_SERVICE_VALUE}>Other / Custom...</option>
+            </select>
           </AdminField>
+
+          {selectedService === CUSTOM_SERVICE_VALUE && (
+            <AdminField label="Custom Service Name">
+              <input
+                type="text"
+                value={customService}
+                onChange={(e) => setCustomService(e.target.value)}
+                placeholder="e.g. Special Service"
+                className="w-full h-10 px-3.5 bg-white border border-[#E6D2C0] rounded-md text-[#4A2A1C] focus:outline-none focus:border-[#B05A26]"
+              />
+            </AdminField>
+          )}
 
           <AdminField
             label="Waybill Number"
@@ -123,11 +188,12 @@ function OrderWaybillDrawerForm({ order, onClose }: OrderWaybillDrawerProps) {
                 setWaybillInput(e.target.value.toUpperCase());
                 setErrors((prev) => ({ ...prev, waybillNumber: '' }));
               }}
-              placeholder={courier === 'wahana' ? 'e.g. 12345678' : 'Enter waybill number'}
-              className={`w-full h-10 px-3.5 font-mono uppercase bg-white border rounded-md text-[#4A2A1C] focus:outline-none ${errors.waybillNumber
+              placeholder={t('orders.drawer.waybillPlaceholder')}
+              className={`w-full h-10 px-3.5 font-mono uppercase bg-white border rounded-md text-[#4A2A1C] focus:outline-none ${
+                errors.waybillNumber
                   ? 'border-[#C0392B]'
                   : 'border-[#E6D2C0] focus:border-[#B05A26]'
-                }`}
+              }`}
             />
           </AdminField>
 
@@ -152,4 +218,3 @@ function OrderWaybillDrawerForm({ order, onClose }: OrderWaybillDrawerProps) {
     </AdminDrawer>
   );
 }
-
