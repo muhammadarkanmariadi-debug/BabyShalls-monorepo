@@ -234,7 +234,7 @@ jobs:
             PORT="${SSH_PORT:-22}"
             ssh -i ~/.ssh/deploy_key -p "$PORT" -o StrictHostKeyChecking=accept-new "${SSH_USER}@${SSH_HOST}" "mkdir -p '${DEPLOY_PATH}/apps'"
             scp -i ~/.ssh/deploy_key -P "$PORT" -o StrictHostKeyChecking=accept-new .env.deploy "${SSH_USER}@${SSH_HOST}:${DEPLOY_PATH}/apps/.env"
-            ssh -i ~/.ssh/deploy_key -p "$PORT" -o StrictHostKeyChecking=accept-new "${SSH_USER}@${SSH_HOST}" "chmod 600 '${DEPLOY_PATH}/apps/.env'"
+            ssh -i ~/.ssh/deploy_key -p "$PORT" -o StrictHostKeyChecking=accept-new "${SSH_USER}@${SSH_HOST}" "chmod 600 '${DEPLOY_PATH}/apps/.env' && rm -f '${DEPLOY_PATH}/apps/.env.production' '${DEPLOY_PATH}/apps/.env.local' '${DEPLOY_PATH}/apps/.env.production.local'"
             echo "Synced $count environment entries to ${DEPLOY_PATH}/apps/.env"
           fi
 
