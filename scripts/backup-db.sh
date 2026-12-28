@@ -48,6 +48,47 @@ if [[ -z "${DATABASE_URL:-}" ]]; then
   exit 1
 fi
 
+# Strip Prisma-only URI query params (e.g. ?schema=public, ?pgbouncer=true)
+# because libpq/pg_dump rejects unknown query parameters.
+sanitize_pg_uri() {
+  local raw="$1"
+  if [[ "$raw" != *\?* ]]; then
+    printf '%s' "$raw"
+    return
+  fi
+  local base="${raw%%\?*}"
+  local query="${raw#*\?}"
+  local fragment=""
+  if [[ "$query" == *#* ]]; then
+    fragment="#${query#*#}"
+    query="${query%%#*}"
+  fi
+  local IFS='&'
+  local kept=()
+  local param key
+  for param in $query; do
+    [[ -z "$param" ]] && continue
+    key="${param%%=*}"
+    case "$key" in
+      schema|pgbouncer|connection_limit|pool_timeout|statement_cache_size)
+        continue
+        ;;
+      *)
+        kept+=("$param")
+        ;;
+    esac
+  done
+  if [[ ${#kept[@]} -eq 0 ]]; then
+    printf '%s%s' "$base" "$fragment"
+  else
+    local joined
+    joined="$(IFS='&'; printf '%s' "${kept[*]}")"
+    printf '%s?%s%s' "$base" "$joined" "$fragment"
+  fi
+}
+
+PG_CONN_URL="$(sanitize_pg_uri "${DATABASE_URL}")"
+
 for cmd in pg_dump pg_restore sha256sum tar; do
   if ! command -v "$cmd" >/dev/null 2>&1; then
     echo "ERROR: Required command '$cmd' is not installed. Run 'sudo bash scripts/setup-backup-cron.sh'." >&2
@@ -80,7 +121,7 @@ pg_dump \
   --no-owner \
   --no-privileges \
   --file="${DUMP_FILE}" \
-  "${DATABASE_URL}"
+  "${PG_CONN_URL}"
 chmod 600 "${DUMP_FILE}"
 
 echo "==> [2/5] Verifying dump integrity with pg_restore --list"

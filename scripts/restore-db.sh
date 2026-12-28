@@ -67,13 +67,51 @@ if [[ -z "${DATABASE_URL:-}" && -f "${ENV_FILE}" ]]; then
   DATABASE_URL="$(grep -E '^DATABASE_URL=' "${ENV_FILE}" | head -n 1 | cut -d '=' -f 2- | sed -e 's/^"//' -e 's/"$//' -e "s/^'//" -e "s/'$//")"
 fi
 
+sanitize_pg_uri() {
+  local raw="$1"
+  if [[ "$raw" != *\?* ]]; then
+    printf '%s' "$raw"
+    return
+  fi
+  local base="${raw%%\?*}"
+  local query="${raw#*\?}"
+  local fragment=""
+  if [[ "$query" == *#* ]]; then
+    fragment="#${query#*#}"
+    query="${query%%#*}"
+  fi
+  local IFS='&'
+  local kept=()
+  local param key
+  for param in $query; do
+    [[ -z "$param" ]] && continue
+    key="${param%%=*}"
+    case "$key" in
+      schema|pgbouncer|connection_limit|pool_timeout|statement_cache_size)
+        continue
+        ;;
+      *)
+        kept+=("$param")
+        ;;
+    esac
+  done
+  if [[ ${#kept[@]} -eq 0 ]]; then
+    printf '%s%s' "$base" "$fragment"
+  else
+    local joined
+    joined="$(IFS='&'; printf '%s' "${kept[*]}")"
+    printf '%s?%s%s' "$base" "$joined" "$fragment"
+  fi
+}
+
 if [[ "${MODE}" == "test-db" ]]; then
   if [[ -z "${TEST_DATABASE_URL:-}" ]]; then
     echo "ERROR: Export TEST_DATABASE_URL pointing to scratch database '${TEST_DB_NAME}' before running --test-db." >&2
     exit 1
   fi
+  TEST_PG_CONN_URL="$(sanitize_pg_uri "${TEST_DATABASE_URL}")"
   echo "==> Restoring into scratch database '${TEST_DB_NAME}' (non-destructive verification drill)"
-  pg_restore --clean --if-exists --no-owner --no-privileges --dbname="${TEST_DATABASE_URL}" "${DUMP_FILE}"
+  pg_restore --clean --if-exists --no-owner --no-privileges --dbname="${TEST_PG_CONN_URL}" "${DUMP_FILE}"
   echo "==> Verification drill succeeded on '${TEST_DB_NAME}'!"
   exit 0
 fi
@@ -82,6 +120,8 @@ if [[ -z "${DATABASE_URL:-}" ]]; then
   echo "ERROR: DATABASE_URL is not set." >&2
   exit 1
 fi
+
+PG_CONN_URL="$(sanitize_pg_uri "${DATABASE_URL}")"
 
 echo "=================================================================="
 echo " WARNING: You are about to RESTORE into the PRODUCTION database!"
@@ -105,7 +145,7 @@ pg_restore \
   --if-exists \
   --no-owner \
   --no-privileges \
-  --dbname="${DATABASE_URL}" \
+  --dbname="${PG_CONN_URL}" \
   "${DUMP_FILE}"
 
 echo "==> Restore completed successfully! Verify health at http://127.0.0.1:3000/api/health"
