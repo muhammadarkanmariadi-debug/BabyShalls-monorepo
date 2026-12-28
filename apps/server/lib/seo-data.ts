@@ -115,6 +115,7 @@ export const getServerStorefrontProducts = cache(async (limit = 100): Promise<Pr
 
   try {
     const rows = await prisma.product.findMany({
+      where: { deletedAt: null },
       orderBy: { createdAt: 'desc' },
       take: limit,
       include: {
@@ -140,6 +141,7 @@ export const getServerProductBySlugOrId = cache(async (slugOrId: string): Promis
   try {
     const row = await prisma.product.findFirst({
       where: {
+        deletedAt: null,
         OR: [{ slug: trimmed }, { id: trimmed }],
       },
       include: {
@@ -183,7 +185,7 @@ export const getServerPublicEvents = cache(async (): Promise<PublicEventDto[]> =
 
   try {
     const rows = await prisma.event.findMany({
-      where: { isActive: true, isDraft: false },
+      where: { isActive: true, isDraft: false, deletedAt: null },
       orderBy: { eventDate: 'asc' },
     });
     const mapped = rows.map(toPublicEventDto);
@@ -207,6 +209,7 @@ export const getServerPublicEventByIdOrSlug = cache(
       const row = await prisma.event.findFirst({
         where: {
           isActive: true,
+          deletedAt: null,
           OR: [
             { id: trimmed },
             { slug: { equals: trimmed, mode: 'insensitive' } },

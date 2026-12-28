@@ -54,6 +54,7 @@ couponsRouter.get('/active', async (c) => {
     const coupons = await prisma.coupon.findMany({
       where: {
         isActive: true,
+        deletedAt: null,
         OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
       },
       orderBy: { createdAt: 'asc' },
@@ -93,7 +94,7 @@ couponsRouter.post('/validate', async (c) => {
     const { subtotal, shippingCost, items } = parsed.data;
 
     const coupon = await prisma.coupon.findUnique({ where: { code: normalizedCode } });
-    if (!coupon || !coupon.isActive) {
+    if (!coupon || !coupon.isActive || coupon.deletedAt) {
       return c.json(
         { success: false, error: 'Coupon code was not found or is currently inactive.', code: 'NOT_FOUND' },
         404
@@ -118,6 +119,7 @@ couponsRouter.post('/validate', async (c) => {
       const requestedIds = Array.from(new Set(items.map((i) => i.productId)));
       const dbProducts = await prisma.product.findMany({
         where: {
+          deletedAt: null,
           OR: [{ id: { in: requestedIds } }, { slug: { in: requestedIds } }],
         },
         select: { id: true, slug: true, price: true, originalPrice: true },

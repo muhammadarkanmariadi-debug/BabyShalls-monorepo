@@ -109,6 +109,7 @@ export const UserScalarFieldEnum = {
   emailOptIn: 'emailOptIn',
   role: 'role',
   notificationsReadBefore: 'notificationsReadBefore',
+  deletedAt: 'deletedAt',
   createdAt: 'createdAt'
 } as const
 
@@ -160,6 +161,7 @@ export const NotificationBroadcastScalarFieldEnum = {
   expiresAt: 'expiresAt',
   referenceId: 'referenceId',
   createdById: 'createdById',
+  deletedAt: 'deletedAt',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -220,6 +222,7 @@ export const CategoryScalarFieldEnum = {
   description: 'description',
   badge: 'badge',
   sortOrder: 'sortOrder',
+  deletedAt: 'deletedAt',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -235,6 +238,7 @@ export const SubCategoryScalarFieldEnum = {
   description: 'description',
   badge: 'badge',
   sortOrder: 'sortOrder',
+  deletedAt: 'deletedAt',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -271,6 +275,7 @@ export const ProductScalarFieldEnum = {
   features: 'features',
   categoryId: 'categoryId',
   subCategoryId: 'subCategoryId',
+  deletedAt: 'deletedAt',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -322,6 +327,7 @@ export const CouponScalarFieldEnum = {
   usedCount: 'usedCount',
   expiresAt: 'expiresAt',
   isActive: 'isActive',
+  deletedAt: 'deletedAt',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -443,6 +449,7 @@ export const EventScalarFieldEnum = {
   agenda: 'agenda',
   isDraft: 'isDraft',
   isActive: 'isActive',
+  deletedAt: 'deletedAt',
   createdAt: 'createdAt'
 } as const
 
@@ -482,6 +489,7 @@ export const BookRequestScalarFieldEnum = {
   whatsappNumber: 'whatsappNumber',
   status: 'status',
   adminNotes: 'adminNotes',
+  deletedAt: 'deletedAt',
   createdAt: 'createdAt'
 } as const
 
@@ -566,6 +574,7 @@ export const ShortLinkScalarFieldEnum = {
   title: 'title',
   clicks: 'clicks',
   isActive: 'isActive',
+  deletedAt: 'deletedAt',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const

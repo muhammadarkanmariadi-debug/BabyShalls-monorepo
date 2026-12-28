@@ -42,6 +42,7 @@ export type SubCategoryMinAggregateOutputType = {
   description: string | null
   badge: string | null
   sortOrder: number | null
+  deletedAt: Date | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -54,6 +55,7 @@ export type SubCategoryMaxAggregateOutputType = {
   description: string | null
   badge: string | null
   sortOrder: number | null
+  deletedAt: Date | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -66,6 +68,7 @@ export type SubCategoryCountAggregateOutputType = {
   description: number
   badge: number
   sortOrder: number
+  deletedAt: number
   createdAt: number
   updatedAt: number
   _all: number
@@ -88,6 +91,7 @@ export type SubCategoryMinAggregateInputType = {
   description?: true
   badge?: true
   sortOrder?: true
+  deletedAt?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -100,6 +104,7 @@ export type SubCategoryMaxAggregateInputType = {
   description?: true
   badge?: true
   sortOrder?: true
+  deletedAt?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -112,6 +117,7 @@ export type SubCategoryCountAggregateInputType = {
   description?: true
   badge?: true
   sortOrder?: true
+  deletedAt?: true
   createdAt?: true
   updatedAt?: true
   _all?: true
@@ -211,6 +217,7 @@ export type SubCategoryGroupByOutputType = {
   description: string | null
   badge: string | null
   sortOrder: number
+  deletedAt: Date | null
   createdAt: Date
   updatedAt: Date
   _count: SubCategoryCountAggregateOutputType | null
@@ -246,6 +253,7 @@ export type SubCategoryWhereInput = {
   description?: Prisma.StringNullableFilter<"SubCategory"> | string | null
   badge?: Prisma.StringNullableFilter<"SubCategory"> | string | null
   sortOrder?: Prisma.IntFilter<"SubCategory"> | number
+  deletedAt?: Prisma.DateTimeNullableFilter<"SubCategory"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"SubCategory"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"SubCategory"> | Date | string
   category?: Prisma.XOR<Prisma.CategoryScalarRelationFilter, Prisma.CategoryWhereInput>
@@ -260,6 +268,7 @@ export type SubCategoryOrderByWithRelationInput = {
   description?: Prisma.SortOrderInput | Prisma.SortOrder
   badge?: Prisma.SortOrderInput | Prisma.SortOrder
   sortOrder?: Prisma.SortOrder
+  deletedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   category?: Prisma.CategoryOrderByWithRelationInput
@@ -278,6 +287,7 @@ export type SubCategoryWhereUniqueInput = Prisma.AtLeast<{
   description?: Prisma.StringNullableFilter<"SubCategory"> | string | null
   badge?: Prisma.StringNullableFilter<"SubCategory"> | string | null
   sortOrder?: Prisma.IntFilter<"SubCategory"> | number
+  deletedAt?: Prisma.DateTimeNullableFilter<"SubCategory"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"SubCategory"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"SubCategory"> | Date | string
   category?: Prisma.XOR<Prisma.CategoryScalarRelationFilter, Prisma.CategoryWhereInput>
@@ -292,6 +302,7 @@ export type SubCategoryOrderByWithAggregationInput = {
   description?: Prisma.SortOrderInput | Prisma.SortOrder
   badge?: Prisma.SortOrderInput | Prisma.SortOrder
   sortOrder?: Prisma.SortOrder
+  deletedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.SubCategoryCountOrderByAggregateInput
@@ -312,6 +323,7 @@ export type SubCategoryScalarWhereWithAggregatesInput = {
   description?: Prisma.StringNullableWithAggregatesFilter<"SubCategory"> | string | null
   badge?: Prisma.StringNullableWithAggregatesFilter<"SubCategory"> | string | null
   sortOrder?: Prisma.IntWithAggregatesFilter<"SubCategory"> | number
+  deletedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"SubCategory"> | Date | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"SubCategory"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"SubCategory"> | Date | string
 }
@@ -323,6 +335,7 @@ export type SubCategoryCreateInput = {
   description?: string | null
   badge?: string | null
   sortOrder?: number
+  deletedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   category: Prisma.CategoryCreateNestedOneWithoutSubCategoriesInput
@@ -337,6 +350,7 @@ export type SubCategoryUncheckedCreateInput = {
   description?: string | null
   badge?: string | null
   sortOrder?: number
+  deletedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   products?: Prisma.ProductUncheckedCreateNestedManyWithoutSubCategoryRelInput
@@ -349,6 +363,7 @@ export type SubCategoryUpdateInput = {
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   badge?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sortOrder?: Prisma.IntFieldUpdateOperationsInput | number
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   category?: Prisma.CategoryUpdateOneRequiredWithoutSubCategoriesNestedInput
@@ -363,6 +378,7 @@ export type SubCategoryUncheckedUpdateInput = {
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   badge?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sortOrder?: Prisma.IntFieldUpdateOperationsInput | number
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   products?: Prisma.ProductUncheckedUpdateManyWithoutSubCategoryRelNestedInput
@@ -376,6 +392,7 @@ export type SubCategoryCreateManyInput = {
   description?: string | null
   badge?: string | null
   sortOrder?: number
+  deletedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -387,6 +404,7 @@ export type SubCategoryUpdateManyMutationInput = {
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   badge?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sortOrder?: Prisma.IntFieldUpdateOperationsInput | number
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -399,6 +417,7 @@ export type SubCategoryUncheckedUpdateManyInput = {
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   badge?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sortOrder?: Prisma.IntFieldUpdateOperationsInput | number
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -426,6 +445,7 @@ export type SubCategoryCountOrderByAggregateInput = {
   description?: Prisma.SortOrder
   badge?: Prisma.SortOrder
   sortOrder?: Prisma.SortOrder
+  deletedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -442,6 +462,7 @@ export type SubCategoryMaxOrderByAggregateInput = {
   description?: Prisma.SortOrder
   badge?: Prisma.SortOrder
   sortOrder?: Prisma.SortOrder
+  deletedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -454,6 +475,7 @@ export type SubCategoryMinOrderByAggregateInput = {
   description?: Prisma.SortOrder
   badge?: Prisma.SortOrder
   sortOrder?: Prisma.SortOrder
+  deletedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -532,6 +554,7 @@ export type SubCategoryCreateWithoutCategoryInput = {
   description?: string | null
   badge?: string | null
   sortOrder?: number
+  deletedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   products?: Prisma.ProductCreateNestedManyWithoutSubCategoryRelInput
@@ -544,6 +567,7 @@ export type SubCategoryUncheckedCreateWithoutCategoryInput = {
   description?: string | null
   badge?: string | null
   sortOrder?: number
+  deletedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   products?: Prisma.ProductUncheckedCreateNestedManyWithoutSubCategoryRelInput
@@ -586,6 +610,7 @@ export type SubCategoryScalarWhereInput = {
   description?: Prisma.StringNullableFilter<"SubCategory"> | string | null
   badge?: Prisma.StringNullableFilter<"SubCategory"> | string | null
   sortOrder?: Prisma.IntFilter<"SubCategory"> | number
+  deletedAt?: Prisma.DateTimeNullableFilter<"SubCategory"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"SubCategory"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"SubCategory"> | Date | string
 }
@@ -597,6 +622,7 @@ export type SubCategoryCreateWithoutProductsInput = {
   description?: string | null
   badge?: string | null
   sortOrder?: number
+  deletedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   category: Prisma.CategoryCreateNestedOneWithoutSubCategoriesInput
@@ -610,6 +636,7 @@ export type SubCategoryUncheckedCreateWithoutProductsInput = {
   description?: string | null
   badge?: string | null
   sortOrder?: number
+  deletedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -637,6 +664,7 @@ export type SubCategoryUpdateWithoutProductsInput = {
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   badge?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sortOrder?: Prisma.IntFieldUpdateOperationsInput | number
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   category?: Prisma.CategoryUpdateOneRequiredWithoutSubCategoriesNestedInput
@@ -650,6 +678,7 @@ export type SubCategoryUncheckedUpdateWithoutProductsInput = {
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   badge?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sortOrder?: Prisma.IntFieldUpdateOperationsInput | number
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -661,6 +690,7 @@ export type SubCategoryCreateManyCategoryInput = {
   description?: string | null
   badge?: string | null
   sortOrder?: number
+  deletedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -672,6 +702,7 @@ export type SubCategoryUpdateWithoutCategoryInput = {
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   badge?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sortOrder?: Prisma.IntFieldUpdateOperationsInput | number
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   products?: Prisma.ProductUpdateManyWithoutSubCategoryRelNestedInput
@@ -684,6 +715,7 @@ export type SubCategoryUncheckedUpdateWithoutCategoryInput = {
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   badge?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sortOrder?: Prisma.IntFieldUpdateOperationsInput | number
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   products?: Prisma.ProductUncheckedUpdateManyWithoutSubCategoryRelNestedInput
@@ -696,6 +728,7 @@ export type SubCategoryUncheckedUpdateManyWithoutCategoryInput = {
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   badge?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sortOrder?: Prisma.IntFieldUpdateOperationsInput | number
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -739,6 +772,7 @@ export type SubCategorySelect<ExtArgs extends runtime.Types.Extensions.InternalA
   description?: boolean
   badge?: boolean
   sortOrder?: boolean
+  deletedAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   category?: boolean | Prisma.CategoryDefaultArgs<ExtArgs>
@@ -754,6 +788,7 @@ export type SubCategorySelectCreateManyAndReturn<ExtArgs extends runtime.Types.E
   description?: boolean
   badge?: boolean
   sortOrder?: boolean
+  deletedAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   category?: boolean | Prisma.CategoryDefaultArgs<ExtArgs>
@@ -767,6 +802,7 @@ export type SubCategorySelectUpdateManyAndReturn<ExtArgs extends runtime.Types.E
   description?: boolean
   badge?: boolean
   sortOrder?: boolean
+  deletedAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   category?: boolean | Prisma.CategoryDefaultArgs<ExtArgs>
@@ -780,11 +816,12 @@ export type SubCategorySelectScalar = {
   description?: boolean
   badge?: boolean
   sortOrder?: boolean
+  deletedAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type SubCategoryOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "categoryId" | "name" | "slug" | "description" | "badge" | "sortOrder" | "createdAt" | "updatedAt", ExtArgs["result"]["subCategory"]>
+export type SubCategoryOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "categoryId" | "name" | "slug" | "description" | "badge" | "sortOrder" | "deletedAt" | "createdAt" | "updatedAt", ExtArgs["result"]["subCategory"]>
 export type SubCategoryInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   category?: boolean | Prisma.CategoryDefaultArgs<ExtArgs>
   products?: boolean | Prisma.SubCategory$productsArgs<ExtArgs>
@@ -811,6 +848,7 @@ export type $SubCategoryPayload<ExtArgs extends runtime.Types.Extensions.Interna
     description: string | null
     badge: string | null
     sortOrder: number
+    deletedAt: Date | null
     createdAt: Date
     updatedAt: Date
   }, ExtArgs["result"]["subCategory"]>
@@ -1245,6 +1283,7 @@ export interface SubCategoryFieldRefs {
   readonly description: Prisma.FieldRef<"SubCategory", 'String'>
   readonly badge: Prisma.FieldRef<"SubCategory", 'String'>
   readonly sortOrder: Prisma.FieldRef<"SubCategory", 'Int'>
+  readonly deletedAt: Prisma.FieldRef<"SubCategory", 'DateTime'>
   readonly createdAt: Prisma.FieldRef<"SubCategory", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"SubCategory", 'DateTime'>
 }

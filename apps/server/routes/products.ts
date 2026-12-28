@@ -74,7 +74,7 @@ productsRouter.get('/', async (c) => {
       return c.json({ success: true, ...emptyPayload }, 200, EDGE_CACHE_HEADERS);
     }
 
-    const where: Prisma.ProductWhereInput = {};
+    const where: Prisma.ProductWhereInput = { deletedAt: null };
     if (category && category !== 'ALL') {
       where.category = { equals: category, mode: 'insensitive' };
     }
@@ -145,6 +145,7 @@ productsRouter.get('/categories', async (c) => {
     }
 
     const rows = await prisma.product.findMany({
+      where: { deletedAt: null },
       select: { category: true, subCategory: true },
     });
 
@@ -184,7 +185,7 @@ productsRouter.get('/:slug', async (c) => {
     }
 
     const product = await prisma.product.findFirst({
-      where: { OR: [{ slug }, { id: slug }] },
+      where: { deletedAt: null, OR: [{ slug }, { id: slug }] },
       include: {
         galleryImages: { orderBy: { sortOrder: 'asc' } },
       },

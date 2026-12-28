@@ -7,9 +7,12 @@ import { useRouter } from 'next/navigation';
 import { AlertCircle, ArrowLeft, Eye, EyeOff, KeyRound, ShieldCheck } from 'lucide-react';
 import { ADMIN_TOKEN_STORAGE_KEY, extractApiError } from '@/lib/axios';
 import { useAdminLogin, useAdminVerifyOtp, useResendOtp } from '@/hooks/useAuth';
+import { useAdminI18n } from '@/features/admin/i18n/AdminPreferencesContext';
+import { AdminPreferencesControls } from '@/components/admin/ui/AdminPreferencesControls';
 
 export default function AdminLoginPage() {
   const router = useRouter();
+  const { t } = useAdminI18n();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -54,39 +57,40 @@ export default function AdminLoginPage() {
 
       if ('requiresOtp' in payload && payload.requiresOtp) {
         setRequiresOtp(true);
-        setInfoMessage(`A 6-digit verification code has been sent to ${payload.email}.`);
+        setInfoMessage(t('login.otpSent', { email: payload.email }));
         return;
       }
 
       router.push('/admin');
     } catch (apiErr: unknown) {
-      setErrorMessage(extractApiError(apiErr, 'Invalid administrator email or password.'));
+      setErrorMessage(extractApiError(apiErr, t('login.invalidError')));
     }
   };
 
   return (
     <div className="min-h-screen bg-white flex flex-col justify-between font-sans text-[#4A2A1C]">
-      {/* Top Bar */}
-      <div className="px-6 py-5 flex items-center justify-between">
+      <div className="px-6 py-5 flex flex-wrap items-center justify-between gap-3">
         <Link
           href="/"
           className="inline-flex items-center gap-2 text-xs font-semibold text-[#7A5644] hover:text-[#B05A26] transition-colors"
         >
           <ArrowLeft size={15} />
-          <span>Back to Storefront</span>
+          <span>{t('login.backStorefront')}</span>
         </Link>
 
-        <Link
-          href="/login"
-          className="text-xs font-medium text-[#7A5644] hover:text-[#B05A26] transition-colors"
-        >
-          Customer Sign In &rarr;
-        </Link>
+        <div className="flex items-center gap-3">
+          <AdminPreferencesControls />
+          <Link
+            href="/login"
+            className="text-xs font-medium text-[#7A5644] hover:text-[#B05A26] transition-colors"
+          >
+            {t('login.customerSignIn')} &rarr;
+          </Link>
+        </div>
       </div>
 
-      {/* Centered Admin Portal Card */}
       <main className="flex-1 flex items-center justify-center p-4">
-        <div className="w-full max-w-[440px] bg-white border border-[#E6D2C0] border-t-4 border-t-[#B05A26] rounded-md p-8 sm:p-10 shadow-sm flex flex-col gap-4">
+        <div className="w-full max-w-[440px] bg-white border border-[#E6D2C0] rounded-lg p-8 sm:p-10 shadow-sm flex flex-col gap-4">
           <div className="flex items-center justify-between">
             <div className="relative w-28 h-10">
               <Image
@@ -98,18 +102,18 @@ export default function AdminLoginPage() {
                 className="object-contain object-left"
               />
             </div>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FBE6D8] border border-[#E6D2C0] text-[11px] font-bold text-[#8E431A]">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FBE6D8] border border-[#E6D2C0] text-[0.6875rem] font-bold text-[#8E431A]">
               <ShieldCheck size={13} />
-              <span>Admin Portal</span>
+              <span>{t('login.badge')}</span>
             </span>
           </div>
 
           <div className="pt-1">
-            <h1 className="font-heading text-2xl sm:text-[28px] font-bold text-[#4A2A1C] leading-tight">
-              {requiresOtp ? 'Admin OTP Verification' : 'Staff Administration Sign In'}
+            <h1 className="font-heading text-2xl sm:text-[1.75rem] font-bold text-[#4A2A1C] leading-tight">
+              {requiresOtp ? t('login.otpTitle') : t('login.title')}
             </h1>
             <p className="text-xs text-[#7A5644] mt-1 leading-relaxed">
-              Sign in with your BabyShalls Malang staff credentials to manage orders, inventory, and workshops.
+              {t('login.subtitle')}
             </p>
           </div>
 
@@ -131,7 +135,7 @@ export default function AdminLoginPage() {
               <>
                 <div className="flex flex-col gap-1.5">
                   <label htmlFor="admin-email" className="text-xs font-semibold text-[#4A2A1C]">
-                    Staff Email
+                    {t('login.emailLabel')}
                   </label>
                   <input
                     id="admin-email"
@@ -147,7 +151,7 @@ export default function AdminLoginPage() {
 
                 <div className="flex flex-col gap-1.5">
                   <label htmlFor="admin-password" className="text-xs font-semibold text-[#4A2A1C]">
-                    Password
+                    {t('login.passwordLabel')}
                   </label>
                   <div className="relative flex items-center">
                     <input
@@ -155,7 +159,7 @@ export default function AdminLoginPage() {
                       type={showPassword ? 'text' : 'password'}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Enter staff password"
+                      placeholder={t('login.passwordPlaceholder')}
                       autoComplete="current-password"
                       required
                       className="w-full h-10 px-3.5 pr-10 bg-white border border-[#E6D2C0] rounded-md text-sm text-[#4A2A1C] placeholder-[#C9B3A5] focus:outline-none focus:border-[#B05A26] transition-colors"
@@ -164,7 +168,7 @@ export default function AdminLoginPage() {
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
                       className="absolute right-3 text-[#7A5644] hover:text-[#4A2A1C] p-1 cursor-pointer"
-                      aria-label="Toggle password visibility"
+                      aria-label={t('login.togglePassword')}
                     >
                       {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                     </button>
@@ -175,7 +179,7 @@ export default function AdminLoginPage() {
               <div className="flex flex-col gap-2">
                 <label className="text-xs font-semibold text-[#4A2A1C] flex items-center gap-1.5">
                   <KeyRound size={14} className="text-[#B05A26]" />
-                  <span>6-Digit OTP Code ({email})</span>
+                  <span>{t('login.otpLabel', { email })}</span>
                 </label>
                 <input
                   type="text"
@@ -193,7 +197,7 @@ export default function AdminLoginPage() {
                     onClick={() => resendOtpMutation.mutate({ email: email.trim() })}
                     className="text-[#B05A26] hover:underline cursor-pointer font-medium"
                   >
-                    Resend OTP
+                    {t('login.resendOtp')}
                   </button>
                   <button
                     type="button"
@@ -203,7 +207,7 @@ export default function AdminLoginPage() {
                     }}
                     className="text-[#7A5644] hover:underline cursor-pointer"
                   >
-                    Switch account
+                    {t('login.switchAccount')}
                   </button>
                 </div>
               </div>
@@ -217,15 +221,15 @@ export default function AdminLoginPage() {
               {isSubmitting ? (
                 <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
               ) : (
-                <span>{requiresOtp ? 'Verify & Open Dashboard' : 'Sign In to Admin Portal'}</span>
+                <span>{requiresOtp ? t('login.verifySubmit') : t('login.submit')}</span>
               )}
             </button>
           </form>
 
-          <p className="text-[11px] text-[#7A5644] text-center pt-2 border-t border-[#F2E4D6]">
-            Restricted to authorized BabyShalls Admin accounts. Looking for your customer orders?{' '}
+          <p className="text-xs text-[#7A5644] text-center pt-2 border-t border-[#F2E4D6]">
+            {t('login.footerNotice')}{' '}
             <Link href="/login" className="text-[#B05A26] font-semibold hover:underline">
-              Sign in here
+              {t('login.signInHere')}
             </Link>
             .
           </p>

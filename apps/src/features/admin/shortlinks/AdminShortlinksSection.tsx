@@ -13,11 +13,13 @@ import { DataTableToolbar } from '@/components/admin/DataTableToolbar';
 import { AdminConfirmDialog } from '@/components/admin/ui/AdminConfirmDialog';
 import { AdminPagination, usePaginatedList } from '@/components/admin/ui/AdminPagination';
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary';
+import { useAdminI18n } from '@/features/admin/i18n/AdminPreferencesContext';
 import { ShortlinkGeneratorCard } from './ShortlinkGeneratorCard';
 import { ShortlinkEditModal, ShortlinkQrModal } from './ShortlinkModals';
 import { ShortlinksTable } from './ShortlinksTable';
 
 export function AdminShortlinksSection({ enabled }: { enabled: boolean }) {
+  const { t } = useAdminI18n();
   const { data: links = [], isLoading, isError, error, refetch } = useAdminShortlinks(enabled);
   const updateMutation = useUpdateShortlink();
   const deleteMutation = useDeleteShortlink();
@@ -69,9 +71,9 @@ export function AdminShortlinksSection({ enabled }: { enabled: boolean }) {
   const handleCopy = async (code: string) => {
     try {
       await navigator.clipboard.writeText(`${origin}/babyshalls/${code}`);
-      toast.success('Shortlink copied to clipboard!');
+      toast.success(t('common.copied'));
     } catch {
-      toast.error('Failed to copy shortlink.');
+      toast.error(t('common.somethingWrong'));
     }
   };
 
@@ -93,7 +95,7 @@ export function AdminShortlinksSection({ enabled }: { enabled: boolean }) {
       <div className="bg-white border border-[#F2E4D6] rounded-md p-5 sm:p-6 space-y-4 shadow-xs">
         <div className="flex items-center justify-between">
           <h3 className="font-heading text-base font-bold text-[#4A2A1C]">
-            Active Shortlinks List ({filtered.length}/{links.length})
+            {t('title.shortlinks')} ({filtered.length}/{links.length})
           </h3>
         </div>
 
@@ -174,18 +176,18 @@ export function AdminShortlinksSection({ enabled }: { enabled: boolean }) {
       <AdminConfirmDialog
         isOpen={Boolean(deletingLink)}
         onClose={() => setDeletingLink(null)}
-        title={`Delete shortlink /babyshalls/${deletingLink?.code || ''}?`}
-        description="Existing printed QR codes or shared links pointing to this slug will stop redirecting."
-        confirmLabel="Delete Shortlink"
+        title={t('shortlinks.archiveTitle')}
+        description={t('shortlinks.archiveDesc', { code: deletingLink?.code || '' })}
+        confirmLabel={t('common.archive')}
         isLoading={deleteMutation.isPending}
         onConfirm={() => {
           if (!deletingLink) return;
           deleteMutation.mutate(deletingLink.id, {
             onSuccess: () => {
-              toast.success('Shortlink deleted.');
+              toast.success(t('shortlinks.toast.archived'));
               setDeletingLink(null);
             },
-            onError: (err) => toast.error(extractApiError(err, 'Failed to delete shortlink.')),
+            onError: (err) => toast.error(extractApiError(err, t('shortlinks.toast.archiveFailed'))),
           });
         }}
       />

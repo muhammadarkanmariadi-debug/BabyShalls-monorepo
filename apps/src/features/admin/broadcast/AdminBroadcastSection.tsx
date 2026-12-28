@@ -15,6 +15,7 @@ import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary';
 import { DataTableToolbar } from '@/components/admin/DataTableToolbar';
 import { AdminConfirmDialog } from '@/components/admin/ui/AdminConfirmDialog';
 import { AdminPagination, usePaginatedList } from '@/components/admin/ui/AdminPagination';
+import { useAdminI18n } from '@/features/admin/i18n/AdminPreferencesContext';
 import { BroadcastComposerModal } from './BroadcastComposerModal';
 
 const AUDIENCE_SHORT: Record<string, string> = {
@@ -24,6 +25,7 @@ const AUDIENCE_SHORT: Record<string, string> = {
 };
 
 export function AdminBroadcastSection({ enabled }: { enabled: boolean }) {
+  const { t, dateLocale } = useAdminI18n();
   const [modalOpen, setModalOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
@@ -63,19 +65,19 @@ export function AdminBroadcastSection({ enabled }: { enabled: boolean }) {
   const handleArchive = async (item: AdminBroadcastItem) => {
     try {
       await archiveMutation.mutateAsync(item.id);
-      toast.success(`"${item.title}" archived.`);
+      toast.success(t('broadcast.toast.archived'));
     } catch (err) {
-      toast.error(extractApiError(err, 'Failed to archive broadcast.'));
+      toast.error(extractApiError(err, t('broadcast.toast.archiveFailed')));
     }
   };
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
     try {
       await deleteMutation.mutateAsync(deleteTarget.id);
-      toast.success('Broadcast notification deleted.');
+      toast.success(t('broadcast.toast.archived'));
       setDeleteTarget(null);
     } catch (err) {
-      toast.error(extractApiError(err, 'Failed to delete broadcast.'));
+      toast.error(extractApiError(err, t('broadcast.toast.archiveFailed')));
     }
   };
 
@@ -83,11 +85,10 @@ export function AdminBroadcastSection({ enabled }: { enabled: boolean }) {
     <div className="bg-white border border-[#F2E4D6] rounded-md p-5 sm:p-6 space-y-4 shadow-xs">
       <div>
         <h2 className="font-heading text-base font-bold text-[#4A2A1C]">
-          In-App Broadcast Notifications ({filtered.length}/{broadcasts.length})
+          {t('title.broadcast')} ({filtered.length}/{broadcasts.length})
         </h2>
         <p className="text-xs text-[#7A5644]">
-          Publish promo alerts, workshop announcements, and store updates directly to customer
-          notification centers.
+          {t('broadcast.subtitle')}
         </p>
       </div>
 
@@ -128,7 +129,7 @@ export function AdminBroadcastSection({ enabled }: { enabled: boolean }) {
             onClick={() => setModalOpen(true)}
             className="h-9 px-4 rounded-md bg-[#B05A26] hover:bg-[#8E431A] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
           >
-            <Plus className="w-4 h-4" /> Create Notification
+            <Plus className="w-4 h-4" /> {t('broadcast.new')}
           </button>
         }
       />
@@ -168,7 +169,7 @@ export function AdminBroadcastSection({ enabled }: { enabled: boolean }) {
                       <Clock className="w-3 h-3" />
                       <span>
                         {item.effectiveStatus === 'SCHEDULED' ? 'Scheduled: ' : 'Published: '}
-                        {new Date(item.publishedAt).toLocaleString('en-US')}
+                        {new Date(item.publishedAt).toLocaleString(dateLocale)}
                       </span>
                     </span>
                     <span className="inline-flex items-center gap-1">
@@ -222,7 +223,7 @@ export function AdminBroadcastSection({ enabled }: { enabled: boolean }) {
         <AdminPagination page={page} totalPages={totalPages} totalItems={totalItems} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={setPageSize} />
       </QueryStateBoundary>
       <BroadcastComposerModal isOpen={modalOpen} onClose={() => setModalOpen(false)} />
-      <AdminConfirmDialog isOpen={Boolean(deleteTarget)} onClose={() => setDeleteTarget(null)} onConfirm={() => void handleConfirmDelete()} title="Delete Broadcast Notification" description={`Delete "${deleteTarget?.title || ''}" permanently? Customers will no longer see this notification in their dashboard.`} confirmLabel="Delete Notification" isLoading={deleteMutation.isPending} />
+      <AdminConfirmDialog isOpen={Boolean(deleteTarget)} onClose={() => setDeleteTarget(null)} onConfirm={() => void handleConfirmDelete()} title={t('broadcast.archiveTitle')} description={t('broadcast.archiveDesc', { title: deleteTarget?.title || '' })} confirmLabel={t('common.archive')} isLoading={deleteMutation.isPending} />
     </div>
   );
 }

@@ -150,6 +150,13 @@ jobs:
           SMTP_FROM_EMAIL: ${{ vars.SMTP_FROM_EMAIL }}
           SMTP_USER: ${{ secrets.SMTP_USER }}
           SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          SELLER_NOTIFICATION_EMAIL: ${{ vars.SELLER_NOTIFICATION_EMAIL }}
+          SELLER_NOTIFICATION_WA: ${{ vars.SELLER_NOTIFICATION_WA }}
+          WHATSAPP_PROVIDER: ${{ vars.WHATSAPP_PROVIDER }}
+          WHATSAPP_API_TOKEN: ${{ secrets.WHATSAPP_API_TOKEN }}
+          WHATSAPP_PHONE_NUMBER_ID: ${{ vars.WHATSAPP_PHONE_NUMBER_ID }}
+          WHATSAPP_TEMPLATE_NAME: ${{ vars.WHATSAPP_TEMPLATE_NAME }}
+          WHATSAPP_WEBHOOK_URL: ${{ vars.WHATSAPP_WEBHOOK_URL }}
           GOOGLE_PLACES_API_KEY: ${{ secrets.GOOGLE_PLACES_API_KEY }}
           GOOGLE_PLACE_ID: ${{ vars.GOOGLE_PLACE_ID }}
           NEXT_PUBLIC_GOOGLE_API_KEY: ${{ vars.NEXT_PUBLIC_GOOGLE_API_KEY }}
@@ -198,6 +205,13 @@ jobs:
             SMTP_FROM_EMAIL
             SMTP_USER
             SMTP_PASS
+            SELLER_NOTIFICATION_EMAIL
+            SELLER_NOTIFICATION_WA
+            WHATSAPP_PROVIDER
+            WHATSAPP_API_TOKEN
+            WHATSAPP_PHONE_NUMBER_ID
+            WHATSAPP_TEMPLATE_NAME
+            WHATSAPP_WEBHOOK_URL
             GOOGLE_PLACES_API_KEY
             GOOGLE_PLACE_ID
             NEXT_PUBLIC_GOOGLE_API_KEY
@@ -258,6 +272,10 @@ jobs:
           timeout 120s npm run prisma:generate
 
           if [ "${RUN_DB_PUSH:-false}" = "true" ]; then
+            if [ -f scripts/backup-db.sh ] && command -v pg_dump >/dev/null 2>&1; then
+              echo "==> Creating pre-deploy PostgreSQL safety snapshot"
+              bash scripts/backup-db.sh --tag pre-deploy --skip-rclone || echo "::warning::Pre-deploy backup skipped/failed."
+            fi
             echo "==> Pushing Prisma schema to production database"
             timeout 120s npm run prisma:push
           fi

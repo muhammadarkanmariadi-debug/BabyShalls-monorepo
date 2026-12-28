@@ -4,7 +4,9 @@ import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { LogOut, PanelLeftClose, PanelLeftOpen, Store, X } from 'lucide-react';
+import { useAdminI18n } from '@/features/admin/i18n/AdminPreferencesContext';
 import type { AdminNavItem } from './AdminShell';
+import { AdminPreferencesControls } from './AdminPreferencesControls';
 
 interface AdminSidebarNavProps {
   navItems: AdminNavItem[];
@@ -27,6 +29,8 @@ export function AdminSidebarNav({
   isCollapsedDesktop,
   isMobile,
 }: AdminSidebarNavProps) {
+  const { t } = useAdminI18n();
+
   return (
     <div className="flex flex-col h-full bg-white border-r border-[#F2E4D6]">
       <div
@@ -53,8 +57,8 @@ export function AdminSidebarNav({
               <p className="font-heading text-sm font-bold text-[#4A2A1C] leading-tight truncate">
                 BabyShalls
               </p>
-              <p className="text-[11px] font-medium text-[#7A5644] truncate">
-                Admin Panel · Malang
+              <p className="text-[0.6875rem] font-medium text-[#7A5644] truncate">
+                {t('shell.sidebarBrandSub')}
               </p>
             </div>
           )}
@@ -65,7 +69,7 @@ export function AdminSidebarNav({
             type="button"
             onClick={onCloseMobile}
             className="lg:hidden p-1.5 rounded-md text-[#7A5644] hover:bg-[#FFF6EA] cursor-pointer"
-            aria-label="Close Menu"
+            aria-label={t('shell.closeMenu')}
           >
             <X className="w-4 h-4" />
           </button>
@@ -74,8 +78,12 @@ export function AdminSidebarNav({
             type="button"
             onClick={onToggleCollapse}
             aria-expanded={!isCollapsedDesktop}
-            aria-label={isCollapsedDesktop ? 'Expand sidebar' : 'Collapse sidebar'}
-            title={isCollapsedDesktop ? 'Expand sidebar (Ctrl+B)' : 'Collapse sidebar (Ctrl+B)'}
+            aria-label={isCollapsedDesktop ? t('shell.expandSidebar') : t('shell.collapseSidebar')}
+            title={
+              isCollapsedDesktop
+                ? `${t('shell.expandSidebar')} (Ctrl+B)`
+                : `${t('shell.collapseSidebar')} (Ctrl+B)`
+            }
             className="hidden lg:inline-flex p-1.5 rounded-md text-[#7A5644] hover:text-[#B05A26] hover:bg-[#FFFBF5] cursor-pointer shrink-0 transition-colors"
           >
             {isCollapsedDesktop ? (
@@ -104,7 +112,7 @@ export function AdminSidebarNav({
                 (isCollapsedDesktop ? (
                   <div className="border-t border-[#F2E4D6] my-2 mx-2" />
                 ) : (
-                  <div className="text-[10px] font-bold text-[#7A5644] tracking-[0.08em] uppercase pt-4 pb-1.5 px-3 truncate">
+                  <div className="text-[0.6875rem] font-bold text-[#7A5644] tracking-[0.06em] uppercase pt-4 pb-1.5 px-3 truncate">
                     {item.group}
                   </div>
                 ))}
@@ -118,7 +126,7 @@ export function AdminSidebarNav({
                 }}
                 className={`w-full flex items-center ${
                   isCollapsedDesktop ? 'justify-center px-2 py-2.5' : 'justify-between gap-2.5 px-3.5 py-2.5'
-                } rounded-md text-[13px] transition-colors cursor-pointer relative ${
+                } rounded-md text-[0.8125rem] transition-colors cursor-pointer relative ${
                   active
                     ? 'bg-[#FBE6D8] text-[#8E431A] border-l-2 border-[#B05A26] font-semibold'
                     : 'text-[#4A2A1C] hover:bg-[#FFFBF5] hover:text-[#B05A26] font-normal'
@@ -139,7 +147,7 @@ export function AdminSidebarNav({
                     />
                   ) : (
                     <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                      className={`px-2 py-0.5 rounded-full text-[0.6875rem] font-bold shrink-0 ${
                         active
                           ? 'bg-[#B05A26] text-white'
                           : 'bg-[#FFF6EA] text-[#7A5644] border border-[#E6D2C0]'
@@ -155,32 +163,36 @@ export function AdminSidebarNav({
       </nav>
 
       <div className="p-2.5 border-t border-[#F2E4D6] bg-white space-y-1.5">
+        {isMobile && (
+          <div className="px-1.5 pb-1.5 border-b border-[#F2E4D6]">
+            <AdminPreferencesControls compact />
+          </div>
+        )}
         <Link
           href="/"
           target="_blank"
-          title={isCollapsedDesktop ? 'View Public Store' : undefined}
-          aria-label="View Public Store"
+          title={isCollapsedDesktop ? t('shell.viewStore') : undefined}
+          aria-label={t('shell.viewStore')}
           className={`w-full flex items-center ${
             isCollapsedDesktop ? 'justify-center px-2 py-2' : 'gap-2.5 px-3.5 py-2'
-          } rounded-md text-[13px] font-medium text-[#4A2A1C] hover:bg-[#FFFBF5] hover:text-[#B05A26] transition-colors`}
+          } rounded-md text-[0.8125rem] font-medium text-[#4A2A1C] hover:bg-[#FFFBF5] hover:text-[#B05A26] transition-colors`}
         >
           <Store className="w-4 h-4 text-[#B05A26] shrink-0" />
-          {!isCollapsedDesktop && <span className="truncate">View Public Store</span>}
+          {!isCollapsedDesktop && <span className="truncate">{t('shell.viewStore')}</span>}
         </Link>
         <button
           type="button"
           onClick={onLogout}
-          title={isCollapsedDesktop ? 'Sign Out' : undefined}
-          aria-label="Sign Out"
+          title={isCollapsedDesktop ? t('shell.signOut') : undefined}
+          aria-label={t('shell.signOut')}
           className={`w-full flex items-center ${
             isCollapsedDesktop ? 'justify-center px-2 py-2' : 'gap-2.5 px-3.5 py-2'
-          } rounded-md text-[13px] font-medium text-[#C0392B] hover:bg-[#FDF0ED] transition-colors cursor-pointer`}
+          } rounded-md text-[0.8125rem] font-medium text-[#C0392B] hover:bg-[#FDF0ED] transition-colors cursor-pointer`}
         >
           <LogOut className="w-4 h-4 shrink-0" />
-          {!isCollapsedDesktop && <span className="truncate">Sign Out</span>}
+          {!isCollapsedDesktop && <span className="truncate">{t('shell.signOut')}</span>}
         </button>
       </div>
     </div>
   );
 }
-

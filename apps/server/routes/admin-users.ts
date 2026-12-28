@@ -12,7 +12,7 @@ adminUsersRouter.get('/', async (c) => {
     const q = c.req.query('q')?.trim();
     const roleParam = c.req.query('role')?.trim().toUpperCase();
 
-    const where: Prisma.UserWhereInput = {};
+    const where: Prisma.UserWhereInput = { deletedAt: null };
     if (roleParam === 'USER' || roleParam === 'ADMIN') {
       where.role = roleParam as Role;
     }
@@ -95,7 +95,7 @@ adminUsersRouter.patch('/:id/role', async (c) => {
     }
 
     if (existing.role === 'ADMIN' && nextRole === 'USER') {
-      const adminCount = await prisma.user.count({ where: { role: 'ADMIN' } });
+      const adminCount = await prisma.user.count({ where: { role: 'ADMIN', deletedAt: null } });
       if (adminCount <= 1) {
         return c.json(
           {

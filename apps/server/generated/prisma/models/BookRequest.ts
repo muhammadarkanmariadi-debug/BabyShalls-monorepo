@@ -36,6 +36,7 @@ export type BookRequestMinAggregateOutputType = {
   whatsappNumber: string | null
   status: string | null
   adminNotes: string | null
+  deletedAt: Date | null
   createdAt: Date | null
 }
 
@@ -51,6 +52,7 @@ export type BookRequestMaxAggregateOutputType = {
   whatsappNumber: string | null
   status: string | null
   adminNotes: string | null
+  deletedAt: Date | null
   createdAt: Date | null
 }
 
@@ -66,6 +68,7 @@ export type BookRequestCountAggregateOutputType = {
   whatsappNumber: number
   status: number
   adminNotes: number
+  deletedAt: number
   createdAt: number
   _all: number
 }
@@ -83,6 +86,7 @@ export type BookRequestMinAggregateInputType = {
   whatsappNumber?: true
   status?: true
   adminNotes?: true
+  deletedAt?: true
   createdAt?: true
 }
 
@@ -98,6 +102,7 @@ export type BookRequestMaxAggregateInputType = {
   whatsappNumber?: true
   status?: true
   adminNotes?: true
+  deletedAt?: true
   createdAt?: true
 }
 
@@ -113,6 +118,7 @@ export type BookRequestCountAggregateInputType = {
   whatsappNumber?: true
   status?: true
   adminNotes?: true
+  deletedAt?: true
   createdAt?: true
   _all?: true
 }
@@ -201,6 +207,7 @@ export type BookRequestGroupByOutputType = {
   whatsappNumber: string
   status: string
   adminNotes: string | null
+  deletedAt: Date | null
   createdAt: Date
   _count: BookRequestCountAggregateOutputType | null
   _min: BookRequestMinAggregateOutputType | null
@@ -237,6 +244,7 @@ export type BookRequestWhereInput = {
   whatsappNumber?: Prisma.StringFilter<"BookRequest"> | string
   status?: Prisma.StringFilter<"BookRequest"> | string
   adminNotes?: Prisma.StringNullableFilter<"BookRequest"> | string | null
+  deletedAt?: Prisma.DateTimeNullableFilter<"BookRequest"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"BookRequest"> | Date | string
   user?: Prisma.XOR<Prisma.UserNullableScalarRelationFilter, Prisma.UserWhereInput> | null
 }
@@ -253,6 +261,7 @@ export type BookRequestOrderByWithRelationInput = {
   whatsappNumber?: Prisma.SortOrder
   status?: Prisma.SortOrder
   adminNotes?: Prisma.SortOrderInput | Prisma.SortOrder
+  deletedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   user?: Prisma.UserOrderByWithRelationInput
 }
@@ -272,6 +281,7 @@ export type BookRequestWhereUniqueInput = Prisma.AtLeast<{
   whatsappNumber?: Prisma.StringFilter<"BookRequest"> | string
   status?: Prisma.StringFilter<"BookRequest"> | string
   adminNotes?: Prisma.StringNullableFilter<"BookRequest"> | string | null
+  deletedAt?: Prisma.DateTimeNullableFilter<"BookRequest"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"BookRequest"> | Date | string
   user?: Prisma.XOR<Prisma.UserNullableScalarRelationFilter, Prisma.UserWhereInput> | null
 }, "id">
@@ -288,6 +298,7 @@ export type BookRequestOrderByWithAggregationInput = {
   whatsappNumber?: Prisma.SortOrder
   status?: Prisma.SortOrder
   adminNotes?: Prisma.SortOrderInput | Prisma.SortOrder
+  deletedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   _count?: Prisma.BookRequestCountOrderByAggregateInput
   _max?: Prisma.BookRequestMaxOrderByAggregateInput
@@ -309,6 +320,7 @@ export type BookRequestScalarWhereWithAggregatesInput = {
   whatsappNumber?: Prisma.StringWithAggregatesFilter<"BookRequest"> | string
   status?: Prisma.StringWithAggregatesFilter<"BookRequest"> | string
   adminNotes?: Prisma.StringNullableWithAggregatesFilter<"BookRequest"> | string | null
+  deletedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"BookRequest"> | Date | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"BookRequest"> | Date | string
 }
 
@@ -323,6 +335,7 @@ export type BookRequestCreateInput = {
   whatsappNumber: string
   status?: string
   adminNotes?: string | null
+  deletedAt?: Date | string | null
   createdAt?: Date | string
   user?: Prisma.UserCreateNestedOneWithoutBookRequestsInput
 }
@@ -339,6 +352,7 @@ export type BookRequestUncheckedCreateInput = {
   whatsappNumber: string
   status?: string
   adminNotes?: string | null
+  deletedAt?: Date | string | null
   createdAt?: Date | string
 }
 
@@ -353,6 +367,7 @@ export type BookRequestUpdateInput = {
   whatsappNumber?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
   adminNotes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   user?: Prisma.UserUpdateOneWithoutBookRequestsNestedInput
 }
@@ -369,6 +384,7 @@ export type BookRequestUncheckedUpdateInput = {
   whatsappNumber?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
   adminNotes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -384,6 +400,7 @@ export type BookRequestCreateManyInput = {
   whatsappNumber: string
   status?: string
   adminNotes?: string | null
+  deletedAt?: Date | string | null
   createdAt?: Date | string
 }
 
@@ -398,6 +415,7 @@ export type BookRequestUpdateManyMutationInput = {
   whatsappNumber?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
   adminNotes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -413,6 +431,7 @@ export type BookRequestUncheckedUpdateManyInput = {
   whatsappNumber?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
   adminNotes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -438,6 +457,7 @@ export type BookRequestCountOrderByAggregateInput = {
   whatsappNumber?: Prisma.SortOrder
   status?: Prisma.SortOrder
   adminNotes?: Prisma.SortOrder
+  deletedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -453,6 +473,7 @@ export type BookRequestMaxOrderByAggregateInput = {
   whatsappNumber?: Prisma.SortOrder
   status?: Prisma.SortOrder
   adminNotes?: Prisma.SortOrder
+  deletedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -468,6 +489,7 @@ export type BookRequestMinOrderByAggregateInput = {
   whatsappNumber?: Prisma.SortOrder
   status?: Prisma.SortOrder
   adminNotes?: Prisma.SortOrder
+  deletedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -524,6 +546,7 @@ export type BookRequestCreateWithoutUserInput = {
   whatsappNumber: string
   status?: string
   adminNotes?: string | null
+  deletedAt?: Date | string | null
   createdAt?: Date | string
 }
 
@@ -538,6 +561,7 @@ export type BookRequestUncheckedCreateWithoutUserInput = {
   whatsappNumber: string
   status?: string
   adminNotes?: string | null
+  deletedAt?: Date | string | null
   createdAt?: Date | string
 }
 
@@ -582,6 +606,7 @@ export type BookRequestScalarWhereInput = {
   whatsappNumber?: Prisma.StringFilter<"BookRequest"> | string
   status?: Prisma.StringFilter<"BookRequest"> | string
   adminNotes?: Prisma.StringNullableFilter<"BookRequest"> | string | null
+  deletedAt?: Prisma.DateTimeNullableFilter<"BookRequest"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"BookRequest"> | Date | string
 }
 
@@ -596,6 +621,7 @@ export type BookRequestCreateManyUserInput = {
   whatsappNumber: string
   status?: string
   adminNotes?: string | null
+  deletedAt?: Date | string | null
   createdAt?: Date | string
 }
 
@@ -610,6 +636,7 @@ export type BookRequestUpdateWithoutUserInput = {
   whatsappNumber?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
   adminNotes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -624,6 +651,7 @@ export type BookRequestUncheckedUpdateWithoutUserInput = {
   whatsappNumber?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
   adminNotes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -638,6 +666,7 @@ export type BookRequestUncheckedUpdateManyWithoutUserInput = {
   whatsappNumber?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
   adminNotes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -655,6 +684,7 @@ export type BookRequestSelect<ExtArgs extends runtime.Types.Extensions.InternalA
   whatsappNumber?: boolean
   status?: boolean
   adminNotes?: boolean
+  deletedAt?: boolean
   createdAt?: boolean
   user?: boolean | Prisma.BookRequest$userArgs<ExtArgs>
 }, ExtArgs["result"]["bookRequest"]>
@@ -671,6 +701,7 @@ export type BookRequestSelectCreateManyAndReturn<ExtArgs extends runtime.Types.E
   whatsappNumber?: boolean
   status?: boolean
   adminNotes?: boolean
+  deletedAt?: boolean
   createdAt?: boolean
   user?: boolean | Prisma.BookRequest$userArgs<ExtArgs>
 }, ExtArgs["result"]["bookRequest"]>
@@ -687,6 +718,7 @@ export type BookRequestSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.E
   whatsappNumber?: boolean
   status?: boolean
   adminNotes?: boolean
+  deletedAt?: boolean
   createdAt?: boolean
   user?: boolean | Prisma.BookRequest$userArgs<ExtArgs>
 }, ExtArgs["result"]["bookRequest"]>
@@ -703,10 +735,11 @@ export type BookRequestSelectScalar = {
   whatsappNumber?: boolean
   status?: boolean
   adminNotes?: boolean
+  deletedAt?: boolean
   createdAt?: boolean
 }
 
-export type BookRequestOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "userId" | "customerName" | "email" | "title" | "authorPublisher" | "notes" | "referenceImageUrl" | "whatsappNumber" | "status" | "adminNotes" | "createdAt", ExtArgs["result"]["bookRequest"]>
+export type BookRequestOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "userId" | "customerName" | "email" | "title" | "authorPublisher" | "notes" | "referenceImageUrl" | "whatsappNumber" | "status" | "adminNotes" | "deletedAt" | "createdAt", ExtArgs["result"]["bookRequest"]>
 export type BookRequestInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   user?: boolean | Prisma.BookRequest$userArgs<ExtArgs>
 }
@@ -734,6 +767,7 @@ export type $BookRequestPayload<ExtArgs extends runtime.Types.Extensions.Interna
     whatsappNumber: string
     status: string
     adminNotes: string | null
+    deletedAt: Date | null
     createdAt: Date
   }, ExtArgs["result"]["bookRequest"]>
   composites: {}
@@ -1170,6 +1204,7 @@ export interface BookRequestFieldRefs {
   readonly whatsappNumber: Prisma.FieldRef<"BookRequest", 'String'>
   readonly status: Prisma.FieldRef<"BookRequest", 'String'>
   readonly adminNotes: Prisma.FieldRef<"BookRequest", 'String'>
+  readonly deletedAt: Prisma.FieldRef<"BookRequest", 'DateTime'>
   readonly createdAt: Prisma.FieldRef<"BookRequest", 'DateTime'>
 }
     

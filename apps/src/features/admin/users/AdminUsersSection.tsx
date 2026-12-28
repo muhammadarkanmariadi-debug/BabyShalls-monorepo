@@ -7,9 +7,11 @@ import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary';
 import { DataTableToolbar } from '@/components/admin/DataTableToolbar';
 import { AdminPagination, usePaginatedList } from '@/components/admin/ui/AdminPagination';
 import { CsvExportButton } from '@/components/admin/ui/CsvExportButton';
+import { useAdminI18n } from '@/features/admin/i18n/AdminPreferencesContext';
 import { UserRoleModal } from './UserRoleModal';
 
 export function AdminUsersSection({ enabled }: { enabled: boolean }) {
+  const { t } = useAdminI18n();
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('ALL');
   const [sortBy, setSortBy] = useState('newest');
@@ -61,10 +63,10 @@ export function AdminUsersSection({ enabled }: { enabled: boolean }) {
     <div className="bg-white border border-[#F2E4D6] rounded-md p-5 sm:p-6 space-y-4 shadow-xs">
       <div>
         <h2 className="font-heading text-base font-bold text-[#4A2A1C]">
-          Users &amp; Access Control ({filtered.length}/{users.length})
+          {t('title.users')} ({filtered.length}/{users.length})
         </h2>
         <p className="text-xs text-[#7A5644]">
-          Manage customer accounts and BabyShalls store administrator access rights.
+          {t('users.subtitle')}
         </p>
       </div>
 
@@ -156,7 +158,7 @@ export function AdminUsersSection({ enabled }: { enabled: boolean }) {
                             : 'bg-[#E4ECFB] text-[#3F5FA0] border border-[#92B2F3]'
                         }`}
                       >
-                        {u.role === 'ADMIN' ? 'Store Admin' : 'Customer'}
+                        {u.role === 'ADMIN' ? t('users.roleAdmin') : t('users.roleUser')}
                       </span>
                     </td>
                     <td className="py-3 px-3.5 text-right">

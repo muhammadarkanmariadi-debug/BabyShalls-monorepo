@@ -37,6 +37,7 @@ export type UserMinAggregateOutputType = {
   emailOptIn: boolean | null
   role: $Enums.Role | null
   notificationsReadBefore: Date | null
+  deletedAt: Date | null
   createdAt: Date | null
 }
 
@@ -53,6 +54,7 @@ export type UserMaxAggregateOutputType = {
   emailOptIn: boolean | null
   role: $Enums.Role | null
   notificationsReadBefore: Date | null
+  deletedAt: Date | null
   createdAt: Date | null
 }
 
@@ -69,6 +71,7 @@ export type UserCountAggregateOutputType = {
   emailOptIn: number
   role: number
   notificationsReadBefore: number
+  deletedAt: number
   createdAt: number
   _all: number
 }
@@ -87,6 +90,7 @@ export type UserMinAggregateInputType = {
   emailOptIn?: true
   role?: true
   notificationsReadBefore?: true
+  deletedAt?: true
   createdAt?: true
 }
 
@@ -103,6 +107,7 @@ export type UserMaxAggregateInputType = {
   emailOptIn?: true
   role?: true
   notificationsReadBefore?: true
+  deletedAt?: true
   createdAt?: true
 }
 
@@ -119,6 +124,7 @@ export type UserCountAggregateInputType = {
   emailOptIn?: true
   role?: true
   notificationsReadBefore?: true
+  deletedAt?: true
   createdAt?: true
   _all?: true
 }
@@ -208,6 +214,7 @@ export type UserGroupByOutputType = {
   emailOptIn: boolean
   role: $Enums.Role
   notificationsReadBefore: Date | null
+  deletedAt: Date | null
   createdAt: Date
   _count: UserCountAggregateOutputType | null
   _min: UserMinAggregateOutputType | null
@@ -245,6 +252,7 @@ export type UserWhereInput = {
   emailOptIn?: Prisma.BoolFilter<"User"> | boolean
   role?: Prisma.EnumRoleFilter<"User"> | $Enums.Role
   notificationsReadBefore?: Prisma.DateTimeNullableFilter<"User"> | Date | string | null
+  deletedAt?: Prisma.DateTimeNullableFilter<"User"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"User"> | Date | string
   addresses?: Prisma.AddressListRelationFilter
   orders?: Prisma.OrderListRelationFilter
@@ -271,6 +279,7 @@ export type UserOrderByWithRelationInput = {
   emailOptIn?: Prisma.SortOrder
   role?: Prisma.SortOrder
   notificationsReadBefore?: Prisma.SortOrderInput | Prisma.SortOrder
+  deletedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   addresses?: Prisma.AddressOrderByRelationAggregateInput
   orders?: Prisma.OrderOrderByRelationAggregateInput
@@ -300,6 +309,7 @@ export type UserWhereUniqueInput = Prisma.AtLeast<{
   emailOptIn?: Prisma.BoolFilter<"User"> | boolean
   role?: Prisma.EnumRoleFilter<"User"> | $Enums.Role
   notificationsReadBefore?: Prisma.DateTimeNullableFilter<"User"> | Date | string | null
+  deletedAt?: Prisma.DateTimeNullableFilter<"User"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"User"> | Date | string
   addresses?: Prisma.AddressListRelationFilter
   orders?: Prisma.OrderListRelationFilter
@@ -326,6 +336,7 @@ export type UserOrderByWithAggregationInput = {
   emailOptIn?: Prisma.SortOrder
   role?: Prisma.SortOrder
   notificationsReadBefore?: Prisma.SortOrderInput | Prisma.SortOrder
+  deletedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   _count?: Prisma.UserCountOrderByAggregateInput
   _max?: Prisma.UserMaxOrderByAggregateInput
@@ -348,6 +359,7 @@ export type UserScalarWhereWithAggregatesInput = {
   emailOptIn?: Prisma.BoolWithAggregatesFilter<"User"> | boolean
   role?: Prisma.EnumRoleWithAggregatesFilter<"User"> | $Enums.Role
   notificationsReadBefore?: Prisma.DateTimeNullableWithAggregatesFilter<"User"> | Date | string | null
+  deletedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"User"> | Date | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"User"> | Date | string
 }
 
@@ -364,6 +376,7 @@ export type UserCreateInput = {
   emailOptIn?: boolean
   role?: $Enums.Role
   notificationsReadBefore?: Date | string | null
+  deletedAt?: Date | string | null
   createdAt?: Date | string
   addresses?: Prisma.AddressCreateNestedManyWithoutUserInput
   orders?: Prisma.OrderCreateNestedManyWithoutUserInput
@@ -390,6 +403,7 @@ export type UserUncheckedCreateInput = {
   emailOptIn?: boolean
   role?: $Enums.Role
   notificationsReadBefore?: Date | string | null
+  deletedAt?: Date | string | null
   createdAt?: Date | string
   addresses?: Prisma.AddressUncheckedCreateNestedManyWithoutUserInput
   orders?: Prisma.OrderUncheckedCreateNestedManyWithoutUserInput
@@ -416,6 +430,7 @@ export type UserUpdateInput = {
   emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   addresses?: Prisma.AddressUpdateManyWithoutUserNestedInput
   orders?: Prisma.OrderUpdateManyWithoutUserNestedInput
@@ -442,6 +457,7 @@ export type UserUncheckedUpdateInput = {
   emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   addresses?: Prisma.AddressUncheckedUpdateManyWithoutUserNestedInput
   orders?: Prisma.OrderUncheckedUpdateManyWithoutUserNestedInput
@@ -468,6 +484,7 @@ export type UserCreateManyInput = {
   emailOptIn?: boolean
   role?: $Enums.Role
   notificationsReadBefore?: Date | string | null
+  deletedAt?: Date | string | null
   createdAt?: Date | string
 }
 
@@ -484,6 +501,7 @@ export type UserUpdateManyMutationInput = {
   emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -500,6 +518,7 @@ export type UserUncheckedUpdateManyInput = {
   emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -516,6 +535,7 @@ export type UserCountOrderByAggregateInput = {
   emailOptIn?: Prisma.SortOrder
   role?: Prisma.SortOrder
   notificationsReadBefore?: Prisma.SortOrder
+  deletedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -532,6 +552,7 @@ export type UserMaxOrderByAggregateInput = {
   emailOptIn?: Prisma.SortOrder
   role?: Prisma.SortOrder
   notificationsReadBefore?: Prisma.SortOrder
+  deletedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -548,6 +569,7 @@ export type UserMinOrderByAggregateInput = {
   emailOptIn?: Prisma.SortOrder
   role?: Prisma.SortOrder
   notificationsReadBefore?: Prisma.SortOrder
+  deletedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -742,6 +764,7 @@ export type UserCreateWithoutOtpCodesInput = {
   emailOptIn?: boolean
   role?: $Enums.Role
   notificationsReadBefore?: Date | string | null
+  deletedAt?: Date | string | null
   createdAt?: Date | string
   addresses?: Prisma.AddressCreateNestedManyWithoutUserInput
   orders?: Prisma.OrderCreateNestedManyWithoutUserInput
@@ -767,6 +790,7 @@ export type UserUncheckedCreateWithoutOtpCodesInput = {
   emailOptIn?: boolean
   role?: $Enums.Role
   notificationsReadBefore?: Date | string | null
+  deletedAt?: Date | string | null
   createdAt?: Date | string
   addresses?: Prisma.AddressUncheckedCreateNestedManyWithoutUserInput
   orders?: Prisma.OrderUncheckedCreateNestedManyWithoutUserInput
@@ -808,6 +832,7 @@ export type UserUpdateWithoutOtpCodesInput = {
   emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   addresses?: Prisma.AddressUpdateManyWithoutUserNestedInput
   orders?: Prisma.OrderUpdateManyWithoutUserNestedInput
@@ -833,6 +858,7 @@ export type UserUncheckedUpdateWithoutOtpCodesInput = {
   emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   addresses?: Prisma.AddressUncheckedUpdateManyWithoutUserNestedInput
   orders?: Prisma.OrderUncheckedUpdateManyWithoutUserNestedInput
@@ -858,6 +884,7 @@ export type UserCreateWithoutBroadcastReceiptsInput = {
   emailOptIn?: boolean
   role?: $Enums.Role
   notificationsReadBefore?: Date | string | null
+  deletedAt?: Date | string | null
   createdAt?: Date | string
   addresses?: Prisma.AddressCreateNestedManyWithoutUserInput
   orders?: Prisma.OrderCreateNestedManyWithoutUserInput
@@ -883,6 +910,7 @@ export type UserUncheckedCreateWithoutBroadcastReceiptsInput = {
   emailOptIn?: boolean
   role?: $Enums.Role
   notificationsReadBefore?: Date | string | null
+  deletedAt?: Date | string | null
   createdAt?: Date | string
   addresses?: Prisma.AddressUncheckedCreateNestedManyWithoutUserInput
   orders?: Prisma.OrderUncheckedCreateNestedManyWithoutUserInput
@@ -924,6 +952,7 @@ export type UserUpdateWithoutBroadcastReceiptsInput = {
   emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   addresses?: Prisma.AddressUpdateManyWithoutUserNestedInput
   orders?: Prisma.OrderUpdateManyWithoutUserNestedInput
@@ -949,6 +978,7 @@ export type UserUncheckedUpdateWithoutBroadcastReceiptsInput = {
   emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   addresses?: Prisma.AddressUncheckedUpdateManyWithoutUserNestedInput
   orders?: Prisma.OrderUncheckedUpdateManyWithoutUserNestedInput
@@ -974,6 +1004,7 @@ export type UserCreateWithoutNotificationsInput = {
   emailOptIn?: boolean
   role?: $Enums.Role
   notificationsReadBefore?: Date | string | null
+  deletedAt?: Date | string | null
   createdAt?: Date | string
   addresses?: Prisma.AddressCreateNestedManyWithoutUserInput
   orders?: Prisma.OrderCreateNestedManyWithoutUserInput
@@ -999,6 +1030,7 @@ export type UserUncheckedCreateWithoutNotificationsInput = {
   emailOptIn?: boolean
   role?: $Enums.Role
   notificationsReadBefore?: Date | string | null
+  deletedAt?: Date | string | null
   createdAt?: Date | string
   addresses?: Prisma.AddressUncheckedCreateNestedManyWithoutUserInput
   orders?: Prisma.OrderUncheckedCreateNestedManyWithoutUserInput
@@ -1040,6 +1072,7 @@ export type UserUpdateWithoutNotificationsInput = {
   emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   addresses?: Prisma.AddressUpdateManyWithoutUserNestedInput
   orders?: Prisma.OrderUpdateManyWithoutUserNestedInput
@@ -1065,6 +1098,7 @@ export type UserUncheckedUpdateWithoutNotificationsInput = {
   emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   addresses?: Prisma.AddressUncheckedUpdateManyWithoutUserNestedInput
   orders?: Prisma.OrderUncheckedUpdateManyWithoutUserNestedInput
@@ -1090,6 +1124,7 @@ export type UserCreateWithoutAddressesInput = {
   emailOptIn?: boolean
   role?: $Enums.Role
   notificationsReadBefore?: Date | string | null
+  deletedAt?: Date | string | null
   createdAt?: Date | string
   orders?: Prisma.OrderCreateNestedManyWithoutUserInput
   eventRegs?: Prisma.EventRegistrationCreateNestedManyWithoutUserInput
@@ -1115,6 +1150,7 @@ export type UserUncheckedCreateWithoutAddressesInput = {
   emailOptIn?: boolean
   role?: $Enums.Role
   notificationsReadBefore?: Date | string | null
+  deletedAt?: Date | string | null
   createdAt?: Date | string
   orders?: Prisma.OrderUncheckedCreateNestedManyWithoutUserInput
   eventRegs?: Prisma.EventRegistrationUncheckedCreateNestedManyWithoutUserInput
@@ -1156,6 +1192,7 @@ export type UserUpdateWithoutAddressesInput = {
   emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   orders?: Prisma.OrderUpdateManyWithoutUserNestedInput
   eventRegs?: Prisma.EventRegistrationUpdateManyWithoutUserNestedInput
@@ -1181,6 +1218,7 @@ export type UserUncheckedUpdateWithoutAddressesInput = {
   emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   orders?: Prisma.OrderUncheckedUpdateManyWithoutUserNestedInput
   eventRegs?: Prisma.EventRegistrationUncheckedUpdateManyWithoutUserNestedInput
@@ -1206,6 +1244,7 @@ export type UserCreateWithoutCartItemsInput = {
   emailOptIn?: boolean
   role?: $Enums.Role
   notificationsReadBefore?: Date | string | null
+  deletedAt?: Date | string | null
   createdAt?: Date | string
   addresses?: Prisma.AddressCreateNestedManyWithoutUserInput
   orders?: Prisma.OrderCreateNestedManyWithoutUserInput
@@ -1231,6 +1270,7 @@ export type UserUncheckedCreateWithoutCartItemsInput = {
   emailOptIn?: boolean
   role?: $Enums.Role
   notificationsReadBefore?: Date | string | null
+  deletedAt?: Date | string | null
   createdAt?: Date | string
   addresses?: Prisma.AddressUncheckedCreateNestedManyWithoutUserInput
   orders?: Prisma.OrderUncheckedCreateNestedManyWithoutUserInput
@@ -1272,6 +1312,7 @@ export type UserUpdateWithoutCartItemsInput = {
   emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   addresses?: Prisma.AddressUpdateManyWithoutUserNestedInput
   orders?: Prisma.OrderUpdateManyWithoutUserNestedInput
@@ -1297,6 +1338,7 @@ export type UserUncheckedUpdateWithoutCartItemsInput = {
   emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   addresses?: Prisma.AddressUncheckedUpdateManyWithoutUserNestedInput
   orders?: Prisma.OrderUncheckedUpdateManyWithoutUserNestedInput
@@ -1322,6 +1364,7 @@ export type UserCreateWithoutWishlistsInput = {
   emailOptIn?: boolean
   role?: $Enums.Role
   notificationsReadBefore?: Date | string | null
+  deletedAt?: Date | string | null
   createdAt?: Date | string
   addresses?: Prisma.AddressCreateNestedManyWithoutUserInput
   orders?: Prisma.OrderCreateNestedManyWithoutUserInput
@@ -1347,6 +1390,7 @@ export type UserUncheckedCreateWithoutWishlistsInput = {
   emailOptIn?: boolean
   role?: $Enums.Role
   notificationsReadBefore?: Date | string | null
+  deletedAt?: Date | string | null
   createdAt?: Date | string
   addresses?: Prisma.AddressUncheckedCreateNestedManyWithoutUserInput
   orders?: Prisma.OrderUncheckedCreateNestedManyWithoutUserInput
@@ -1388,6 +1432,7 @@ export type UserUpdateWithoutWishlistsInput = {
   emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   addresses?: Prisma.AddressUpdateManyWithoutUserNestedInput
   orders?: Prisma.OrderUpdateManyWithoutUserNestedInput
@@ -1413,6 +1458,7 @@ export type UserUncheckedUpdateWithoutWishlistsInput = {
   emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   addresses?: Prisma.AddressUncheckedUpdateManyWithoutUserNestedInput
   orders?: Prisma.OrderUncheckedUpdateManyWithoutUserNestedInput
@@ -1438,6 +1484,7 @@ export type UserCreateWithoutOrdersInput = {
   emailOptIn?: boolean
   role?: $Enums.Role
   notificationsReadBefore?: Date | string | null
+  deletedAt?: Date | string | null
   createdAt?: Date | string
   addresses?: Prisma.AddressCreateNestedManyWithoutUserInput
   eventRegs?: Prisma.EventRegistrationCreateNestedManyWithoutUserInput
@@ -1463,6 +1510,7 @@ export type UserUncheckedCreateWithoutOrdersInput = {
   emailOptIn?: boolean
   role?: $Enums.Role
   notificationsReadBefore?: Date | string | null
+  deletedAt?: Date | string | null
   createdAt?: Date | string
   addresses?: Prisma.AddressUncheckedCreateNestedManyWithoutUserInput
   eventRegs?: Prisma.EventRegistrationUncheckedCreateNestedManyWithoutUserInput
@@ -1504,6 +1552,7 @@ export type UserUpdateWithoutOrdersInput = {
   emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   addresses?: Prisma.AddressUpdateManyWithoutUserNestedInput
   eventRegs?: Prisma.EventRegistrationUpdateManyWithoutUserNestedInput
@@ -1529,6 +1578,7 @@ export type UserUncheckedUpdateWithoutOrdersInput = {
   emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   addresses?: Prisma.AddressUncheckedUpdateManyWithoutUserNestedInput
   eventRegs?: Prisma.EventRegistrationUncheckedUpdateManyWithoutUserNestedInput
@@ -1554,6 +1604,7 @@ export type UserCreateWithoutOrderResolutionsInput = {
   emailOptIn?: boolean
   role?: $Enums.Role
   notificationsReadBefore?: Date | string | null
+  deletedAt?: Date | string | null
   createdAt?: Date | string
   addresses?: Prisma.AddressCreateNestedManyWithoutUserInput
   orders?: Prisma.OrderCreateNestedManyWithoutUserInput
@@ -1579,6 +1630,7 @@ export type UserUncheckedCreateWithoutOrderResolutionsInput = {
   emailOptIn?: boolean
   role?: $Enums.Role
   notificationsReadBefore?: Date | string | null
+  deletedAt?: Date | string | null
   createdAt?: Date | string
   addresses?: Prisma.AddressUncheckedCreateNestedManyWithoutUserInput
   orders?: Prisma.OrderUncheckedCreateNestedManyWithoutUserInput
@@ -1620,6 +1672,7 @@ export type UserUpdateWithoutOrderResolutionsInput = {
   emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   addresses?: Prisma.AddressUpdateManyWithoutUserNestedInput
   orders?: Prisma.OrderUpdateManyWithoutUserNestedInput
@@ -1645,6 +1698,7 @@ export type UserUncheckedUpdateWithoutOrderResolutionsInput = {
   emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   addresses?: Prisma.AddressUncheckedUpdateManyWithoutUserNestedInput
   orders?: Prisma.OrderUncheckedUpdateManyWithoutUserNestedInput
@@ -1670,6 +1724,7 @@ export type UserCreateWithoutEventRegsInput = {
   emailOptIn?: boolean
   role?: $Enums.Role
   notificationsReadBefore?: Date | string | null
+  deletedAt?: Date | string | null
   createdAt?: Date | string
   addresses?: Prisma.AddressCreateNestedManyWithoutUserInput
   orders?: Prisma.OrderCreateNestedManyWithoutUserInput
@@ -1695,6 +1750,7 @@ export type UserUncheckedCreateWithoutEventRegsInput = {
   emailOptIn?: boolean
   role?: $Enums.Role
   notificationsReadBefore?: Date | string | null
+  deletedAt?: Date | string | null
   createdAt?: Date | string
   addresses?: Prisma.AddressUncheckedCreateNestedManyWithoutUserInput
   orders?: Prisma.OrderUncheckedCreateNestedManyWithoutUserInput
@@ -1736,6 +1792,7 @@ export type UserUpdateWithoutEventRegsInput = {
   emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   addresses?: Prisma.AddressUpdateManyWithoutUserNestedInput
   orders?: Prisma.OrderUpdateManyWithoutUserNestedInput
@@ -1761,6 +1818,7 @@ export type UserUncheckedUpdateWithoutEventRegsInput = {
   emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   addresses?: Prisma.AddressUncheckedUpdateManyWithoutUserNestedInput
   orders?: Prisma.OrderUncheckedUpdateManyWithoutUserNestedInput
@@ -1786,6 +1844,7 @@ export type UserCreateWithoutBookRequestsInput = {
   emailOptIn?: boolean
   role?: $Enums.Role
   notificationsReadBefore?: Date | string | null
+  deletedAt?: Date | string | null
   createdAt?: Date | string
   addresses?: Prisma.AddressCreateNestedManyWithoutUserInput
   orders?: Prisma.OrderCreateNestedManyWithoutUserInput
@@ -1811,6 +1870,7 @@ export type UserUncheckedCreateWithoutBookRequestsInput = {
   emailOptIn?: boolean
   role?: $Enums.Role
   notificationsReadBefore?: Date | string | null
+  deletedAt?: Date | string | null
   createdAt?: Date | string
   addresses?: Prisma.AddressUncheckedCreateNestedManyWithoutUserInput
   orders?: Prisma.OrderUncheckedCreateNestedManyWithoutUserInput
@@ -1852,6 +1912,7 @@ export type UserUpdateWithoutBookRequestsInput = {
   emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   addresses?: Prisma.AddressUpdateManyWithoutUserNestedInput
   orders?: Prisma.OrderUpdateManyWithoutUserNestedInput
@@ -1877,6 +1938,7 @@ export type UserUncheckedUpdateWithoutBookRequestsInput = {
   emailOptIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   role?: Prisma.EnumRoleFieldUpdateOperationsInput | $Enums.Role
   notificationsReadBefore?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   addresses?: Prisma.AddressUncheckedUpdateManyWithoutUserNestedInput
   orders?: Prisma.OrderUncheckedUpdateManyWithoutUserNestedInput
@@ -2014,6 +2076,7 @@ export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   emailOptIn?: boolean
   role?: boolean
   notificationsReadBefore?: boolean
+  deletedAt?: boolean
   createdAt?: boolean
   addresses?: boolean | Prisma.User$addressesArgs<ExtArgs>
   orders?: boolean | Prisma.User$ordersArgs<ExtArgs>
@@ -2041,6 +2104,7 @@ export type UserSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   emailOptIn?: boolean
   role?: boolean
   notificationsReadBefore?: boolean
+  deletedAt?: boolean
   createdAt?: boolean
 }, ExtArgs["result"]["user"]>
 
@@ -2057,6 +2121,7 @@ export type UserSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   emailOptIn?: boolean
   role?: boolean
   notificationsReadBefore?: boolean
+  deletedAt?: boolean
   createdAt?: boolean
 }, ExtArgs["result"]["user"]>
 
@@ -2073,10 +2138,11 @@ export type UserSelectScalar = {
   emailOptIn?: boolean
   role?: boolean
   notificationsReadBefore?: boolean
+  deletedAt?: boolean
   createdAt?: boolean
 }
 
-export type UserOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "email" | "passwordHash" | "name" | "avatarUrl" | "phone" | "parentName" | "childName" | "childAge" | "emailOptIn" | "role" | "notificationsReadBefore" | "createdAt", ExtArgs["result"]["user"]>
+export type UserOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "email" | "passwordHash" | "name" | "avatarUrl" | "phone" | "parentName" | "childName" | "childAge" | "emailOptIn" | "role" | "notificationsReadBefore" | "deletedAt" | "createdAt", ExtArgs["result"]["user"]>
 export type UserInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   addresses?: boolean | Prisma.User$addressesArgs<ExtArgs>
   orders?: boolean | Prisma.User$ordersArgs<ExtArgs>
@@ -2120,6 +2186,7 @@ export type $UserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     emailOptIn: boolean
     role: $Enums.Role
     notificationsReadBefore: Date | null
+    deletedAt: Date | null
     createdAt: Date
   }, ExtArgs["result"]["user"]>
   composites: {}
@@ -2566,6 +2633,7 @@ export interface UserFieldRefs {
   readonly emailOptIn: Prisma.FieldRef<"User", 'Boolean'>
   readonly role: Prisma.FieldRef<"User", 'Role'>
   readonly notificationsReadBefore: Prisma.FieldRef<"User", 'DateTime'>
+  readonly deletedAt: Prisma.FieldRef<"User", 'DateTime'>
   readonly createdAt: Prisma.FieldRef<"User", 'DateTime'>
 }
     

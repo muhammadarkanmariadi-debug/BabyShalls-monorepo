@@ -116,27 +116,27 @@ export function buildPrintableReceiptHtml(order: ReceiptOrderData, siteOrigin = 
 
   const issuedDate = order.createdAt
     ? new Date(order.createdAt).toLocaleString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    })
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
     : new Date().toLocaleString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
 
-  const paidAtText = order.paidAt
-    ? ` (${new Date(order.paidAt).toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    })})`
-    : '';
+  const paidDate = order.paidAt
+    ? new Date(order.paidAt).toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      })
+    : null;
 
   const courierDisplay = order.courierCode
     ? `${order.courierCode.toUpperCase()}${order.courierService ? ` ${order.courierService}` : ''}`
@@ -147,38 +147,38 @@ export function buildPrintableReceiptHtml(order: ReceiptOrderData, siteOrigin = 
   const itemRowsHtml =
     order.items.length > 0
       ? order.items
-        .map((item, idx) => {
-          const subMeta = [
-            item.sku ? `SKU: ${escapeReceiptHtml(item.sku)}` : null,
-            item.condition
-              ? `Condition: ${escapeReceiptHtml(
-                item.condition === 'PRELOVED'
-                  ? `Preloved${item.prelovedGrade ? ` (${item.prelovedGrade})` : ''}`
-                  : 'New'
-              )}`
-              : null,
-          ]
-            .filter(Boolean)
-            .join(' &middot; ');
+          .map((item, idx) => {
+            const subMeta = [
+              item.sku ? `SKU: ${escapeReceiptHtml(item.sku)}` : null,
+              item.condition
+                ? `Condition: ${escapeReceiptHtml(
+                    item.condition === 'PRELOVED'
+                      ? `Preloved${item.prelovedGrade ? ` (${item.prelovedGrade})` : ''}`
+                      : 'New'
+                  )}`
+                : null,
+            ]
+              .filter(Boolean)
+              .join(' &middot; ');
 
-          return `
-            <tr>
-              <td style="color:#7A5644;">${idx + 1}</td>
-              <td>
-                <div class="item-name">${escapeReceiptHtml(item.name)}</div>
-                ${subMeta ? `<div class="item-sub">${subMeta}</div>` : ''}
-              </td>
-              <td align="center" class="num">${item.quantity}</td>
-              <td align="right" class="num">${formatReceiptIDR(item.unitPrice)}</td>
-              <td align="right" class="num" style="font-weight:600;color:#4A2A1C;">${formatReceiptIDR(
-            item.unitPrice * item.quantity
-          )}</td>
-            </tr>`;
-        })
-        .join('')
+            return `
+              <tr>
+                <td class="num" style="color:#7A5644;">${idx + 1}</td>
+                <td>
+                  <div class="item-name">${escapeReceiptHtml(item.name)}</div>
+                  ${subMeta ? `<div class="item-sub">${subMeta}</div>` : ''}
+                </td>
+                <td align="center" class="num">${item.quantity}</td>
+                <td align="right" class="num">${formatReceiptIDR(item.unitPrice)}</td>
+                <td align="right" class="num" style="font-weight:600;color:#4A2A1C;">${formatReceiptIDR(
+                  item.unitPrice * item.quantity
+                )}</td>
+              </tr>`;
+          })
+          .join('')
       : `
         <tr>
-          <td style="color:#7A5644;">1</td>
+          <td class="num" style="color:#7A5644;">1</td>
           <td>
             <div class="item-name">BabyShalls Curated Order (${escapeReceiptHtml(order.orderNumber)})</div>
             <div class="item-sub">Consolidated purchase receipt</div>
@@ -228,141 +228,159 @@ export function buildPrintableReceiptHtml(order: ReceiptOrderData, siteOrigin = 
       margin: 0 auto;
       background-color: #FFFFFF;
       border: 1px solid #E6D2C0;
-      border-top: 5px solid #B05A26;
       border-radius: 10px;
-      padding: 32px 36px;
+      padding: 36px 40px;
     }
     .letterhead {
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
       gap: 24px;
-      padding-bottom: 20px;
+      padding-bottom: 22px;
       border-bottom: 1px solid #E6D2C0;
     }
-    .lh-brand { display: flex; gap: 14px; align-items: flex-start; }
-    .lh-logo { width: 52px; height: 46px; object-fit: contain; margin-top: 2px; }
+    .lh-brand { display: flex; gap: 16px; align-items: flex-start; }
+    .lh-logo { height: 48px; width: auto; object-fit: contain; margin-top: 2px; }
     .lh-title { font-size: 20px; font-weight: 700; color: #4A2A1C; line-height: 1.15; }
     .lh-meta { font-size: 11px; color: #7A5644; line-height: 1.55; margin-top: 4px; }
-    .lh-right { text-align: right; }
+    .lh-right { text-align: right; flex-shrink: 0; }
     .doc-label {
-      font-size: 11px;
+      font-size: 10px;
       font-weight: 700;
-      letter-spacing: 0.1em;
-      color: #B05A26;
+      letter-spacing: 0.12em;
+      color: #7A5644;
       text-transform: uppercase;
     }
     .doc-number {
       margin-top: 4px;
       font-family: 'Courier New', Courier, monospace;
-      font-size: 16px;
+      font-size: 15px;
       font-weight: 700;
       color: #4A2A1C;
     }
-    .doc-date { margin-top: 4px; font-size: 11px; color: #7A5644; }
+    .doc-date { margin-top: 4px; font-size: 11px; color: #7A5644; line-height: 1.45; }
     .status-pill {
       display: inline-block;
       margin-top: 8px;
-      padding: 4px 12px;
+      padding: 3px 12px;
       border-radius: 999px;
       background-color: ${statusMeta.bg};
       border: 1px solid ${statusMeta.border};
       color: ${statusMeta.text};
-      font-size: 11px;
+      font-size: 10px;
       font-weight: 700;
+      letter-spacing: 0.04em;
     }
     .info-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 16px;
-      margin-top: 20px;
+      gap: 24px;
+      padding: 20px 0;
+      border-bottom: 1px solid #F2E4D6;
     }
-    .info-box {
-      background-color: #FFFBF5;
-      border: 1px solid #F2E4D6;
-      border-radius: 8px;
-      padding: 14px 16px;
-      font-size: 12px;
-      line-height: 1.6;
-    }
-    .info-box-title {
-      font-size: 10.5px;
+    .info-title {
+      font-size: 10px;
       font-weight: 700;
       text-transform: uppercase;
-      letter-spacing: 0.06em;
+      letter-spacing: 0.08em;
       color: #7A5644;
       margin-bottom: 6px;
     }
+    .customer-name { font-size: 13px; font-weight: 600; color: #4A2A1C; margin-bottom: 3px; }
+    .info-copy { font-size: 12px; color: #7A5644; line-height: 1.6; }
+    .kv-list {
+      display: grid;
+      grid-template-columns: 84px 1fr;
+      row-gap: 5px;
+      column-gap: 12px;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .kv-label { color: #7A5644; }
+    .kv-val { color: #4A2A1C; font-weight: 500; }
     .items-table {
       width: 100%;
       border-collapse: collapse;
       margin-top: 22px;
       font-size: 12px;
-      border: 1px solid #E6D2C0;
     }
-    .items-table thead { background-color: #FFFBF5; border-bottom: 1px solid #E6D2C0; }
+    .items-table thead {
+      background-color: #FFFBF5;
+      border-top: 1px solid #E6D2C0;
+      border-bottom: 1px solid #E6D2C0;
+    }
     .items-table th {
       padding: 10px 12px;
-      font-size: 11px;
+      font-size: 10px;
       font-weight: 700;
-      color: #4A2A1C;
+      color: #7A5644;
       text-transform: uppercase;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.08em;
+      white-space: nowrap;
     }
-    .items-table td { padding: 11px 12px; border-bottom: 1px solid #F2E4D6; vertical-align: top; }
-    .items-table tbody tr:last-child td { border-bottom: none; }
-    .item-name { font-weight: 600; color: #4A2A1C; }
-    .item-sub { font-size: 10.5px; color: #7A5644; margin-top: 2px; }
+    .items-table td {
+      padding: 13px 12px;
+      border-bottom: 1px solid #F2E4D6;
+      vertical-align: top;
+    }
+    .item-name { font-weight: 600; color: #4A2A1C; line-height: 1.35; }
+    .item-sub { font-size: 11px; color: #7A5644; margin-top: 2px; }
     .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
     .bottom-grid {
       display: grid;
-      grid-template-columns: 1.2fr 1fr;
-      gap: 20px;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
       margin-top: 22px;
       align-items: start;
     }
     .care-note {
-      background-color: #FFFBF5;
-      border: 1px solid #F2E4D6;
-      border-left: 3px solid #B05A26;
-      border-radius: 6px;
-      padding: 14px 16px;
-      font-size: 11.5px;
+      font-size: 11px;
       line-height: 1.65;
       color: #7A5644;
     }
-    .care-note strong { color: #4A2A1C; display: block; margin-bottom: 4px; font-size: 12px; }
-    .totals-card {
-      background-color: #FFFBF5;
-      border: 1px solid #E6D2C0;
-      border-radius: 8px;
-      padding: 14px 16px;
-      font-size: 12px;
+    .care-note-title {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #4A2A1C;
+      margin-bottom: 6px;
     }
-    .total-row { display: flex; justify-content: space-between; margin-bottom: 7px; color: #7A5644; }
-    .total-row .val { color: #4A2A1C; font-weight: 600; }
+    .totals-wrap { font-size: 12px; }
+    .total-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 0 12px 7px;
+      color: #7A5644;
+    }
+    .total-row .val { color: #4A2A1C; font-weight: 500; }
     .total-discount {
       display: flex;
       justify-content: space-between;
-      margin-bottom: 7px;
+      gap: 16px;
+      padding: 0 12px 7px;
       color: #2A6E37;
-      font-weight: 600;
+      font-weight: 500;
     }
     .grand-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-top: 10px;
-      padding-top: 10px;
-      border-top: 1px solid #E6D2C0;
-      font-family: 'Quicksand', sans-serif;
-      font-size: 16px;
+      gap: 16px;
+      margin-top: 6px;
+      padding: 10px 12px;
+      background-color: #FFFBF5;
+      border: 1px solid #F2E4D6;
+      border-radius: 6px;
+      font-family: 'Quicksand', 'Poppins', sans-serif;
+      font-size: 15px;
       font-weight: 700;
     }
     .receipt-footer {
-      margin-top: 26px;
+      margin-top: 28px;
       padding-top: 14px;
-      border-top: 1px dashed #E6D2C0;
+      border-top: 1px solid #F2E4D6;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -371,7 +389,7 @@ export function buildPrintableReceiptHtml(order: ReceiptOrderData, siteOrigin = 
     }
     @media print {
       body { background-color: #FFFFFF; padding: 0; }
-      .sheet { border: none; border-top: 5px solid #B05A26; border-radius: 0; padding: 0; max-width: 100%; }
+      .sheet { border: none; border-radius: 0; padding: 0; max-width: 100%; }
     }
   </style>
 </head>
@@ -385,42 +403,50 @@ export function buildPrintableReceiptHtml(order: ReceiptOrderData, siteOrigin = 
           <div class="lh-meta">
             Curated Children&rsquo;s Books &amp; Educational Wooden Toys<br/>
             Citraland Puncak Tidar Blok HH-26, Malang City, East Java<br/>
-            halo@babyshalls.com &middot; +62 812-3456-7890
+            halo@babyshalls.com &middot; +62 813-8408-6083
           </div>
         </div>
       </div>
       <div class="lh-right">
-        <div class="doc-label">Official Purchase Receipt</div>
+        <div class="doc-label">Official Receipt</div>
         <div class="doc-number">${escapeReceiptHtml(order.orderNumber)}</div>
-        <div class="doc-date">Issued: ${escapeReceiptHtml(issuedDate)}</div>
+        <div class="doc-date">
+          Issued: ${escapeReceiptHtml(issuedDate)}${paidDate ? `<br/>Paid: ${escapeReceiptHtml(paidDate)}` : ''}
+        </div>
         <span class="status-pill">${escapeReceiptHtml(statusMeta.label)}</span>
       </div>
     </div>
 
     <div class="info-grid">
-      <div class="info-box">
-        <div class="info-box-title">Billed &amp; Shipped To</div>
-        <div style="font-weight:700;color:#4A2A1C;">${escapeReceiptHtml(order.customerName || 'BabyShalls Customer')}</div>
-        ${customerContactLine ? `<div style="color:#7A5644;">${customerContactLine}</div>` : ''}
-        <div style="color:#7A5644;margin-top:4px;">${escapeReceiptHtml(order.shippingAddress || 'Malang Boutique Pickup')}</div>
+      <div>
+        <div class="info-title">Billed &amp; Shipped To</div>
+        <div class="customer-name">${escapeReceiptHtml(order.customerName || 'BabyShalls Customer')}</div>
+        ${customerContactLine ? `<div class="info-copy">${customerContactLine}</div>` : ''}
+        <div class="info-copy" style="margin-top:2px;">${escapeReceiptHtml(order.shippingAddress || 'Malang Boutique Pickup')}</div>
       </div>
-      <div class="info-box">
-        <div class="info-box-title">Logistics &amp; Payment Details</div>
-        <div><span style="color:#7A5644;">Origin:</span> <strong style="color:#4A2A1C;">Kota Malang Boutique Hub</strong></div>
-        <div><span style="color:#7A5644;">Courier:</span> <strong style="color:#4A2A1C;">${escapeReceiptHtml(courierDisplay)}</strong></div>
-        <div><span style="color:#7A5644;">Waybill:</span> <strong style="font-family:'Courier New',monospace;color:#B05A26;">${escapeReceiptHtml(order.waybillNumber || 'Pending Courier Handover')}</strong></div>
-        <div><span style="color:#7A5644;">Payment:</span> <strong style="color:#4A2A1C;">${escapeReceiptHtml(order.paymentMethod || 'Online Payment Gateway')}${escapeReceiptHtml(paidAtText)}</strong></div>
+      <div>
+        <div class="info-title">Shipping &amp; Payment</div>
+        <div class="kv-list">
+          <span class="kv-label">Origin</span>
+          <span class="kv-val">Kota Malang Boutique Hub</span>
+          <span class="kv-label">Courier</span>
+          <span class="kv-val">${escapeReceiptHtml(courierDisplay)}</span>
+          <span class="kv-label">Waybill</span>
+          <span class="kv-val" style="font-family:'Courier New',monospace;color:#B05A26;font-weight:600;">${escapeReceiptHtml(order.waybillNumber || 'Pending Courier Handover')}</span>
+          <span class="kv-label">Payment</span>
+          <span class="kv-val">${escapeReceiptHtml(order.paymentMethod || 'Online Payment Gateway')}</span>
+        </div>
       </div>
     </div>
 
     <table class="items-table">
       <thead>
         <tr>
-          <th align="left" style="width:36px;">#</th>
+          <th align="left" style="width:40px;">#</th>
           <th align="left">Item Description</th>
           <th align="center" style="width:64px;">Qty</th>
-          <th align="right" style="width:120px;">Unit Price</th>
-          <th align="right" style="width:130px;">Amount</th>
+          <th align="right" style="width:128px;">Unit Price</th>
+          <th align="right" style="width:128px;">Amount</th>
         </tr>
       </thead>
       <tbody>
@@ -430,11 +456,11 @@ export function buildPrintableReceiptHtml(order: ReceiptOrderData, siteOrigin = 
 
     <div class="bottom-grid">
       <div class="care-note">
-        <strong>Curation &amp; Quality Assurance Note</strong>
+        <div class="care-note-title">Curation &amp; Quality Assurance</div>
         Every order is carefully hand-packed with protective wrap at our Malang boutique. All preloved books undergo page-by-page inspection and UV-C sterilization prior to dispatch. Keep this receipt as your proof of purchase for support inquiries.
       </div>
 
-      <div class="totals-card">
+      <div class="totals-wrap">
         <div class="total-row">
           <span>Items Subtotal (${totalUnits || 1} ${(totalUnits || 1) === 1 ? 'item' : 'items'})</span>
           <span class="val num">${formatReceiptIDR(order.subtotal)}</span>
@@ -517,4 +543,3 @@ export function printOrderReceipt(order: ReceiptOrderData): boolean {
   setTimeout(triggerPrint, 600);
   return true;
 }
-

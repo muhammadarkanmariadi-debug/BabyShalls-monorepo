@@ -3,6 +3,7 @@ import { revalidatePath } from 'next/cache';
 import { OrderStatus, Prisma } from '@/server/generated/prisma/client';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
+import { buildDeletedUniqueValue } from '../lib/soft-delete';
 import { delCacheByPattern } from '../lib/redis';
 import {
   createUserNotification,
@@ -89,11 +90,11 @@ adminDashboardRouter.get('/stats', async (c) => {
         where: { status: { in: paidStatuses } },
         _sum: { grandTotal: true },
       }),
-      prisma.product.count(),
+      prisma.product.count({ where: { deletedAt: null } }),
       prisma.eventRegistration.count(),
-      prisma.bookRequest.count(),
-      prisma.bookRequest.count({ where: { status: 'PENDING' } }),
-      prisma.user.count({ where: { role: 'USER' } }),
+      prisma.bookRequest.count({ where: { deletedAt: null } }),
+      prisma.bookRequest.count({ where: { status: 'PENDING', deletedAt: null } }),
+      prisma.user.count({ where: { role: 'USER', deletedAt: null } }),
     ]);
 
     return c.json({
@@ -473,6 +474,7 @@ adminDashboardRouter.patch('/orders/:id/status', async (c) => {
 adminDashboardRouter.get('/products', async (c) => {
   try {
     const products = await prisma.product.findMany({
+      where: { deletedAt: null },
       include: { galleryImages: { orderBy: { sortOrder: 'asc' } } },
       orderBy: { createdAt: 'desc' },
     });
@@ -494,8 +496,8 @@ adminDashboardRouter.get('/products', async (c) => {
 adminDashboardRouter.get('/products/:id', async (c) => {
   try {
     const id = c.req.param('id');
-    const product = await prisma.product.findUnique({
-      where: { id },
+    const product = await prisma.product.findFirst({
+      where: { id, deletedAt: null },
       include: { galleryImages: { orderBy: { sortOrder: 'asc' } } },
     });
     if (!product) {
@@ -690,33 +692,49 @@ adminDashboardRouter.patch('/products/:id', async (c) => {
 adminDashboardRouter.delete('/products/:id', async (c) => {
   try {
     const id = c.req.param('id');
-    const deleted = await prisma.product.delete({ where: { id } });
-    await invalidateProductCaches([deleted.slug]);
-    return c.json({ success: true, message: 'Product deleted successfully.' });
+    const existing = await prisma.product.findFirst({
+      where: { id, deletedAt: null },
+      select: { id: true, slug: true, sku: true },
+    });
+    if (!existing) {
+      return c.json({ success: false, error: 'Product not found.' }, 404);
+    }
+
+    const ts = Date.now();
+    await prisma.$transaction(async (tx) => {
+      await tx.product.update({
+        where: { id },
+        data: {
+          deletedAt: new Date(ts),
+          stock: 0,
+          slug: buildDeletedUniqueValue(existing.slug, 120, ts) ?? existing.slug,
+          ...(existing.sku
+            ? { sku: buildDeletedUniqueValue(existing.sku, 80, ts) }
+            : {}),
+        },
+      });
+      await tx.cartItem.deleteMany({ where: { productId: id } });
+      await tx.wishlist.deleteMany({ where: { productId: id } });
+    });
+
+    await invalidateProductCaches([existing.slug]);
+    return c.json({ success: true, message: 'Product archived successfully.' });
   } catch (err: unknown) {
     const code = getPrismaErrorCode(err);
     if (code === 'P2025') {
       return c.json({ success: false, error: 'Product not found.' }, 404);
     }
-    if (code === 'P2003') {
-      return c.json(
-        {
-          success: false,
-          error:
-            'This product cannot be deleted because it is referenced by existing customer orders. Set stock to 0 instead.',
-          code: 'PRODUCT_IN_USE',
-        },
-        409
-      );
-    }
-    const message = err instanceof Error ? err.message : 'Failed to delete product.';
+    const message = err instanceof Error ? err.message : 'Failed to archive product.';
     return c.json({ success: false, error: message }, 500);
   }
 });
 
 adminDashboardRouter.get('/book-requests', async (c) => {
   try {
-    const rows = await prisma.bookRequest.findMany({ orderBy: { createdAt: 'desc' } });
+    const rows = await prisma.bookRequest.findMany({
+      where: { deletedAt: null },
+      orderBy: { createdAt: 'desc' },
+    });
     return c.json({ success: true, data: rows });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Failed to load book requests.';
@@ -867,6 +885,7 @@ adminDashboardRouter.get('/broadcasts', async (c) => {
   try {
     const now = new Date();
     const rows = await prisma.notificationBroadcast.findMany({
+      where: { deletedAt: null },
       include: {
         _count: {
           select: {
@@ -1023,14 +1042,24 @@ adminDashboardRouter.patch('/broadcasts/:id', async (c) => {
 adminDashboardRouter.delete('/broadcasts/:id', async (c) => {
   try {
     const id = c.req.param('id');
-    await prisma.notificationBroadcast.delete({ where: { id } });
+    const existing = await prisma.notificationBroadcast.findFirst({
+      where: { id, deletedAt: null },
+      select: { id: true },
+    });
+    if (!existing) {
+      return c.json({ success: false, error: 'Broadcast notification not found.' }, 404);
+    }
+    await prisma.notificationBroadcast.update({
+      where: { id },
+      data: { deletedAt: new Date(), status: 'ARCHIVED' },
+    });
     await delCacheByPattern('notif:unread:*');
-    return c.json({ success: true, message: 'Broadcast notification deleted.' });
+    return c.json({ success: true, message: 'Broadcast notification archived.' });
   } catch (err: unknown) {
     if (getPrismaErrorCode(err) === 'P2025') {
       return c.json({ success: false, error: 'Broadcast notification not found.' }, 404);
     }
-    const message = err instanceof Error ? err.message : 'Failed to delete broadcast.';
+    const message = err instanceof Error ? err.message : 'Failed to archive broadcast.';
     return c.json({ success: false, error: message }, 500);
   }
 });

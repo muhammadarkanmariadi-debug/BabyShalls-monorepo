@@ -7,6 +7,7 @@ import { useSetOrderWaybill } from '@/hooks/useShipping';
 import { extractApiError, extractApiFieldErrors } from '@/lib/axios';
 import { AdminDrawer } from '@/components/admin/ui/AdminDrawer';
 import { AdminField } from '@/components/admin/ui/AdminField';
+import { useAdminI18n } from '@/features/admin/i18n/AdminPreferencesContext';
 import { COURIER_OPTIONS } from './constants';
 
 interface OrderWaybillDrawerProps {
@@ -19,6 +20,7 @@ export function OrderWaybillDrawer({ order, onClose }: OrderWaybillDrawerProps) 
 }
 
 function OrderWaybillDrawerForm({ order, onClose }: OrderWaybillDrawerProps) {
+  const { t } = useAdminI18n();
   const setWaybillMutation = useSetOrderWaybill();
   const [courier, setCourier] = useState((order?.courierCode || 'wahana').toLowerCase());
   const [service, setService] = useState(order?.courierService || 'Reguler');
@@ -57,12 +59,12 @@ function OrderWaybillDrawerForm({ order, onClose }: OrderWaybillDrawerProps) {
         courierService: service.trim() || undefined,
         waybillNumber: cleanWaybill,
       });
-      toast.success(`Waybill ${cleanWaybill} saved & order marked as Shipped.`);
+      toast.success(t('orders.toast.waybillSaved'));
       onClose();
     } catch (err) {
       const apiFields = extractApiFieldErrors(err);
       if (Object.keys(apiFields).length > 0) setErrors(apiFields);
-      toast.error(extractApiError(err, 'Failed to save waybill number.'));
+      toast.error(extractApiError(err, t('orders.toast.waybillFailed')));
     }
   };
 
@@ -135,14 +137,14 @@ function OrderWaybillDrawerForm({ order, onClose }: OrderWaybillDrawerProps) {
               onClick={onClose}
               className="h-10 px-4 rounded-md border border-[#E6D2C0] font-semibold text-[#7A5644] hover:text-[#4A2A1C] cursor-pointer"
             >
-              Cancel
+              {t('common.cancel')}
             </button>
             <button
               type="submit"
               disabled={setWaybillMutation.isPending}
               className="h-10 px-5 rounded-md bg-[#B05A26] hover:bg-[#8E431A] text-white font-semibold cursor-pointer disabled:opacity-60"
             >
-              {setWaybillMutation.isPending ? 'Saving...' : 'Save Waybill & Mark Shipped'}
+              {setWaybillMutation.isPending ? t('common.saving') : t('orders.drawer.saveWaybill')}
             </button>
           </div>
         </form>

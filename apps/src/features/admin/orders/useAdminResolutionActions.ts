@@ -10,11 +10,13 @@ import {
   useReviewAdminResolution,
 } from '@/hooks/useAdminResolutions';
 import { extractApiError } from '@/lib/axios';
+import { useAdminI18n } from '@/features/admin/i18n/AdminPreferencesContext';
 
 export function useAdminResolutionActions(
   resolution: AdminResolutionItem | null,
   onClose: () => void
 ) {
+  const { t } = useAdminI18n();
   const reviewMutation = useReviewAdminResolution();
   const confirmReturnMutation = useConfirmAdminReturn();
   const executeRefundMutation = useExecuteAdminRefund();
@@ -40,10 +42,10 @@ export function useAdminResolutionActions(
         approvedAmount: Number(approvedAmount) || 0,
         adminNotes: adminNotes.trim() || null,
       });
-      toast.success(`Request ${resolution.resolutionNumber} updated.`);
+      toast.success(t('orders.toast.resolutionUpdated'));
       onClose();
     } catch (err) {
-      toast.error(extractApiError(err, 'Failed to submit review decision.'));
+      toast.error(extractApiError(err, t('orders.toast.resolutionFailed')));
     }
   };
 
@@ -69,17 +71,17 @@ export function useAdminResolutionActions(
     e.preventDefault();
     if (!resolution) return;
     try {
-      const res = await executeRefundMutation.mutateAsync({
+      await executeRefundMutation.mutateAsync({
         id: resolution.id,
         channel,
         approvedAmount: Number(approvedAmount) || 0,
         manualTransferRef: manualTransferRef.trim() || null,
         adminNotes: adminNotes.trim() || null,
       });
-      toast.success(res.message || 'Refund executed successfully.');
+      toast.success(t('orders.toast.refundSuccess'));
       onClose();
     } catch (err) {
-      toast.error(extractApiError(err, 'Failed to execute refund.'));
+      toast.error(extractApiError(err, t('orders.toast.resolutionFailed')));
     }
   };
 

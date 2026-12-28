@@ -4,6 +4,7 @@ import React from 'react';
 import { Eye, Globe, GripVertical, RotateCcw, Save } from 'lucide-react';
 import { AdminConfirmDialog } from '@/components/admin/ui/AdminConfirmDialog';
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary';
+import { useAdminI18n } from '@/features/admin/i18n/AdminPreferencesContext';
 import { HOME_SECTIONS, PAGE_LIST } from './cms-constants';
 import { CmsAboutEditor, CmsPrelovedEditor } from './CmsAboutPrelovedEditors';
 import { CmsFaqEditor, CmsStoreInfoEditor } from './CmsFaqStoreEditors';
@@ -11,6 +12,7 @@ import { CmsHomeDrawer } from './CmsHomeDrawer';
 import { useAdminCmsEditor } from './useAdminCmsEditor';
 
 export function AdminCmsSection({ enabled }: { enabled: boolean }) {
+  const { t } = useAdminI18n();
   const cms = useAdminCmsEditor(enabled);
 
   return (
@@ -18,10 +20,10 @@ export function AdminCmsSection({ enabled }: { enabled: boolean }) {
       <div className="bg-white border border-[#F2E4D6] rounded-md p-4 flex flex-wrap items-center justify-between gap-3 shadow-xs">
         <div>
           <h2 className="font-heading text-base font-bold text-[#4A2A1C]">
-            Website Content (Direct Semi-CMS)
+            {t('title.cms')}
           </h2>
           <p className="text-[#7A5644]">
-            Click directly on any section to edit text, banner/hero images, and background colors live.
+            {t('cms.subtitle')}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -31,14 +33,14 @@ export function AdminCmsSection({ enabled }: { enabled: boolean }) {
             rel="noreferrer"
             className="h-9 px-3.5 rounded-md border border-[#E6D2C0] bg-white hover:bg-[#FFF6EA] font-semibold text-[#4A2A1C] inline-flex items-center gap-1.5"
           >
-            <Eye className="w-3.5 h-3.5" /> Preview
+            <Eye className="w-3.5 h-3.5" /> {t('common.preview')}
           </a>
           <button
             type="button"
             onClick={() => cms.setConfirmResetOpen(true)}
             className="h-9 px-3.5 rounded-md border border-[#E6D2C0] font-semibold text-[#7A5644] hover:text-[#4A2A1C] hover:bg-[#FFF6EA] inline-flex items-center gap-1.5 cursor-pointer"
           >
-            <RotateCcw className="w-3.5 h-3.5" /> Reset
+            <RotateCcw className="w-3.5 h-3.5" /> {t('common.reset')}
           </button>
           <button
             type="button"
@@ -47,7 +49,7 @@ export function AdminCmsSection({ enabled }: { enabled: boolean }) {
             className="h-9 px-5 rounded-md bg-[#B05A26] hover:bg-[#8E431A] text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
           >
             <Save className="w-3.5 h-3.5" />
-            <span>{cms.isSaving ? 'Saving...' : 'Save'}</span>
+            <span>{cms.isSaving ? t('common.saving') : t('common.save')}</span>
           </button>
         </div>
       </div>

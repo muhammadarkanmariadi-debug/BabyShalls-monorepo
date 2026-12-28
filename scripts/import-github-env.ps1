@@ -32,6 +32,7 @@ $ExplicitSecretKeys = @(
     "MIDTRANS_CLIENT_KEY",
     "SMTP_USER",
     "SMTP_PASS",
+    "WHATSAPP_API_TOKEN",
     "RAJAONGKIR_V2_API_KEYS",
     "RAJAONGKIR_API_KEY",
     "BINDERBYTE_API_KEY",

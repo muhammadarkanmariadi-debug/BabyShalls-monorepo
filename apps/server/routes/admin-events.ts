@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { Prisma } from '@/server/generated/prisma/client';
 import { prisma } from '../lib/prisma';
+import { buildDeletedUniqueValue } from '../lib/soft-delete';
 import { publishBroadcastNotification } from '../lib/broadcast';
 import { requireAdmin, requireAuth, type AuthVariables } from '../middleware/auth';
 import {
@@ -33,6 +34,7 @@ function getPrismaErrorCode(err: unknown): string | undefined {
 adminEventsRouter.get('/', async (c) => {
   try {
     const events = await prisma.event.findMany({
+      where: { deletedAt: null },
       orderBy: { eventDate: 'desc' },
       include: { _count: { select: { registrations: true } } },
     });
@@ -207,13 +209,31 @@ adminEventsRouter.patch('/:id', async (c) => {
 adminEventsRouter.delete('/:id', async (c) => {
   try {
     const id = c.req.param('id');
-    await prisma.event.delete({ where: { id } });
-    return c.json({ success: true, message: 'Workshop deleted successfully.' });
+    const existing = await prisma.event.findFirst({
+      where: { id, deletedAt: null },
+      select: { id: true, slug: true, shortCode: true },
+    });
+    if (!existing) {
+      return c.json({ success: false, error: 'Event not found.' }, 404);
+    }
+    const ts = Date.now();
+    await prisma.event.update({
+      where: { id },
+      data: {
+        deletedAt: new Date(ts),
+        isActive: false,
+        slug: buildDeletedUniqueValue(existing.slug, 120, ts) ?? existing.slug,
+        ...(existing.shortCode
+          ? { shortCode: buildDeletedUniqueValue(existing.shortCode, 60, ts) }
+          : {}),
+      },
+    });
+    return c.json({ success: true, message: 'Workshop archived successfully.' });
   } catch (err: unknown) {
     if (getPrismaErrorCode(err) === 'P2025') {
       return c.json({ success: false, error: 'Event not found.' }, 404);
     }
-    const message = err instanceof Error ? err.message : 'Failed to delete workshop.';
+    const message = err instanceof Error ? err.message : 'Failed to archive workshop.';
     return c.json({ success: false, error: message }, 500);
   }
 });

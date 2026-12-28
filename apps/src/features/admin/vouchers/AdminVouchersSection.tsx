@@ -14,6 +14,7 @@ import { DataTableToolbar } from '@/components/admin/DataTableToolbar';
 import { AdminConfirmDialog } from '@/components/admin/ui/AdminConfirmDialog';
 import { AdminPagination, usePaginatedList } from '@/components/admin/ui/AdminPagination';
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary';
+import { useAdminI18n } from '@/features/admin/i18n/AdminPreferencesContext';
 import { VoucherFormModal } from './VoucherFormModal';
 import { VouchersList } from './VouchersList';
 
@@ -24,6 +25,7 @@ const DISCOUNT_TYPE_FILTER_OPTIONS = [
 ];
 
 export function AdminVouchersSection({ enabled }: { enabled: boolean }) {
+  const { t } = useAdminI18n();
   const { data: vouchers = [], isLoading, isError, error, refetch } = useAdminCoupons(enabled);
   const updateMutation = useUpdateCoupon();
   const deleteMutation = useDeleteCoupon();
@@ -77,9 +79,8 @@ export function AdminVouchersSection({ enabled }: { enabled: boolean }) {
     updateMutation.mutate(
       { id: v.id, data: { isActive: !v.isActive } },
       {
-        onSuccess: () =>
-          toast.success(`Coupon ${v.code} ${!v.isActive ? 'activated' : 'deactivated'}.`),
-        onError: (err) => toast.error(extractApiError(err, 'Failed to update coupon status.')),
+        onSuccess: () => toast.success(t('vouchers.toast.saved')),
+        onError: (err) => toast.error(extractApiError(err, t('vouchers.toast.saveFailed'))),
       }
     );
   };
@@ -88,10 +89,10 @@ export function AdminVouchersSection({ enabled }: { enabled: boolean }) {
     <div className="bg-white border border-[#F2E4D6] rounded-md p-5 sm:p-6 space-y-4 shadow-xs">
       <div>
         <h2 className="font-heading text-base font-bold text-[#4A2A1C]">
-          Coupons &amp; Vouchers Management ({filtered.length}/{vouchers.length})
+          {t('title.vouchers')} ({filtered.length}/{vouchers.length})
         </h2>
         <p className="text-xs text-[#7A5644]">
-          Manage fixed discount promos, percentage discounts, &amp; store shipping subsidies.
+          {t('vouchers.subtitle')}
         </p>
       </div>
 
@@ -137,7 +138,7 @@ export function AdminVouchersSection({ enabled }: { enabled: boolean }) {
             onClick={() => openModal(null)}
             className="h-9 px-4 rounded-md bg-[#B05A26] hover:bg-[#8E431A] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors shadow-2xs"
           >
-            <Plus className="w-4 h-4" /> Add Coupon
+            <Plus className="w-4 h-4" /> {t('vouchers.add')}
           </button>
         }
       />
@@ -188,18 +189,18 @@ export function AdminVouchersSection({ enabled }: { enabled: boolean }) {
       <AdminConfirmDialog
         isOpen={Boolean(deletingCoupon)}
         onClose={() => setDeletingCoupon(null)}
-        title={`Delete coupon ${deletingCoupon?.code || ''}?`}
-        description="This promo coupon will be permanently removed and customers will no longer be able to redeem it."
-        confirmLabel="Delete Coupon"
+        title={t('vouchers.archiveTitle')}
+        description={t('vouchers.archiveDesc', { code: deletingCoupon?.code || '' })}
+        confirmLabel={t('common.archive')}
         isLoading={deleteMutation.isPending}
         onConfirm={() => {
           if (!deletingCoupon) return;
           deleteMutation.mutate(deletingCoupon.id, {
             onSuccess: () => {
-              toast.success(`Coupon ${deletingCoupon.code} deleted.`);
+              toast.success(t('vouchers.toast.archived'));
               setDeletingCoupon(null);
             },
-            onError: (err) => toast.error(extractApiError(err, 'Failed to delete coupon.')),
+            onError: (err) => toast.error(extractApiError(err, t('vouchers.toast.archiveFailed'))),
           });
         }}
       />

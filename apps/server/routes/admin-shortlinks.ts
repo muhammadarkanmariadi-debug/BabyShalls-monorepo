@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { prisma } from '../lib/prisma';
+import { buildDeletedUniqueValue } from '../lib/soft-delete';
 import { requireAdmin, requireAuth, type AuthVariables } from '../middleware/auth';
 import {
   adminShortlinkCreateSchema,
@@ -28,7 +29,10 @@ function generateAutoSlug(): string {
 
 adminShortlinksRouter.get('/', async (c) => {
   try {
-    const links = await prisma.shortLink.findMany({ orderBy: { createdAt: 'desc' } });
+    const links = await prisma.shortLink.findMany({
+      where: { deletedAt: null },
+      orderBy: { createdAt: 'desc' },
+    });
     return c.json({ success: true, data: links });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Failed to load shortlinks.';
@@ -55,7 +59,7 @@ adminShortlinksRouter.post('/', async (c) => {
     let code = parsed.data.code?.trim() || '';
     if (code) {
       const existing = await prisma.shortLink.findFirst({
-        where: { code: { equals: code, mode: 'insensitive' } },
+        where: { deletedAt: null, code: { equals: code, mode: 'insensitive' } },
         select: { id: true },
       });
       if (existing) {
@@ -72,7 +76,7 @@ adminShortlinksRouter.post('/', async (c) => {
       for (let attempt = 0; attempt < 5; attempt += 1) {
         const candidate = generateAutoSlug();
         const clash = await prisma.shortLink.findFirst({
-          where: { code: { equals: candidate, mode: 'insensitive' } },
+          where: { deletedAt: null, code: { equals: candidate, mode: 'insensitive' } },
           select: { id: true },
         });
         if (!clash) {
@@ -121,6 +125,7 @@ adminShortlinksRouter.patch('/:id', async (c) => {
     if (parsed.data.code) {
       const existing = await prisma.shortLink.findFirst({
         where: {
+          deletedAt: null,
           code: { equals: parsed.data.code, mode: 'insensitive' },
           id: { not: id },
         },
@@ -159,13 +164,28 @@ adminShortlinksRouter.patch('/:id', async (c) => {
 adminShortlinksRouter.delete('/:id', async (c) => {
   try {
     const id = c.req.param('id');
-    await prisma.shortLink.delete({ where: { id } });
-    return c.json({ success: true, message: 'Shortlink deleted successfully.' });
+    const existing = await prisma.shortLink.findFirst({
+      where: { id, deletedAt: null },
+      select: { id: true, code: true },
+    });
+    if (!existing) {
+      return c.json({ success: false, error: 'Shortlink not found.' }, 404);
+    }
+    const ts = Date.now();
+    await prisma.shortLink.update({
+      where: { id },
+      data: {
+        deletedAt: new Date(ts),
+        isActive: false,
+        code: buildDeletedUniqueValue(existing.code, 80, ts) ?? existing.code,
+      },
+    });
+    return c.json({ success: true, message: 'Shortlink archived successfully.' });
   } catch (err: unknown) {
     if (getPrismaErrorCode(err) === 'P2025') {
       return c.json({ success: false, error: 'Shortlink not found.' }, 404);
     }
-    const message = err instanceof Error ? err.message : 'Failed to delete shortlink.';
+    const message = err instanceof Error ? err.message : 'Failed to archive shortlink.';
     return c.json({ success: false, error: message }, 500);
   }
 });

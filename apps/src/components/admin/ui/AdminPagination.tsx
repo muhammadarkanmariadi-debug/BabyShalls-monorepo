@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useAdminI18n } from '@/features/admin/i18n/AdminPreferencesContext';
 
 export function usePaginatedList<T>(items: T[], defaultPageSize = 10) {
   const [page, setPage] = useState(1);
@@ -71,6 +72,7 @@ export function AdminPagination({
   onPageSizeChange,
   pageSizeOptions = [10, 25, 50],
 }: AdminPaginationProps) {
+  const { t } = useAdminI18n();
   if (totalItems === 0) return null;
 
   const startNum = (page - 1) * pageSize + 1;
@@ -81,8 +83,7 @@ export function AdminPagination({
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-[#F2E4D6] text-xs text-[#7A5644]">
       <div className="flex flex-wrap items-center gap-3">
         <span className="tabular-nums">
-          Showing <strong className="text-[#4A2A1C]">{startNum}–{endNum}</strong> of{' '}
-          <strong className="text-[#4A2A1C]">{totalItems}</strong>
+          {t('common.showingRange', { start: startNum, end: endNum, total: totalItems })}
         </span>
         <label className="inline-flex items-center gap-1.5">
           <span>Rows:</span>
@@ -107,11 +108,11 @@ export function AdminPagination({
             type="button"
             disabled={page <= 1}
             onClick={() => onPageChange(page - 1)}
-            aria-label="Previous page"
+            aria-label={t('common.prev')}
             className="h-8 px-2.5 rounded-md border border-[#E6D2C0] bg-white text-[#4A2A1C] hover:bg-[#FFFBF5] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer inline-flex items-center gap-1"
           >
             <ChevronLeft className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Prev</span>
+            <span className="hidden sm:inline">{t('common.prev')}</span>
           </button>
 
           {visiblePages.map((entry, idx) =>
@@ -139,10 +140,10 @@ export function AdminPagination({
             type="button"
             disabled={page >= totalPages}
             onClick={() => onPageChange(page + 1)}
-            aria-label="Next page"
+            aria-label={t('common.next')}
             className="h-8 px-2.5 rounded-md border border-[#E6D2C0] bg-white text-[#4A2A1C] hover:bg-[#FFFBF5] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer inline-flex items-center gap-1"
           >
-            <span className="hidden sm:inline">Next</span>
+            <span className="hidden sm:inline">{t('common.next')}</span>
             <ChevronRight className="w-3.5 h-3.5" />
           </button>
         </div>

@@ -94,6 +94,23 @@
   --foreground: #4A2A1C;
 }
 
+/* Scoped Admin Panel font-size scaling (cleaned up when leaving /admin/*) */
+html[data-admin-font-scale="sm"] {
+  font-size: 87.5%;
+}
+
+html[data-admin-font-scale="md"] {
+  font-size: 100%;
+}
+
+html[data-admin-font-scale="lg"] {
+  font-size: 112.5%;
+}
+
+html[data-admin-font-scale="xl"] {
+  font-size: 125%;
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;

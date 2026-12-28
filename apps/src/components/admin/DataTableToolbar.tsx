@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { ArrowUpDown, RotateCcw, Search, X } from 'lucide-react';
+import { useAdminI18n } from '@/features/admin/i18n/AdminPreferencesContext';
 
 export interface FilterOption {
   label: string;
@@ -31,15 +32,15 @@ interface DataTableToolbarProps {
 export function DataTableToolbar({
   searchValue,
   onSearchChange,
-  searchPlaceholder = 'Search...',
+  searchPlaceholder,
   filterValue,
   onFilterChange,
   filterOptions,
-  filterLabel = 'All',
+  filterLabel,
   secondaryFilterValue,
   onSecondaryFilterChange,
   secondaryFilterOptions,
-  secondaryFilterLabel = 'All',
+  secondaryFilterLabel,
   sortValue,
   onSortChange,
   sortOptions,
@@ -47,6 +48,11 @@ export function DataTableToolbar({
   onResetFilters,
   rightAction,
 }: DataTableToolbarProps) {
+  const { t } = useAdminI18n();
+  const effectiveSearchPlaceholder = searchPlaceholder ?? `${t('common.search')}...`;
+  const effectiveFilterLabel = filterLabel ?? t('common.all');
+  const effectiveSecondaryLabel = secondaryFilterLabel ?? t('common.all');
+
   return (
     <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-[#FFFBF5] border border-[#F2E4D6] rounded-md p-3">
       <div className="flex flex-wrap flex-1 items-center gap-2">
@@ -56,7 +62,7 @@ export function DataTableToolbar({
             type="text"
             value={searchValue}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder={searchPlaceholder}
+            placeholder={effectiveSearchPlaceholder}
             className="w-full h-9 pl-9 pr-8 text-xs bg-white border border-[#E6D2C0] rounded-md text-[#4A2A1C] placeholder-[#C9B3A5] focus:outline-none focus:border-[#B05A26]"
           />
           {searchValue && (
@@ -75,10 +81,10 @@ export function DataTableToolbar({
           <select
             value={filterValue}
             onChange={(e) => onFilterChange(e.target.value)}
-            aria-label={filterLabel}
+            aria-label={effectiveFilterLabel}
             className="h-9 px-3 text-xs font-semibold bg-white border border-[#E6D2C0] rounded-md text-[#4A2A1C] focus:outline-none focus:border-[#B05A26]"
           >
-            <option value="ALL">{filterLabel}</option>
+            <option value="ALL">{effectiveFilterLabel}</option>
             {filterOptions.map((opt) => (
               <option key={opt.value} value={opt.value}>
                 {opt.label}
@@ -91,10 +97,10 @@ export function DataTableToolbar({
           <select
             value={secondaryFilterValue}
             onChange={(e) => onSecondaryFilterChange(e.target.value)}
-            aria-label={secondaryFilterLabel}
+            aria-label={effectiveSecondaryLabel}
             className="h-9 px-3 text-xs font-semibold bg-white border border-[#E6D2C0] rounded-md text-[#4A2A1C] focus:outline-none focus:border-[#B05A26]"
           >
-            <option value="ALL">{secondaryFilterLabel}</option>
+            <option value="ALL">{effectiveSecondaryLabel}</option>
             {secondaryFilterOptions.map((opt) => (
               <option key={opt.value} value={opt.value}>
                 {opt.label}
@@ -128,7 +134,7 @@ export function DataTableToolbar({
             className="h-9 px-3 rounded-md border border-[#E6D2C0] bg-white hover:bg-[#FFF6EA] text-xs font-semibold text-[#7A5644] hover:text-[#4A2A1C] inline-flex items-center gap-1.5 cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            <span>Reset</span>
+            <span>{t('common.reset')}</span>
           </button>
         )}
       </div>

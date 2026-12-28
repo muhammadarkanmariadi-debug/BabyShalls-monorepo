@@ -71,6 +71,7 @@ async function loadUserNotificationFeed(userId: string) {
     }),
     prisma.notificationBroadcast.findMany({
       where: {
+        deletedAt: null,
         status: { in: [BroadcastStatus.PUBLISHED, BroadcastStatus.SCHEDULED] },
         publishedAt: { lte: now, gte: user.createdAt },
         audience: { in: allowedAudiences },
@@ -323,7 +324,7 @@ notificationsRouter.patch('/:source/:id/read', async (c) => {
       }
     } else if (source === 'broadcast') {
       const broadcast = await prisma.notificationBroadcast.findUnique({ where: { id } });
-      if (!broadcast) {
+      if (!broadcast || broadcast.deletedAt) {
         return c.json({ success: false, error: 'Notification not found.' }, 404);
       }
       await prisma.notificationBroadcastReceipt.upsert({

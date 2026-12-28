@@ -8,6 +8,7 @@ import {
   ORDER_STATUS_LABELS,
 } from '@/lib/domain/order-status';
 import { formatIDR } from '@/lib/utils';
+import { useAdminI18n } from '@/features/admin/i18n/AdminPreferencesContext';
 import { getOrderCustomerName } from './constants';
 
 interface OrdersTableProps {
@@ -25,17 +26,19 @@ export function OrdersTable({
   onOpenReceipt,
   onOpenDetail,
 }: OrdersTableProps) {
+  const { t, dateLocale } = useAdminI18n();
+
   return (
     <div className="overflow-x-auto rounded-md border border-[#E6D2C0]">
       <table className="w-full text-left text-xs">
         <thead className="bg-[#FFFBF5] text-[#4A2A1C] font-semibold border-b border-[#E6D2C0]">
           <tr>
-            <th className="py-3 px-3.5">Order ID</th>
-            <th className="py-3 px-3.5">Customer</th>
-            <th className="py-3 px-3.5">Status</th>
-            <th className="py-3 px-3.5">Courier &amp; Waybill</th>
-            <th className="py-3 px-3.5">Total</th>
-            <th className="py-3 px-3.5 text-right">Actions</th>
+            <th className="py-3 px-3.5">{t('orders.col.orderId')}</th>
+            <th className="py-3 px-3.5">{t('orders.col.customer')}</th>
+            <th className="py-3 px-3.5">{t('orders.col.status')}</th>
+            <th className="py-3 px-3.5">{t('orders.col.shipping')}</th>
+            <th className="py-3 px-3.5">{t('orders.col.total')}</th>
+            <th className="py-3 px-3.5 text-right">{t('orders.col.actions')}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-[#F2E4D6]">
@@ -46,7 +49,7 @@ export function OrdersTable({
                 <td className="py-3 px-3.5 font-bold text-[#4A2A1C]">
                   <div>{ord.orderNumber}</div>
                   <div className="text-[10px] font-normal text-[#7A5644]">
-                    {new Date(ord.createdAt).toLocaleDateString('en-US', {
+                    {new Date(ord.createdAt).toLocaleDateString(dateLocale, {
                       day: '2-digit',
                       month: 'short',
                       year: 'numeric',
@@ -87,7 +90,7 @@ export function OrdersTable({
                         onClick={() => onOpenWaybill(ord)}
                         className="px-2.5 py-1 rounded-md bg-[#FFF1C7] text-[#8A5A00] border border-[#F7C94B] font-semibold hover:bg-[#F9E0C8] cursor-pointer transition-colors"
                       >
-                        {ord.waybillNumber ? 'Edit Waybill' : 'Enter Waybill'}
+                        {ord.waybillNumber ? t('orders.action.waybill') : t('orders.action.addWaybill')}
                       </button>
                     )}
                     {ord.waybillNumber && (
@@ -102,7 +105,7 @@ export function OrdersTable({
                         className="px-2.5 py-1 rounded-md bg-[#DDF1E5] text-[#2A6E37] border border-[#82BC85] font-semibold hover:bg-[#A7DBB8]/40 inline-flex items-center gap-1 cursor-pointer transition-colors"
                         title="Track Waybill"
                       >
-                        <Search className="w-3 h-3" /> Track
+                        <Search className="w-3 h-3" /> {t('orders.action.track')}
                       </button>
                     )}
                     <button

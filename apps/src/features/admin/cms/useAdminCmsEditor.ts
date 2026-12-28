@@ -6,6 +6,7 @@ import { useAdminCms, useUpdateAdminCms } from '@/hooks/useAdminDashboard';
 import { DEFAULT_HERO_SLIDES, HeroSlideCms, parseHeroSlides } from '@/hooks/useCms';
 import { CmsData, CmsFaqItem, initialCmsData } from '@/context/CmsContext';
 import { extractApiError } from '@/lib/axios';
+import { useAdminI18n } from '@/features/admin/i18n/AdminPreferencesContext';
 import { normalizeWhatsAppNumber } from '@/components/admin/ui/PhoneInput';
 import {
   type CmsPageId,
@@ -15,6 +16,7 @@ import {
 } from './cms-constants';
 
 export function useAdminCmsEditor(enabled: boolean) {
+  const { t } = useAdminI18n();
   const { data: cmsData, isLoading, isError, error, refetch } = useAdminCms(enabled);
   const updateCmsMutation = useUpdateAdminCms();
 
@@ -126,12 +128,12 @@ export function useAdminCmsEditor(enabled: boolean) {
         about_hours_weekday: draft.store.operatingHours,
         about_block_3_email: draft.store.email || 'halo@babyshalls.com',
       });
-      toast.success('Website content saved & published!');
+      toast.success(t('cms.toast.saved'));
       setDrawerSection(null);
     } catch (err) {
-      toast.error(extractApiError(err, 'Failed to save CMS content.'));
+      toast.error(extractApiError(err, t('cms.toast.saveFailed')));
     }
-  }, [draft, heroSlides, updateCmsMutation, validateDraft]);
+  }, [draft, heroSlides, t, updateCmsMutation, validateDraft]);
 
   const handleConfirmReset = useCallback(() => {
     setDraft(initialCmsData);

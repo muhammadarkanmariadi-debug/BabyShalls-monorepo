@@ -41,6 +41,7 @@ export type ShortLinkMinAggregateOutputType = {
   title: string | null
   clicks: number | null
   isActive: boolean | null
+  deletedAt: Date | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -52,6 +53,7 @@ export type ShortLinkMaxAggregateOutputType = {
   title: string | null
   clicks: number | null
   isActive: boolean | null
+  deletedAt: Date | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -63,6 +65,7 @@ export type ShortLinkCountAggregateOutputType = {
   title: number
   clicks: number
   isActive: number
+  deletedAt: number
   createdAt: number
   updatedAt: number
   _all: number
@@ -84,6 +87,7 @@ export type ShortLinkMinAggregateInputType = {
   title?: true
   clicks?: true
   isActive?: true
+  deletedAt?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -95,6 +99,7 @@ export type ShortLinkMaxAggregateInputType = {
   title?: true
   clicks?: true
   isActive?: true
+  deletedAt?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -106,6 +111,7 @@ export type ShortLinkCountAggregateInputType = {
   title?: true
   clicks?: true
   isActive?: true
+  deletedAt?: true
   createdAt?: true
   updatedAt?: true
   _all?: true
@@ -204,6 +210,7 @@ export type ShortLinkGroupByOutputType = {
   title: string | null
   clicks: number
   isActive: boolean
+  deletedAt: Date | null
   createdAt: Date
   updatedAt: Date
   _count: ShortLinkCountAggregateOutputType | null
@@ -238,6 +245,7 @@ export type ShortLinkWhereInput = {
   title?: Prisma.StringNullableFilter<"ShortLink"> | string | null
   clicks?: Prisma.IntFilter<"ShortLink"> | number
   isActive?: Prisma.BoolFilter<"ShortLink"> | boolean
+  deletedAt?: Prisma.DateTimeNullableFilter<"ShortLink"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"ShortLink"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"ShortLink"> | Date | string
 }
@@ -249,6 +257,7 @@ export type ShortLinkOrderByWithRelationInput = {
   title?: Prisma.SortOrderInput | Prisma.SortOrder
   clicks?: Prisma.SortOrder
   isActive?: Prisma.SortOrder
+  deletedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -263,6 +272,7 @@ export type ShortLinkWhereUniqueInput = Prisma.AtLeast<{
   title?: Prisma.StringNullableFilter<"ShortLink"> | string | null
   clicks?: Prisma.IntFilter<"ShortLink"> | number
   isActive?: Prisma.BoolFilter<"ShortLink"> | boolean
+  deletedAt?: Prisma.DateTimeNullableFilter<"ShortLink"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"ShortLink"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"ShortLink"> | Date | string
 }, "id" | "code">
@@ -274,6 +284,7 @@ export type ShortLinkOrderByWithAggregationInput = {
   title?: Prisma.SortOrderInput | Prisma.SortOrder
   clicks?: Prisma.SortOrder
   isActive?: Prisma.SortOrder
+  deletedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.ShortLinkCountOrderByAggregateInput
@@ -293,6 +304,7 @@ export type ShortLinkScalarWhereWithAggregatesInput = {
   title?: Prisma.StringNullableWithAggregatesFilter<"ShortLink"> | string | null
   clicks?: Prisma.IntWithAggregatesFilter<"ShortLink"> | number
   isActive?: Prisma.BoolWithAggregatesFilter<"ShortLink"> | boolean
+  deletedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"ShortLink"> | Date | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"ShortLink"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"ShortLink"> | Date | string
 }
@@ -304,6 +316,7 @@ export type ShortLinkCreateInput = {
   title?: string | null
   clicks?: number
   isActive?: boolean
+  deletedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -315,6 +328,7 @@ export type ShortLinkUncheckedCreateInput = {
   title?: string | null
   clicks?: number
   isActive?: boolean
+  deletedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -326,6 +340,7 @@ export type ShortLinkUpdateInput = {
   title?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   clicks?: Prisma.IntFieldUpdateOperationsInput | number
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -337,6 +352,7 @@ export type ShortLinkUncheckedUpdateInput = {
   title?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   clicks?: Prisma.IntFieldUpdateOperationsInput | number
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -348,6 +364,7 @@ export type ShortLinkCreateManyInput = {
   title?: string | null
   clicks?: number
   isActive?: boolean
+  deletedAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -359,6 +376,7 @@ export type ShortLinkUpdateManyMutationInput = {
   title?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   clicks?: Prisma.IntFieldUpdateOperationsInput | number
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -370,6 +388,7 @@ export type ShortLinkUncheckedUpdateManyInput = {
   title?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   clicks?: Prisma.IntFieldUpdateOperationsInput | number
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -381,6 +400,7 @@ export type ShortLinkCountOrderByAggregateInput = {
   title?: Prisma.SortOrder
   clicks?: Prisma.SortOrder
   isActive?: Prisma.SortOrder
+  deletedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -396,6 +416,7 @@ export type ShortLinkMaxOrderByAggregateInput = {
   title?: Prisma.SortOrder
   clicks?: Prisma.SortOrder
   isActive?: Prisma.SortOrder
+  deletedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -407,6 +428,7 @@ export type ShortLinkMinOrderByAggregateInput = {
   title?: Prisma.SortOrder
   clicks?: Prisma.SortOrder
   isActive?: Prisma.SortOrder
+  deletedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -424,6 +446,7 @@ export type ShortLinkSelect<ExtArgs extends runtime.Types.Extensions.InternalArg
   title?: boolean
   clicks?: boolean
   isActive?: boolean
+  deletedAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["shortLink"]>
@@ -435,6 +458,7 @@ export type ShortLinkSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Ext
   title?: boolean
   clicks?: boolean
   isActive?: boolean
+  deletedAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["shortLink"]>
@@ -446,6 +470,7 @@ export type ShortLinkSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Ext
   title?: boolean
   clicks?: boolean
   isActive?: boolean
+  deletedAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["shortLink"]>
@@ -457,11 +482,12 @@ export type ShortLinkSelectScalar = {
   title?: boolean
   clicks?: boolean
   isActive?: boolean
+  deletedAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type ShortLinkOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "code" | "targetUrl" | "title" | "clicks" | "isActive" | "createdAt" | "updatedAt", ExtArgs["result"]["shortLink"]>
+export type ShortLinkOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "code" | "targetUrl" | "title" | "clicks" | "isActive" | "deletedAt" | "createdAt" | "updatedAt", ExtArgs["result"]["shortLink"]>
 
 export type $ShortLinkPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "ShortLink"
@@ -473,6 +499,7 @@ export type $ShortLinkPayload<ExtArgs extends runtime.Types.Extensions.InternalA
     title: string | null
     clicks: number
     isActive: boolean
+    deletedAt: Date | null
     createdAt: Date
     updatedAt: Date
   }, ExtArgs["result"]["shortLink"]>
@@ -904,6 +931,7 @@ export interface ShortLinkFieldRefs {
   readonly title: Prisma.FieldRef<"ShortLink", 'String'>
   readonly clicks: Prisma.FieldRef<"ShortLink", 'Int'>
   readonly isActive: Prisma.FieldRef<"ShortLink", 'Boolean'>
+  readonly deletedAt: Prisma.FieldRef<"ShortLink", 'DateTime'>
   readonly createdAt: Prisma.FieldRef<"ShortLink", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"ShortLink", 'DateTime'>
 }

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { BookOpen, CalendarCheck, FileText, Package, Plus, ShoppingBag, Tag, Truck } from 'lucide-react';
 import type { AdminStats } from '@/hooks/useAdminDashboard';
 import { formatIDR } from '@/lib/utils';
+import { useAdminI18n } from '@/features/admin/i18n/AdminPreferencesContext';
 import { SalesAnalyticsChart } from './SalesAnalyticsChart';
 
 interface AdminOverviewTabProps {
@@ -28,12 +29,13 @@ export function AdminOverviewTab({
   outOfStockCount,
   onSelectTab,
 }: AdminOverviewTabProps) {
+  const { t } = useAdminI18n();
   const todoItems = [
-    { label: 'Unpaid Orders', count: unpaidOrdersCount, sub: 'Awaiting customer payment', onClick: () => onSelectTab('orders', { status: 'PENDING_PAYMENT' }) },
-    { label: 'To Process & Ship', count: pendingOrdersCount, sub: 'Ready for packing / waybill', onClick: () => onSelectTab('orders', { status: 'TO_SHIP' }) },
-    { label: 'Low Stock SKUs', count: lowStockCount, sub: '1–5 units remaining', onClick: () => onSelectTab('products', { stock: 'LOW_STOCK' }) },
-    { label: 'Sold Out SKUs', count: outOfStockCount, sub: 'Restock or archive', onClick: () => onSelectTab('products', { stock: 'OUT_OF_STOCK' }) },
-    { label: 'Book Requests', count: stats?.pendingBookRequests ?? 0, sub: 'Pending sourcing quotes', onClick: () => onSelectTab('requests') },
+    { label: t('dashboard.kpi.unpaidOrders'), count: unpaidOrdersCount, sub: t('orders.tab.pendingPayment'), onClick: () => onSelectTab('orders', { status: 'PENDING_PAYMENT' }) },
+    { label: t('dashboard.kpi.pendingOrders'), count: pendingOrdersCount, sub: t('orders.tab.paid'), onClick: () => onSelectTab('orders', { status: 'TO_SHIP' }) },
+    { label: t('dashboard.kpi.lowStock'), count: lowStockCount, sub: '1–5', onClick: () => onSelectTab('products', { stock: 'LOW_STOCK' }) },
+    { label: t('dashboard.kpi.outOfStock'), count: outOfStockCount, sub: '0', onClick: () => onSelectTab('products', { stock: 'OUT_OF_STOCK' }) },
+    { label: t('dashboard.kpi.bookRequests'), count: stats?.pendingBookRequests ?? 0, sub: t('nav.requests'), onClick: () => onSelectTab('requests') },
   ];
 
   return (
@@ -44,22 +46,10 @@ export function AdminOverviewTab({
             Boutique Citraland Malang · Open Today 10:00 AM – 5:00 PM WIB
           </p>
           <h2 className="font-heading text-xl sm:text-2xl font-bold text-[#4A2A1C] tracking-tight">
-            Welcome back, {adminName}
+            {t('dashboard.welcome', { name: adminName })}
           </h2>
           <p className="text-xs sm:text-sm text-[#7A5644] leading-relaxed">
-            You have{' '}
-            <strong className="font-semibold text-[#4A2A1C]">
-              {pendingOrdersCount} {pendingOrdersCount === 1 ? 'order' : 'orders'}
-            </strong>{' '}
-            to process,{' '}
-            <strong className="font-semibold text-[#4A2A1C]">
-              {stats?.totalEventRegistrations ?? 0} workshop registrations
-            </strong>
-            , and{' '}
-            <strong className="font-semibold text-[#4A2A1C]">
-              {stats?.totalBookRequests ?? 0} book requests
-            </strong>
-            .
+            {t('dashboard.subtitle')}
           </p>
         </div>
 
@@ -69,7 +59,7 @@ export function AdminOverviewTab({
             className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#B05A26] hover:bg-[#8E431A] text-white text-xs font-semibold rounded-md transition-colors"
           >
             <Plus size={14} />
-            <span>Add Product</span>
+            <span>{t('catalog.addProduct')}</span>
           </Link>
           <button
             type="button"
@@ -77,7 +67,7 @@ export function AdminOverviewTab({
             className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-[#FFFBF5] border border-[#E6D2C0] hover:border-[#B05A26] text-xs font-semibold text-[#4A2A1C] rounded-md transition-colors cursor-pointer"
           >
             <Truck size={14} className="text-[#B05A26]" />
-            <span>To Process ({pendingOrdersCount})</span>
+            <span>{t('dashboard.viewOrders')} ({pendingOrdersCount})</span>
           </button>
           <button
             type="button"
@@ -85,7 +75,7 @@ export function AdminOverviewTab({
             className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-[#FFFBF5] border border-[#E6D2C0] hover:border-[#B05A26] text-xs font-semibold text-[#4A2A1C] rounded-md transition-colors cursor-pointer"
           >
             <CalendarCheck size={14} className="text-[#B05A26]" />
-            <span>Workshops</span>
+            <span>{t('dashboard.viewWorkshops')}</span>
           </button>
           <button
             type="button"
@@ -93,7 +83,7 @@ export function AdminOverviewTab({
             className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-[#FFFBF5] border border-[#E6D2C0] hover:border-[#B05A26] text-xs font-semibold text-[#4A2A1C] rounded-md transition-colors cursor-pointer"
           >
             <FileText size={14} className="text-[#B05A26]" />
-            <span>Edit CMS</span>
+            <span>{t('nav.cms')}</span>
           </button>
         </div>
       </section>
@@ -141,11 +131,11 @@ export function AdminOverviewTab({
         aria-label="Key store metrics"
         className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4"
       >
-        <KpiCard label="Total Revenue" value={formatIDR(stats?.totalRevenue ?? 0)} caption="Paid store transactions" icon={Tag} highlightValue onClick={() => onSelectTab('orders')} />
-        <KpiCard label="Total Orders" value={String(stats?.totalOrders ?? 0)} caption={`${pendingOrdersCount} pending fulfillment`} icon={ShoppingBag} onClick={() => onSelectTab('orders')} />
-        <KpiCard label="Total Products" value={String(stats?.totalProducts ?? 0)} caption="Active catalog SKUs" icon={Package} onClick={() => onSelectTab('products')} />
-        <KpiCard label="Workshop Seats" value={String(stats?.totalEventRegistrations ?? 0)} caption="Registered participants" icon={CalendarCheck} onClick={() => onSelectTab('workshops')} />
-        <KpiCard label="Book Requests" value={String(stats?.totalBookRequests ?? 0)} caption={`${stats?.pendingBookRequests ?? 0} pending review`} icon={BookOpen} onClick={() => onSelectTab('requests')} />
+        <KpiCard label={t('dashboard.kpi.revenue')} value={formatIDR(stats?.totalRevenue ?? 0)} caption={t('orders.tab.paid')} icon={Tag} highlightValue onClick={() => onSelectTab('orders')} />
+        <KpiCard label={t('dashboard.kpi.orders')} value={String(stats?.totalOrders ?? 0)} caption={`${pendingOrdersCount} ${t('dashboard.kpi.pendingOrders')}`} icon={ShoppingBag} onClick={() => onSelectTab('orders')} />
+        <KpiCard label={t('dashboard.kpi.products')} value={String(stats?.totalProducts ?? 0)} caption={t('nav.products')} icon={Package} onClick={() => onSelectTab('products')} />
+        <KpiCard label={t('dashboard.kpi.eventRegs')} value={String(stats?.totalEventRegistrations ?? 0)} caption={t('events.attendees')} icon={CalendarCheck} onClick={() => onSelectTab('workshops')} />
+        <KpiCard label={t('dashboard.kpi.bookRequests')} value={String(stats?.totalBookRequests ?? 0)} caption={`${stats?.pendingBookRequests ?? 0} ${t('nav.requests')}`} icon={BookOpen} onClick={() => onSelectTab('requests')} />
       </section>
 
       <SalesAnalyticsChart enabled={enabled} />

@@ -112,7 +112,10 @@ model User {
   notifications           UserNotification[]
   broadcastReceipts       NotificationBroadcastReceipt[]
   orderResolutions        OrderResolution[]
+  deletedAt               DateTime?
   createdAt               DateTime                       @default(now())
+
+  @@index([deletedAt])
 }
 
 model OtpCode {
@@ -158,11 +161,13 @@ model NotificationBroadcast {
   referenceId   String?
   createdById   String?
   receipts      NotificationBroadcastReceipt[]
+  deletedAt     DateTime?
   createdAt     DateTime                       @default(now())
   updatedAt     DateTime                       @updatedAt
 
   @@index([status, publishedAt])
   @@index([category, publishedAt])
+  @@index([deletedAt])
 }
 
 model NotificationBroadcastReceipt {
@@ -221,8 +226,11 @@ model Category {
   sortOrder     Int           @default(0)
   subCategories SubCategory[]
   products      Product[]
+  deletedAt     DateTime?
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
+
+  @@index([deletedAt])
 }
 
 model SubCategory {
@@ -235,10 +243,12 @@ model SubCategory {
   badge       String?
   sortOrder   Int       @default(0)
   products    Product[]
+  deletedAt   DateTime?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
   @@unique([categoryId, slug])
+  @@index([deletedAt])
 }
 
 model Product {
@@ -279,8 +289,11 @@ model Product {
   cartItems  CartItem[]
   wishlists  Wishlist[]
   orderItems OrderItem[]
+  deletedAt  DateTime?
   createdAt  DateTime    @default(now())
   updatedAt  DateTime    @updatedAt
+
+  @@index([deletedAt])
 }
 
 model ProductImage {
@@ -333,8 +346,11 @@ model Coupon {
   usedCount     Int          @default(0)
   expiresAt     DateTime?
   isActive      Boolean      @default(true)
+  deletedAt     DateTime?
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
+
+  @@index([deletedAt])
 }
 
 model Order {
@@ -464,13 +480,16 @@ model Event {
   isDraft           Boolean             @default(false)
   isActive          Boolean             @default(true)
   registrations     EventRegistration[]
+  deletedAt         DateTime?
   createdAt         DateTime            @default(now())
+
+  @@index([deletedAt])
 }
 
 model EventRegistration {
   id              String   @id @default(uuid())
   eventId         String
-  event           Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  event           Event    @relation(fields: [eventId], references: [id], onDelete: Restrict)
   userId          String?
   user            User?    @relation(fields: [userId], references: [id])
   participantName String
@@ -500,7 +519,10 @@ model BookRequest {
   whatsappNumber    String
   status            String   @default("PENDING") // PENDING, QUOTED, ORDERED, COMPLETED
   adminNotes        String?  @db.Text
+  deletedAt         DateTime?
   createdAt         DateTime @default(now())
+
+  @@index([deletedAt])
 }
 
 model SiteContent {
@@ -590,6 +612,9 @@ model ShortLink {
   title     String?
   clicks    Int      @default(0)
   isActive  Boolean  @default(true)
+  deletedAt DateTime?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([deletedAt])
 }

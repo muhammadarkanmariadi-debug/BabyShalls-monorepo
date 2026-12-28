@@ -53,6 +53,7 @@ export type EventMinAggregateOutputType = {
   quota: number | null
   isDraft: boolean | null
   isActive: boolean | null
+  deletedAt: Date | null
   createdAt: Date | null
 }
 
@@ -73,6 +74,7 @@ export type EventMaxAggregateOutputType = {
   quota: number | null
   isDraft: boolean | null
   isActive: boolean | null
+  deletedAt: Date | null
   createdAt: Date | null
 }
 
@@ -94,6 +96,7 @@ export type EventCountAggregateOutputType = {
   agenda: number
   isDraft: number
   isActive: number
+  deletedAt: number
   createdAt: number
   _all: number
 }
@@ -126,6 +129,7 @@ export type EventMinAggregateInputType = {
   quota?: true
   isDraft?: true
   isActive?: true
+  deletedAt?: true
   createdAt?: true
 }
 
@@ -146,6 +150,7 @@ export type EventMaxAggregateInputType = {
   quota?: true
   isDraft?: true
   isActive?: true
+  deletedAt?: true
   createdAt?: true
 }
 
@@ -167,6 +172,7 @@ export type EventCountAggregateInputType = {
   agenda?: true
   isDraft?: true
   isActive?: true
+  deletedAt?: true
   createdAt?: true
   _all?: true
 }
@@ -275,6 +281,7 @@ export type EventGroupByOutputType = {
   agenda: runtime.JsonValue | null
   isDraft: boolean
   isActive: boolean
+  deletedAt: Date | null
   createdAt: Date
   _count: EventCountAggregateOutputType | null
   _avg: EventAvgAggregateOutputType | null
@@ -319,6 +326,7 @@ export type EventWhereInput = {
   agenda?: Prisma.JsonNullableFilter<"Event">
   isDraft?: Prisma.BoolFilter<"Event"> | boolean
   isActive?: Prisma.BoolFilter<"Event"> | boolean
+  deletedAt?: Prisma.DateTimeNullableFilter<"Event"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"Event"> | Date | string
   registrations?: Prisma.EventRegistrationListRelationFilter
 }
@@ -341,6 +349,7 @@ export type EventOrderByWithRelationInput = {
   agenda?: Prisma.SortOrderInput | Prisma.SortOrder
   isDraft?: Prisma.SortOrder
   isActive?: Prisma.SortOrder
+  deletedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   registrations?: Prisma.EventRegistrationOrderByRelationAggregateInput
 }
@@ -366,6 +375,7 @@ export type EventWhereUniqueInput = Prisma.AtLeast<{
   agenda?: Prisma.JsonNullableFilter<"Event">
   isDraft?: Prisma.BoolFilter<"Event"> | boolean
   isActive?: Prisma.BoolFilter<"Event"> | boolean
+  deletedAt?: Prisma.DateTimeNullableFilter<"Event"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"Event"> | Date | string
   registrations?: Prisma.EventRegistrationListRelationFilter
 }, "id" | "slug" | "shortCode">
@@ -388,6 +398,7 @@ export type EventOrderByWithAggregationInput = {
   agenda?: Prisma.SortOrderInput | Prisma.SortOrder
   isDraft?: Prisma.SortOrder
   isActive?: Prisma.SortOrder
+  deletedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   _count?: Prisma.EventCountOrderByAggregateInput
   _avg?: Prisma.EventAvgOrderByAggregateInput
@@ -417,6 +428,7 @@ export type EventScalarWhereWithAggregatesInput = {
   agenda?: Prisma.JsonNullableWithAggregatesFilter<"Event">
   isDraft?: Prisma.BoolWithAggregatesFilter<"Event"> | boolean
   isActive?: Prisma.BoolWithAggregatesFilter<"Event"> | boolean
+  deletedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Event"> | Date | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Event"> | Date | string
 }
 
@@ -438,6 +450,7 @@ export type EventCreateInput = {
   agenda?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   isDraft?: boolean
   isActive?: boolean
+  deletedAt?: Date | string | null
   createdAt?: Date | string
   registrations?: Prisma.EventRegistrationCreateNestedManyWithoutEventInput
 }
@@ -460,6 +473,7 @@ export type EventUncheckedCreateInput = {
   agenda?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   isDraft?: boolean
   isActive?: boolean
+  deletedAt?: Date | string | null
   createdAt?: Date | string
   registrations?: Prisma.EventRegistrationUncheckedCreateNestedManyWithoutEventInput
 }
@@ -482,6 +496,7 @@ export type EventUpdateInput = {
   agenda?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   isDraft?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   registrations?: Prisma.EventRegistrationUpdateManyWithoutEventNestedInput
 }
@@ -504,6 +519,7 @@ export type EventUncheckedUpdateInput = {
   agenda?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   isDraft?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   registrations?: Prisma.EventRegistrationUncheckedUpdateManyWithoutEventNestedInput
 }
@@ -526,6 +542,7 @@ export type EventCreateManyInput = {
   agenda?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   isDraft?: boolean
   isActive?: boolean
+  deletedAt?: Date | string | null
   createdAt?: Date | string
 }
 
@@ -547,6 +564,7 @@ export type EventUpdateManyMutationInput = {
   agenda?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   isDraft?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -568,6 +586,7 @@ export type EventUncheckedUpdateManyInput = {
   agenda?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   isDraft?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -589,6 +608,7 @@ export type EventCountOrderByAggregateInput = {
   agenda?: Prisma.SortOrder
   isDraft?: Prisma.SortOrder
   isActive?: Prisma.SortOrder
+  deletedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -614,6 +634,7 @@ export type EventMaxOrderByAggregateInput = {
   quota?: Prisma.SortOrder
   isDraft?: Prisma.SortOrder
   isActive?: Prisma.SortOrder
+  deletedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -634,6 +655,7 @@ export type EventMinOrderByAggregateInput = {
   quota?: Prisma.SortOrder
   isDraft?: Prisma.SortOrder
   isActive?: Prisma.SortOrder
+  deletedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -679,6 +701,7 @@ export type EventCreateWithoutRegistrationsInput = {
   agenda?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   isDraft?: boolean
   isActive?: boolean
+  deletedAt?: Date | string | null
   createdAt?: Date | string
 }
 
@@ -700,6 +723,7 @@ export type EventUncheckedCreateWithoutRegistrationsInput = {
   agenda?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   isDraft?: boolean
   isActive?: boolean
+  deletedAt?: Date | string | null
   createdAt?: Date | string
 }
 
@@ -737,6 +761,7 @@ export type EventUpdateWithoutRegistrationsInput = {
   agenda?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   isDraft?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -758,6 +783,7 @@ export type EventUncheckedUpdateWithoutRegistrationsInput = {
   agenda?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   isDraft?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -810,6 +836,7 @@ export type EventSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   agenda?: boolean
   isDraft?: boolean
   isActive?: boolean
+  deletedAt?: boolean
   createdAt?: boolean
   registrations?: boolean | Prisma.Event$registrationsArgs<ExtArgs>
   _count?: boolean | Prisma.EventCountOutputTypeDefaultArgs<ExtArgs>
@@ -833,6 +860,7 @@ export type EventSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensi
   agenda?: boolean
   isDraft?: boolean
   isActive?: boolean
+  deletedAt?: boolean
   createdAt?: boolean
 }, ExtArgs["result"]["event"]>
 
@@ -854,6 +882,7 @@ export type EventSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensi
   agenda?: boolean
   isDraft?: boolean
   isActive?: boolean
+  deletedAt?: boolean
   createdAt?: boolean
 }, ExtArgs["result"]["event"]>
 
@@ -875,10 +904,11 @@ export type EventSelectScalar = {
   agenda?: boolean
   isDraft?: boolean
   isActive?: boolean
+  deletedAt?: boolean
   createdAt?: boolean
 }
 
-export type EventOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "title" | "slug" | "shortCode" | "category" | "speaker" | "ageRecommendation" | "description" | "bannerImage" | "eventDate" | "timeString" | "location" | "price" | "quota" | "agenda" | "isDraft" | "isActive" | "createdAt", ExtArgs["result"]["event"]>
+export type EventOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "title" | "slug" | "shortCode" | "category" | "speaker" | "ageRecommendation" | "description" | "bannerImage" | "eventDate" | "timeString" | "location" | "price" | "quota" | "agenda" | "isDraft" | "isActive" | "deletedAt" | "createdAt", ExtArgs["result"]["event"]>
 export type EventInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   registrations?: boolean | Prisma.Event$registrationsArgs<ExtArgs>
   _count?: boolean | Prisma.EventCountOutputTypeDefaultArgs<ExtArgs>
@@ -909,6 +939,7 @@ export type $EventPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs 
     agenda: runtime.JsonValue | null
     isDraft: boolean
     isActive: boolean
+    deletedAt: Date | null
     createdAt: Date
   }, ExtArgs["result"]["event"]>
   composites: {}
@@ -1351,6 +1382,7 @@ export interface EventFieldRefs {
   readonly agenda: Prisma.FieldRef<"Event", 'Json'>
   readonly isDraft: Prisma.FieldRef<"Event", 'Boolean'>
   readonly isActive: Prisma.FieldRef<"Event", 'Boolean'>
+  readonly deletedAt: Prisma.FieldRef<"Event", 'DateTime'>
   readonly createdAt: Prisma.FieldRef<"Event", 'DateTime'>
 }
     

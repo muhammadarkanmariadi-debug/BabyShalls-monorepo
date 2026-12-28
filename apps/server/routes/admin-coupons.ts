@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { prisma } from '../lib/prisma';
+import { buildDeletedUniqueValue } from '../lib/soft-delete';
 import { publishBroadcastNotification } from '../lib/broadcast';
 import { requireAdmin, requireAuth, type AuthVariables } from '../middleware/auth';
 import {
@@ -30,7 +31,10 @@ function getPrismaErrorCode(err: unknown): string | undefined {
 
 adminCouponsRouter.get('/', async (c) => {
   try {
-    const coupons = await prisma.coupon.findMany({ orderBy: { createdAt: 'desc' } });
+    const coupons = await prisma.coupon.findMany({
+      where: { deletedAt: null },
+      orderBy: { createdAt: 'desc' },
+    });
     return c.json({
       success: true,
       data: coupons.map((cp) => ({
@@ -204,13 +208,28 @@ adminCouponsRouter.patch('/:id', async (c) => {
 adminCouponsRouter.delete('/:id', async (c) => {
   try {
     const id = c.req.param('id');
-    await prisma.coupon.delete({ where: { id } });
-    return c.json({ success: true, data: { id }, message: 'Coupon deleted successfully.' });
+    const existing = await prisma.coupon.findFirst({
+      where: { id, deletedAt: null },
+      select: { id: true, code: true },
+    });
+    if (!existing) {
+      return c.json({ success: false, error: 'Coupon not found.' }, 404);
+    }
+    const ts = Date.now();
+    await prisma.coupon.update({
+      where: { id },
+      data: {
+        deletedAt: new Date(ts),
+        isActive: false,
+        code: buildDeletedUniqueValue(existing.code, 80, ts) ?? existing.code,
+      },
+    });
+    return c.json({ success: true, data: { id }, message: 'Coupon archived successfully.' });
   } catch (err: unknown) {
     if (getPrismaErrorCode(err) === 'P2025') {
       return c.json({ success: false, error: 'Coupon not found.' }, 404);
     }
-    const message = err instanceof Error ? err.message : 'Failed to delete coupon.';
+    const message = err instanceof Error ? err.message : 'Failed to archive coupon.';
     return c.json({ success: false, error: message }, 500);
   }
 });

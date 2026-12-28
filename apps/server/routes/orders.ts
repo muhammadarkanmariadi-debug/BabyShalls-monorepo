@@ -42,6 +42,7 @@ import {
 } from '../lib/order-resolution';
 import { createUserNotification } from '../lib/broadcast';
 import { sendOrderReceiptEmail } from '../lib/mailer';
+import { notifySellerPaidOrder } from '../lib/seller-notifications';
 import { defaultIdempotencyStore } from '../lib/idempotency-store';
 import { calculateCouponDiscount, resolveEffectiveUnitPrice } from '../lib/order-pricing';
 import {
@@ -245,6 +246,7 @@ ordersRouter.post('/', requireAuth, async (c) => {
 
       const dbProducts = await prisma.product.findMany({
         where: {
+          deletedAt: null,
           OR: [{ id: { in: uniqueRequestedIds } }, { slug: { in: uniqueRequestedIds } }],
         },
       });
@@ -254,6 +256,9 @@ ordersRouter.post('/', requireAuth, async (c) => {
         {
           productId: string;
           name: string;
+          sku: string | null;
+          condition: string;
+          prelovedGrade: string | null;
           price: number;
           originalPrice: number | null;
           weight: number;
@@ -290,6 +295,9 @@ ordersRouter.post('/', requireAuth, async (c) => {
         canonicalItemsMap.set(dbProd.id, {
           productId: dbProd.id,
           name: dbProd.name,
+          sku: dbProd.sku ?? null,
+          condition: dbProd.condition,
+          prelovedGrade: dbProd.prelovedGrade ?? null,
           price: Number(dbProd.price),
           originalPrice: dbProd.originalPrice !== null ? Number(dbProd.originalPrice) : null,
           weight: Math.max(1, dbProd.weight || 300),
@@ -429,7 +437,7 @@ ordersRouter.post('/', requireAuth, async (c) => {
               const coupon = await tx.coupon.findUnique({
                 where: { code: normalizedCouponCode },
               });
-              if (!coupon || !coupon.isActive) {
+              if (!coupon || !coupon.isActive || coupon.deletedAt) {
                 throw new OrderDomainError(
                   400,
                   'VALIDATION_ERROR',
@@ -674,6 +682,36 @@ ordersRouter.post('/', requireAuth, async (c) => {
           orderDate: createdOrder.createdAt,
           shippingAddress: `${shippingAddress.address}, ${shippingAddress.city} ${shippingAddress.postalCode || ''}`.trim(),
         });
+      }
+
+      if (grandTotal === 0) {
+        void notifySellerPaidOrder({
+          orderNumber: createdOrder.orderNumber,
+          customerName: shippingAddress.recipientName,
+          customerEmail: customerEmail ?? null,
+          customerPhone: shippingAddress.phone,
+          shippingAddress: `${shippingAddress.address}, ${shippingAddress.city} ${shippingAddress.postalCode || ''}`.trim(),
+          shippingCourier: authoritativeShipping.courierCode,
+          shippingService: authoritativeShipping.courierService,
+          paymentMethod: 'Free / Fully Discounted',
+          paidAt: createdOrder.paidAt ?? createdOrder.createdAt,
+          subtotal: totalAmount,
+          discountAmount,
+          couponCode: createdOrder.couponCode ?? null,
+          shippingCost: authoritativeShipping.shippingCost,
+          totalAmount: grandTotal,
+          isGift,
+          giftNote: isGift && giftNote ? giftNote : null,
+          orderNotes: orderNotes || null,
+          items: sortedItems.map((it) => ({
+            name: it.name,
+            sku: it.sku,
+            condition: it.condition,
+            prelovedGrade: it.prelovedGrade,
+            quantity: it.quantity,
+            price: it.effectivePrice,
+          })),
+        }).catch(() => null);
       }
 
       return {
@@ -1649,11 +1687,25 @@ ordersRouter.post('/ipaymu-webhook', async (c) => {
       const paidOrder = await prisma.order.findUnique({
         where: { orderNumber: paidOrderNumberForEmail },
         include: {
-          user: { select: { email: true, name: true } },
-          items: { include: { product: { select: { name: true } } } },
+          user: { select: { email: true, name: true, phone: true } },
+          items: {
+            include: {
+              product: { select: { name: true, sku: true, condition: true, prelovedGrade: true } },
+            },
+          },
         },
       });
       if (paidOrder) {
+        const addr = (paidOrder.shippingAddress || {}) as Record<string, unknown>;
+        const recipientName = String(addr.recipientName || paidOrder.user.name);
+        const formattedAddress = [addr.address, addr.city, addr.postalCode]
+          .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+          .join(', ');
+        const safeEmail =
+          paidOrder.user?.email && !paidOrder.user.email.endsWith('@guest.babyshalls.local')
+            ? paidOrder.user.email
+            : null;
+
         void createUserNotification({
           userId: paidOrder.userId,
           category: 'ORDER',
@@ -1662,30 +1714,59 @@ ordersRouter.post('/ipaymu-webhook', async (c) => {
           ctaLabel: 'View Order',
           ctaUrl: `/account/orders/${encodeURIComponent(paidOrder.orderNumber)}`,
         }).catch(() => null);
-      }
-      if (paidOrder?.user?.email && !paidOrder.user.email.endsWith('@guest.babyshalls.local')) {
-        const addr = (paidOrder.shippingAddress || {}) as Record<string, string>;
-        await sendOrderReceiptEmail({
-          to: paidOrder.user.email,
-          customerName: addr.recipientName || paidOrder.user.name,
+
+        if (safeEmail) {
+          await sendOrderReceiptEmail({
+            to: safeEmail,
+            customerName: recipientName,
+            orderNumber: paidOrder.orderNumber,
+            statusLabel: 'Payment Confirmed',
+            items: paidOrder.items.map((it) => ({
+              name: it.product.name,
+              quantity: it.quantity,
+              price: Number(it.price),
+            })),
+            subtotal: Number(paidOrder.totalAmount),
+            discountAmount: Number(paidOrder.discountAmount),
+            couponCode: paidOrder.couponCode,
+            shippingCost: Number(paidOrder.shippingCost),
+            totalAmount: Number(paidOrder.grandTotal),
+            shippingCourier: paidOrder.courierCode,
+            shippingService: paidOrder.courierService,
+            paymentMethod: paidOrder.paymentMethod || 'iPaymu Payment Gateway',
+            orderDate: paidOrder.paidAt || paidOrder.createdAt,
+            shippingAddress: formattedAddress,
+          });
+        }
+
+        void notifySellerPaidOrder({
           orderNumber: paidOrder.orderNumber,
-          statusLabel: 'Payment Confirmed',
-          items: paidOrder.items.map((it) => ({
-            name: it.product.name,
-            quantity: it.quantity,
-            price: Number(it.price),
-          })),
+          customerName: recipientName,
+          customerEmail: safeEmail,
+          customerPhone:
+            (typeof addr.phone === 'string' && addr.phone) || paidOrder.user.phone || null,
+          shippingAddress: formattedAddress || 'Malang Boutique Pickup',
+          shippingCourier: paidOrder.courierCode,
+          shippingService: paidOrder.courierService,
+          paymentMethod: paidOrder.paymentMethod || 'iPaymu Payment Gateway',
+          paidAt: paidOrder.paidAt || paidOrder.createdAt,
           subtotal: Number(paidOrder.totalAmount),
           discountAmount: Number(paidOrder.discountAmount),
           couponCode: paidOrder.couponCode,
           shippingCost: Number(paidOrder.shippingCost),
           totalAmount: Number(paidOrder.grandTotal),
-          shippingCourier: paidOrder.courierCode,
-          shippingService: paidOrder.courierService,
-          paymentMethod: paidOrder.paymentMethod || 'iPaymu Payment Gateway',
-          orderDate: paidOrder.paidAt || paidOrder.createdAt,
-          shippingAddress: [addr.address, addr.city, addr.postalCode].filter(Boolean).join(', '),
-        });
+          isGift: Boolean(addr.isGift),
+          giftNote: typeof addr.giftNote === 'string' ? addr.giftNote : null,
+          orderNotes: typeof addr.orderNotes === 'string' ? addr.orderNotes : null,
+          items: paidOrder.items.map((it) => ({
+            name: it.product.name,
+            sku: it.product.sku,
+            condition: it.product.condition,
+            prelovedGrade: it.product.prelovedGrade,
+            quantity: it.quantity,
+            price: Number(it.price),
+          })),
+        }).catch(() => null);
       }
     }
 
@@ -1932,11 +2013,25 @@ ordersRouter.post('/midtrans-webhook', async (c) => {
       const paidOrder = await prisma.order.findUnique({
         where: { orderNumber: paidOrderNumberForEmail },
         include: {
-          user: { select: { email: true, name: true } },
-          items: { include: { product: { select: { name: true } } } },
+          user: { select: { email: true, name: true, phone: true } },
+          items: {
+            include: {
+              product: { select: { name: true, sku: true, condition: true, prelovedGrade: true } },
+            },
+          },
         },
       });
       if (paidOrder) {
+        const addr = (paidOrder.shippingAddress || {}) as Record<string, unknown>;
+        const recipientName = String(addr.recipientName || paidOrder.user.name);
+        const formattedAddress = [addr.address, addr.city, addr.postalCode]
+          .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+          .join(', ');
+        const safeEmail =
+          paidOrder.user?.email && !paidOrder.user.email.endsWith('@guest.babyshalls.local')
+            ? paidOrder.user.email
+            : null;
+
         void createUserNotification({
           userId: paidOrder.userId,
           category: 'ORDER',
@@ -1945,30 +2040,59 @@ ordersRouter.post('/midtrans-webhook', async (c) => {
           ctaLabel: 'View Order',
           ctaUrl: `/account/orders/${encodeURIComponent(paidOrder.orderNumber)}`,
         }).catch(() => null);
-      }
-      if (paidOrder?.user?.email && !paidOrder.user.email.endsWith('@guest.babyshalls.local')) {
-        const addr = (paidOrder.shippingAddress || {}) as Record<string, string>;
-        await sendOrderReceiptEmail({
-          to: paidOrder.user.email,
-          customerName: addr.recipientName || paidOrder.user.name,
+
+        if (safeEmail) {
+          await sendOrderReceiptEmail({
+            to: safeEmail,
+            customerName: recipientName,
+            orderNumber: paidOrder.orderNumber,
+            statusLabel: 'Payment Confirmed',
+            items: paidOrder.items.map((it) => ({
+              name: it.product.name,
+              quantity: it.quantity,
+              price: Number(it.price),
+            })),
+            subtotal: Number(paidOrder.totalAmount),
+            discountAmount: Number(paidOrder.discountAmount),
+            couponCode: paidOrder.couponCode,
+            shippingCost: Number(paidOrder.shippingCost),
+            totalAmount: Number(paidOrder.grandTotal),
+            shippingCourier: paidOrder.courierCode,
+            shippingService: paidOrder.courierService,
+            paymentMethod: paidOrder.paymentMethod || 'Midtrans Payment Gateway',
+            orderDate: paidOrder.paidAt || paidOrder.createdAt,
+            shippingAddress: formattedAddress,
+          });
+        }
+
+        void notifySellerPaidOrder({
           orderNumber: paidOrder.orderNumber,
-          statusLabel: 'Payment Confirmed',
-          items: paidOrder.items.map((it) => ({
-            name: it.product.name,
-            quantity: it.quantity,
-            price: Number(it.price),
-          })),
+          customerName: recipientName,
+          customerEmail: safeEmail,
+          customerPhone:
+            (typeof addr.phone === 'string' && addr.phone) || paidOrder.user.phone || null,
+          shippingAddress: formattedAddress || 'Malang Boutique Pickup',
+          shippingCourier: paidOrder.courierCode,
+          shippingService: paidOrder.courierService,
+          paymentMethod: paidOrder.paymentMethod || 'Midtrans Payment Gateway',
+          paidAt: paidOrder.paidAt || paidOrder.createdAt,
           subtotal: Number(paidOrder.totalAmount),
           discountAmount: Number(paidOrder.discountAmount),
           couponCode: paidOrder.couponCode,
           shippingCost: Number(paidOrder.shippingCost),
           totalAmount: Number(paidOrder.grandTotal),
-          shippingCourier: paidOrder.courierCode,
-          shippingService: paidOrder.courierService,
-          paymentMethod: paidOrder.paymentMethod || 'Midtrans Payment Gateway',
-          orderDate: paidOrder.paidAt || paidOrder.createdAt,
-          shippingAddress: [addr.address, addr.city, addr.postalCode].filter(Boolean).join(', '),
-        });
+          isGift: Boolean(addr.isGift),
+          giftNote: typeof addr.giftNote === 'string' ? addr.giftNote : null,
+          orderNotes: typeof addr.orderNotes === 'string' ? addr.orderNotes : null,
+          items: paidOrder.items.map((it) => ({
+            name: it.product.name,
+            sku: it.product.sku,
+            condition: it.product.condition,
+            prelovedGrade: it.product.prelovedGrade,
+            quantity: it.quantity,
+            price: Number(it.price),
+          })),
+        }).catch(() => null);
       }
     }
 

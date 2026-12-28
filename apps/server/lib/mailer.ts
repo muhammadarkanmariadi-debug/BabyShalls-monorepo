@@ -71,7 +71,7 @@ function wrapEmailLayout(title: string, bodyContent: string): string {
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#FFF6EA;padding:32px 16px;">
     <tr>
       <td align="center">
-        <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="max-width:600px;width:100%;background-color:#FFFFFF;border:1px solid #E6D2C0;border-top:4px solid #B05A26;border-radius:12px;overflow:hidden;">
+        <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="max-width:600px;width:100%;background-color:#FFFFFF;border:1px solid #E6D2C0;border-radius:12px;overflow:hidden;">
           <tr>
             <td style="padding:20px 28px;background-color:#FFFFFF;border-bottom:1px solid #F2E4D6;">
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
@@ -479,6 +479,208 @@ export async function sendOrderReceiptEmail(params: {
     subject: `[BabyShalls] Order Confirmation ${params.orderNumber} (${params.statusLabel})`,
     html,
     text: `Hello ${params.customerName}, order ${params.orderNumber} is currently ${params.statusLabel}. Total: ${formatIDR(params.totalAmount)}.`,
+  });
+}
+
+export interface SellerNewOrderEmailParams {
+  to: string;
+  orderNumber: string;
+  customerName: string;
+  customerEmail?: string | null;
+  customerPhone?: string | null;
+  shippingAddress: string;
+  shippingCourier?: string | null;
+  shippingService?: string | null;
+  paymentMethod?: string | null;
+  paidAt?: string | Date | null;
+  subtotal: number;
+  discountAmount?: number;
+  couponCode?: string | null;
+  shippingCost: number;
+  totalAmount: number;
+  isGift?: boolean;
+  giftNote?: string | null;
+  orderNotes?: string | null;
+  items: Array<{
+    name: string;
+    sku?: string | null;
+    condition?: string | null;
+    prelovedGrade?: string | null;
+    quantity: number;
+    price: number;
+  }>;
+}
+
+function normalizeWaHref(raw?: string | null): string | null {
+  if (!raw) return null;
+  let digits = raw.replace(/\D/g, '');
+  if (!digits) return null;
+  if (digits.startsWith('0')) digits = `62${digits.slice(1)}`;
+  else if (digits.startsWith('8')) digits = `62${digits}`;
+  return `https://wa.me/${digits}`;
+}
+
+export function buildSellerNewOrderEmailHtml(
+  params: Omit<SellerNewOrderEmailParams, 'to'>
+): string {
+  const paidDateLabel = (params.paidAt ? new Date(params.paidAt) : new Date()).toLocaleString(
+    'en-US',
+    {
+      timeZone: 'Asia/Jakarta',
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    }
+  );
+  const courierLabel = params.shippingCourier
+    ? `${params.shippingCourier.toUpperCase()}${params.shippingService ? ` ${params.shippingService}` : ''}`
+    : 'Malang Boutique Pickup / Store Courier';
+  const paymentLabel = params.paymentMethod || 'Online Payment Gateway';
+  const adminOrdersUrl = `${FRONTEND_URL}/admin?tab=orders`;
+  const waHref = normalizeWaHref(params.customerPhone);
+  const totalUnits = params.items.reduce((sum, it) => sum + (it.quantity || 1), 0);
+
+  const itemRowsHtml = params.items
+    .map((item) => {
+      const meta = [
+        item.sku ? `SKU: ${escapeHtml(item.sku)}` : null,
+        item.condition
+          ? item.condition === 'PRELOVED'
+            ? `Preloved${item.prelovedGrade ? ` (${escapeHtml(item.prelovedGrade)})` : ''}`
+            : 'New'
+          : null,
+      ]
+        .filter(Boolean)
+        .join(' &middot; ');
+
+      return `
+      <tr style="border-bottom:1px solid #F2E4D6;">
+        <td style="padding:10px 6px;font-size:12.5px;color:#4A2A1C;">
+          <div style="font-weight:600;">${escapeHtml(item.name)}</div>
+          ${meta ? `<div style="font-size:11px;color:#7A5644;margin-top:2px;">${meta}</div>` : ''}
+        </td>
+        <td align="center" style="padding:10px 6px;font-size:12.5px;font-weight:600;color:#4A2A1C;white-space:nowrap;">
+          ${item.quantity}
+        </td>
+        <td align="right" style="padding:10px 6px;font-size:12.5px;font-weight:600;color:#4A2A1C;white-space:nowrap;">
+          ${formatIDR(item.price * item.quantity)}
+        </td>
+      </tr>`;
+    })
+    .join('');
+
+  const noteCallout =
+    params.isGift || params.giftNote || params.orderNotes
+      ? `<div style="margin-top:16px;padding:12px 14px;background-color:#FFF1C7;border:1px solid #F7C94B;border-radius:8px;font-size:12px;color:#8A5A00;line-height:1.6;">
+           <strong style="display:block;color:#4A2A1C;margin-bottom:2px;">Packing &amp; Gift Notes</strong>
+           ${params.isGift ? `<div><strong>Gift Wrap Requested</strong>${params.giftNote ? `: ${escapeHtml(params.giftNote)}` : ''}</div>` : ''}
+           ${params.orderNotes ? `<div><strong>Customer Note:</strong> ${escapeHtml(params.orderNotes)}</div>` : ''}
+         </div>`
+      : '';
+
+  const discountRow =
+    params.discountAmount && params.discountAmount > 0
+      ? `<tr>
+           <td style="padding:3px 0;font-size:12.5px;color:#2A6E37;">
+             Promo Voucher${params.couponCode ? ` (${escapeHtml(params.couponCode)})` : ''}
+           </td>
+           <td align="right" style="padding:3px 0;font-size:12.5px;font-weight:600;color:#2A6E37;white-space:nowrap;">
+             -${formatIDR(params.discountAmount)}
+           </td>
+         </tr>`
+      : '';
+
+  return wrapEmailLayout(
+    `New Paid Order ${params.orderNumber}`,
+    `
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+      <tr>
+        <td align="left">
+          <span style="display:inline-block;padding:4px 12px;background-color:#DDF1E5;border:1px solid #82BC85;color:#2A6E37;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;">
+            New Paid Order
+          </span>
+        </td>
+        <td align="right" style="font-size:11.5px;color:#7A5644;">
+          ${escapeHtml(paidDateLabel)} WIB
+        </td>
+      </tr>
+    </table>
+
+    <h1 style="margin:14px 0 0;font-family:'Quicksand','Poppins',sans-serif;font-size:22px;line-height:1.3;font-weight:700;color:#4A2A1C;">
+      Ready to Pack: ${escapeHtml(params.orderNumber)}
+    </h1>
+    <p style="margin:6px 0 0;font-size:13px;line-height:1.6;color:#7A5644;">
+      Payment of <strong style="color:#B05A26;">${formatIDR(params.totalAmount)}</strong> via <strong style="color:#4A2A1C;">${escapeHtml(paymentLabel)}</strong> has been verified.
+    </p>
+
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:16px;background-color:#FFFBF5;border:1px solid #E6D2C0;border-radius:8px;padding:12px 14px;">
+      <tr>
+        <td width="50%" valign="top" style="padding:4px 6px;">
+          <div style="font-size:10.5px;text-transform:uppercase;letter-spacing:0.06em;color:#7A5644;font-weight:700;">Customer</div>
+          <div style="font-size:13px;font-weight:700;color:#4A2A1C;margin-top:2px;">${escapeHtml(params.customerName)}</div>
+          ${params.customerPhone ? `<div style="font-size:12px;color:#7A5644;margin-top:2px;">${escapeHtml(params.customerPhone)}${waHref ? ` &middot; <a href="${escapeHtml(waHref)}" style="color:#2A6E37;font-weight:600;text-decoration:none;">Chat WA</a>` : ''}</div>` : ''}
+          ${params.customerEmail ? `<div style="font-size:12px;color:#7A5644;">${escapeHtml(params.customerEmail)}</div>` : ''}
+        </td>
+        <td width="50%" valign="top" style="padding:4px 6px;">
+          <div style="font-size:10.5px;text-transform:uppercase;letter-spacing:0.06em;color:#7A5644;font-weight:700;">Shipping</div>
+          <div style="font-size:13px;font-weight:700;color:#4A2A1C;margin-top:2px;">${escapeHtml(courierLabel)}</div>
+          <div style="font-size:12px;color:#7A5644;line-height:1.5;margin-top:2px;">${escapeHtml(params.shippingAddress)}</div>
+        </td>
+      </tr>
+    </table>
+
+    ${noteCallout}
+
+    <div style="margin-top:18px;font-size:11px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#7A5644;">
+      Packing Checklist (${totalUnits} ${totalUnits === 1 ? 'item' : 'items'})
+    </div>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin-top:6px;">
+      <thead>
+        <tr style="border-top:1px solid #E6D2C0;border-bottom:1px solid #E6D2C0;background-color:#FFFBF5;color:#7A5644;font-size:10.5px;text-transform:uppercase;letter-spacing:0.04em;">
+          <th align="left" style="padding:8px 6px;">Item</th>
+          <th align="center" style="padding:8px 6px;white-space:nowrap;">Qty</th>
+          <th align="right" style="padding:8px 6px;white-space:nowrap;">Amount</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${itemRowsHtml}
+      </tbody>
+    </table>
+
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:14px;padding:12px 14px;background-color:#FFFBF5;border:1px solid #F2E4D6;border-radius:8px;">
+      <tr>
+        <td style="padding:3px 0;font-size:12.5px;color:#7A5644;">Items Subtotal</td>
+        <td align="right" style="padding:3px 0;font-size:12.5px;font-weight:600;color:#4A2A1C;white-space:nowrap;">${formatIDR(params.subtotal)}</td>
+      </tr>
+      ${discountRow}
+      <tr>
+        <td style="padding:3px 0 8px;font-size:12.5px;color:#7A5644;">Shipping Fee</td>
+        <td align="right" style="padding:3px 0 8px;font-size:12.5px;font-weight:600;color:#4A2A1C;white-space:nowrap;">${formatIDR(params.shippingCost)}</td>
+      </tr>
+      <tr>
+        <td style="padding:10px 0 0;border-top:1px solid #E6D2C0;font-family:'Quicksand','Poppins',sans-serif;font-size:15px;font-weight:700;color:#4A2A1C;">Total Paid</td>
+        <td align="right" style="padding:10px 0 0;border-top:1px solid #E6D2C0;font-family:'Quicksand','Poppins',sans-serif;font-size:16px;font-weight:700;color:#B05A26;white-space:nowrap;">${formatIDR(params.totalAmount)}</td>
+      </tr>
+    </table>
+
+    <div style="margin-top:22px;text-align:center;">
+      <a href="${escapeHtml(adminOrdersUrl)}" style="display:inline-block;padding:12px 26px;background-color:#B05A26;color:#FFFFFF;text-decoration:none;border-radius:8px;font-size:13px;font-weight:600;">
+        Open Order in Admin Panel
+      </a>
+    </div>
+    `
+  );
+}
+
+export async function sendSellerNewOrderEmail(params: SellerNewOrderEmailParams) {
+  const html = buildSellerNewOrderEmailHtml(params);
+  return sendEmail({
+    to: params.to,
+    subject: `[New Paid Order] ${params.orderNumber} — ${formatIDR(params.totalAmount)} (${params.customerName})`,
+    html,
+    text: `New paid order ${params.orderNumber} from ${params.customerName}. Total: ${formatIDR(params.totalAmount)}. Courier: ${params.shippingCourier || 'Store Courier'}.`,
   });
 }
 

@@ -7,6 +7,7 @@ import { DataTableToolbar } from '@/components/admin/DataTableToolbar';
 import { AdminPagination, usePaginatedList } from '@/components/admin/ui/AdminPagination';
 import { CsvExportButton } from '@/components/admin/ui/CsvExportButton';
 import { normalizeWhatsAppNumber } from '@/components/admin/ui/PhoneInput';
+import { useAdminI18n } from '@/features/admin/i18n/AdminPreferencesContext';
 import { BOOK_REQUEST_STATUS_OPTIONS, BookRequestReviewDrawer } from './BookRequestReviewDrawer';
 
 const STATUS_BADGE_REQUEST: Record<AdminBookRequest['status'], string> = {
@@ -17,6 +18,7 @@ const STATUS_BADGE_REQUEST: Record<AdminBookRequest['status'], string> = {
 };
 
 export function AdminBookRequestsSection({ enabled }: { enabled: boolean }) {
+  const { t } = useAdminI18n();
   const { data: requests = [], isLoading } = useAdminBookRequests(enabled);
 
   const [search, setSearch] = useState('');
@@ -69,10 +71,10 @@ export function AdminBookRequestsSection({ enabled }: { enabled: boolean }) {
     <div className="bg-white border border-[#F2E4D6] rounded-md p-5 sm:p-6 space-y-4 shadow-xs">
       <div>
         <h2 className="font-heading text-base font-bold text-[#4A2A1C]">
-          Book Procurement Requests ({filtered.length}/{requests.length})
+          {t('title.requests')} ({filtered.length}/{requests.length})
         </h2>
         <p className="text-xs text-[#7A5644]">
-          Manage custom book procurement requests &amp; quote pricing via WhatsApp.
+          {t('requests.subtitle')}
         </p>
       </div>
 

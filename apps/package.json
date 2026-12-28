@@ -14,6 +14,8 @@
     "test:checkout": "tsx --test server/lib/__tests__/checkout-hardening.test.ts",
     "test:admin": "tsx --test server/lib/__tests__/admin-validation.test.ts",
     "test:mailer": "tsx --test server/lib/__tests__/mailer-receipt.test.ts",
+    "test:seller-notifications": "tsx --test server/lib/__tests__/seller-notifications.test.ts",
+    "test:admin-i18n": "tsx --test server/lib/__tests__/admin-i18n.test.ts",
     "test:notifications": "tsx --test server/lib/__tests__/notifications-broadcast.test.ts",
     "test:resolution": "tsx --test server/lib/__tests__/order-resolution.test.ts",
     "test:shipping": "tsx --test server/lib/__tests__/shipping-regions.test.ts",

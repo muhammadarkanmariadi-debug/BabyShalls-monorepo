@@ -156,7 +156,7 @@ authRouter.post('/login', async (c) => {
     }
 
     const user = await prisma.user.findUnique({ where: { email: parsed.data.email } });
-    if (!user) {
+    if (!user || user.deletedAt) {
       return c.json({ success: false, error: 'Incorrect email or password.', code: 'UNAUTHORIZED' }, 401);
     }
 
@@ -216,7 +216,7 @@ authRouter.post('/admin/login', async (c) => {
     }
 
     const user = await prisma.user.findUnique({ where: { email: parsed.data.email } });
-    if (!user) {
+    if (!user || user.deletedAt) {
       return c.json({ success: false, error: 'Incorrect admin email or password.', code: 'UNAUTHORIZED' }, 401);
     }
 
@@ -268,7 +268,7 @@ authRouter.post('/admin/verify-otp', async (c) => {
     }
 
     const user = await prisma.user.findUnique({ where: { id: result.userId } });
-    if (!user) {
+    if (!user || user.deletedAt) {
       return c.json({ success: false, error: 'Account not found.' }, 404);
     }
     if (user.role !== Role.ADMIN) {
@@ -312,7 +312,7 @@ authRouter.post('/verify-otp', async (c) => {
     }
 
     const user = await prisma.user.findUnique({ where: { id: result.userId } });
-    if (!user) {
+    if (!user || user.deletedAt) {
       return c.json({ success: false, error: 'Account not found.' }, 404);
     }
     if (user.role === Role.ADMIN) {
@@ -349,7 +349,7 @@ authRouter.post('/resend-otp', async (c) => {
     }
 
     const user = await prisma.user.findUnique({ where: { email } });
-    if (!user) {
+    if (!user || user.deletedAt) {
       return c.json({ success: false, error: 'Account not found.' }, 404);
     }
 
@@ -392,7 +392,7 @@ authRouter.post('/verify-magic-link', async (c) => {
     }
 
     const user = await prisma.user.findUnique({ where: { id: result.userId } });
-    if (!user) {
+    if (!user || user.deletedAt) {
       return c.json({ success: false, error: 'Account not found.' }, 404);
     }
     if (user.role === Role.ADMIN) {
@@ -458,6 +458,10 @@ authRouter.post('/google', async (c) => {
 
     const normalizedEmail = payload.email.toLowerCase().trim();
     let user = await prisma.user.findUnique({ where: { email: normalizedEmail } });
+
+    if (user?.deletedAt) {
+      return c.json({ success: false, error: 'Account is deactivated.', code: 'FORBIDDEN' }, 403);
+    }
 
     if (user?.role === Role.ADMIN) {
       return c.json(
@@ -544,7 +548,7 @@ authRouter.post('/forgot-password', async (c) => {
     }
 
     const user = await prisma.user.findUnique({ where: { email } });
-    if (user) {
+    if (user && !user.deletedAt) {
       const { code, expiresInSeconds } = await issueLoginOtp(user.id, user.email);
       await sendPasswordResetEmail({
         to: user.email,

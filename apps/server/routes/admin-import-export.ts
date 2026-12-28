@@ -141,7 +141,10 @@ async function invalidateProductCaches() {
 
 adminImportExportRouter.get('/products/export', async (c) => {
   try {
-    const products = await prisma.product.findMany({ orderBy: { createdAt: 'desc' } });
+    const products = await prisma.product.findMany({
+      where: { deletedAt: null },
+      orderBy: { createdAt: 'desc' },
+    });
     return csvDownloadResponse(
       c,
       'babyshalls-products.csv',
@@ -505,7 +508,10 @@ adminImportExportRouter.get('/orders/export', async (c) => {
 
 adminImportExportRouter.get('/book-requests/export', async (c) => {
   try {
-    const rows = await prisma.bookRequest.findMany({ orderBy: { createdAt: 'desc' } });
+    const rows = await prisma.bookRequest.findMany({
+      where: { deletedAt: null },
+      orderBy: { createdAt: 'desc' },
+    });
     return csvDownloadResponse(
       c,
       'babyshalls-book-requests.csv',
@@ -541,6 +547,7 @@ adminImportExportRouter.get('/book-requests/export', async (c) => {
 adminImportExportRouter.get('/users/export', async (c) => {
   try {
     const users = await prisma.user.findMany({
+      where: { deletedAt: null },
       select: {
         name: true,
         email: true,

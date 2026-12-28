@@ -39,12 +39,12 @@ export function OrderReceiptModal({ order, onClose }: OrderReceiptModalProps) {
         aria-label={`Official Purchase Receipt ${order.orderNumber}`}
         className="w-full max-w-3xl bg-[#FFF6EA] border border-[#E6D2C0] rounded-lg shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
       >
-        <div className="px-5 py-3.5 bg-white border-b border-[#F2E4D6] flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div className="px-5 sm:px-6 py-3.5 bg-white border-b border-[#E6D2C0] flex flex-wrap items-center justify-between gap-3 shrink-0">
           <div>
-            <h2 className="font-heading text-sm font-bold text-[#4A2A1C]">
-              Official Purchase Receipt Preview
+            <h2 className="font-heading text-sm font-bold text-[#4A2A1C] tracking-tight">
+              Official Purchase Receipt
             </h2>
-            <p className="text-[11px] font-mono text-[#7A5644]">{order.orderNumber}</p>
+            <p className="text-[11px] font-mono text-[#7A5644] mt-0.5">{order.orderNumber}</p>
           </div>
 
           <div className="flex items-center gap-2">

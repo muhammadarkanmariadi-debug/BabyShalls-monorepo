@@ -8,6 +8,7 @@ import { extractApiError, extractApiFieldErrors } from '@/lib/axios';
 import { AdminDrawer } from '@/components/admin/ui/AdminDrawer';
 import { AdminField } from '@/components/admin/ui/AdminField';
 import { normalizeWhatsAppNumber } from '@/components/admin/ui/PhoneInput';
+import { useAdminI18n } from '@/features/admin/i18n/AdminPreferencesContext';
 
 export const BOOK_REQUEST_STATUS_OPTIONS: { label: string; value: AdminBookRequest['status'] }[] = [
   { label: 'PENDING', value: 'PENDING' },
@@ -28,6 +29,7 @@ function BookRequestReviewForm({
   request: AdminBookRequest;
   onClose: () => void;
 }) {
+  const { t } = useAdminI18n();
   const [draftStatus, setDraftStatus] = useState<AdminBookRequest['status']>(request.status);
   const [draftNotes, setDraftNotes] = useState(request.adminNotes || '');
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -47,12 +49,12 @@ function BookRequestReviewForm({
         status: draftStatus,
         adminNotes: draftNotes.trim() || null,
       });
-      toast.success(`Book Request "${request.title}" updated.`);
+      toast.success(t('requests.toast.updated'));
       onClose();
     } catch (err) {
       const apiFields = extractApiFieldErrors(err);
       if (Object.keys(apiFields).length > 0) setErrors(apiFields);
-      toast.error(extractApiError(err, 'Failed to update Book Request.'));
+      toast.error(extractApiError(err, t('requests.toast.updateFailed')));
     }
   };
 

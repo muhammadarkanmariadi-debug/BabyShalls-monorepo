@@ -12,6 +12,7 @@ import { CsvExportButton } from '@/components/admin/ui/CsvExportButton';
 import { SellerStatusTabs } from '@/components/admin/ui/SellerStatusTabs';
 import { OrderReceiptModal } from '@/components/receipt/OrderReceiptModal';
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary';
+import { useAdminI18n } from '@/features/admin/i18n/AdminPreferencesContext';
 import { AdminResolutionsPanel } from './AdminResolutionsPanel';
 import { COURIER_OPTIONS } from './constants';
 import { OrderDetailDrawer } from './OrderDetailDrawer';
@@ -29,6 +30,7 @@ export function AdminOrdersSection({
   enabled,
   initialStatusFilter = 'ALL',
 }: AdminOrdersSectionProps) {
+  const { t } = useAdminI18n();
   const { data: orders = [], isLoading, isError, error, refetch } = useAdminOrders(enabled);
   const { data: resolutions = [] } = useAdminResolutions(enabled);
   const { data: quotaStats } = useLogisticsQuota(enabled);
@@ -61,10 +63,10 @@ export function AdminOrdersSection({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="font-heading text-base font-bold text-[#4A2A1C]">
-            Incoming Orders ({f.filteredOrders.length}/{orders.length})
+            {t('title.orders')} ({f.filteredOrders.length}/{orders.length})
           </h2>
           <p className="text-xs text-[#7A5644]">
-            Monitor online payments, enter shipping waybills, &amp; manage cancel/refund requests.
+            {t('orders.subtitle')}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -94,9 +96,11 @@ export function AdminOrdersSection({
             </button>
           </div>
           {quotaStats && (
-            <span className="text-[11px] font-bold text-[#8A5A00] px-3 py-1 rounded-full bg-[#FFF1C7] border border-[#F7C94B]">
-              BinderByte Quota: {quotaStats.binderByte.remaining.toLocaleString('en-US')} /{' '}
-              {quotaStats.binderByte.totalQuota.toLocaleString('en-US')}
+            <span className="text-[0.6875rem] font-bold text-[#8A5A00] px-3 py-1 rounded-full bg-[#FFF1C7] border border-[#F7C94B]">
+              {t('orders.quotaLabel', {
+                remaining: quotaStats.binderByte.remaining.toLocaleString('en-US'),
+                limit: quotaStats.binderByte.totalQuota.toLocaleString('en-US'),
+              })}
             </span>
           )}
           <span className="text-xs font-bold text-[#2A6E37] inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#DDF1E5] border border-[#82BC85]">
@@ -116,12 +120,12 @@ export function AdminOrdersSection({
               setPage(1);
             }}
             tabs={[
-              { label: 'All', value: 'ALL', count: f.statusCounts.all },
-              { label: 'Unpaid', value: 'PENDING_PAYMENT', count: f.statusCounts.unpaid },
-              { label: 'To Process', value: 'TO_SHIP', count: f.statusCounts.toProcess },
-              { label: 'Shipped', value: 'SHIPPED', count: f.statusCounts.shipped },
-              { label: 'Completed', value: 'COMPLETED', count: f.statusCounts.completed },
-              { label: 'Cancelled / Refunded', value: 'CANCELLED', count: f.statusCounts.cancelled },
+              { label: t('orders.tab.all'), value: 'ALL', count: f.statusCounts.all },
+              { label: t('orders.tab.pendingPayment'), value: 'PENDING_PAYMENT', count: f.statusCounts.unpaid },
+              { label: t('orders.tab.paid'), value: 'TO_SHIP', count: f.statusCounts.toProcess },
+              { label: t('orders.tab.shipped'), value: 'SHIPPED', count: f.statusCounts.shipped },
+              { label: t('orders.tab.completed'), value: 'COMPLETED', count: f.statusCounts.completed },
+              { label: t('orders.tab.cancelled'), value: 'CANCELLED', count: f.statusCounts.cancelled },
             ]}
           />
 
@@ -131,7 +135,7 @@ export function AdminOrdersSection({
               f.setSearch(val);
               setPage(1);
             }}
-            searchPlaceholder="Search Order ID, customer, or waybill..."
+            searchPlaceholder={t('orders.searchPlaceholder')}
             filterValue={f.courierFilter}
             onFilterChange={(val) => {
               f.setCourierFilter(val);
@@ -165,9 +169,9 @@ export function AdminOrdersSection({
             isError={isError}
             error={error}
             onRetry={() => void refetch()}
-            loadingLabel="Loading orders..."
+            loadingLabel={t('common.loading')}
             empty={f.filteredOrders.length === 0}
-            emptyTitle="No orders match the current filter."
+            emptyTitle={t('orders.empty')}
             emptyAction={
               f.hasActiveFilters ? (
                 <button

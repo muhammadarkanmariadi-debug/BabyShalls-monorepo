@@ -14,6 +14,7 @@ shortlinksRouter.get('/:code', async (c) => {
       where: {
         code: { equals: code, mode: 'insensitive' },
         isActive: true,
+        deletedAt: null,
       },
     });
 

@@ -31,7 +31,7 @@ const registerEventSchema = z.object({
 eventsRouter.get('/', async (c) => {
   try {
     const events = await prisma.event.findMany({
-      where: { isActive: true, isDraft: false },
+      where: { isActive: true, isDraft: false, deletedAt: null },
       orderBy: { eventDate: 'asc' },
     });
 
@@ -58,6 +58,7 @@ eventsRouter.get('/:idOrSlug', async (c) => {
   try {
     let event = await prisma.event.findFirst({
       where: {
+        deletedAt: null,
         OR: [
           { id: idOrSlug },
           { slug: { equals: idOrSlug, mode: 'insensitive' } },
@@ -145,7 +146,7 @@ eventsRouter.post('/register', async (c) => {
     const midtransOrderId = `BS-EVT-PAY-${Date.now()}`;
 
     let event = await prisma.event.findFirst({
-      where: { OR: [{ id: eventId }, { slug: eventId }] },
+      where: { deletedAt: null, OR: [{ id: eventId }, { slug: eventId }] },
     });
 
     if (!event) {
@@ -192,7 +193,7 @@ eventsRouter.post('/register', async (c) => {
 
     if (couponCode) {
       const coupon = await prisma.coupon.findUnique({ where: { code: couponCode.toUpperCase() } });
-      if (coupon && coupon.isActive && subtotal >= Number(coupon.minOrder)) {
+      if (coupon && coupon.isActive && !coupon.deletedAt && subtotal >= Number(coupon.minOrder)) {
         const val = Number(coupon.discountValue);
         if (coupon.discountType === DiscountType.PERCENTAGE) {
           const raw = Math.round((subtotal * val) / 100);

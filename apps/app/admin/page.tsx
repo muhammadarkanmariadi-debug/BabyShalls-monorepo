@@ -18,6 +18,8 @@ import {
 import { useAdminGuard } from '@/hooks/useAuthGuard';
 import { useAdminOrders, useAdminProducts, useAdminStats } from '@/hooks/useAdminDashboard';
 import { AdminNavItem, AdminShell } from '@/components/admin/ui/AdminShell';
+import { useAdminI18n } from '@/features/admin/i18n/AdminPreferencesContext';
+import type { AdminTranslationKey } from '@/features/admin/i18n/dictionaries';
 import { AdminOverviewTab } from '@/features/admin/dashboard/AdminOverviewTab';
 import { AdminCatalogSection } from '@/features/admin/products/catalog/AdminCatalogSection';
 import { AdminOrdersSection } from '@/features/admin/orders/AdminOrdersSection';
@@ -54,17 +56,17 @@ const VALID_TABS = new Set<AdminTab>([
   'users',
 ]);
 
-const TAB_TITLES: Record<AdminTab, string> = {
-  dashboard: 'Dashboard',
-  orders: 'Incoming Orders',
-  products: 'Product Catalog',
-  workshops: 'Events & Check-in',
-  vouchers: 'Vouchers & Coupons',
-  broadcast: 'Notification Broadcast',
-  shortlinks: 'Shortlinks & QR',
-  requests: 'Book Procurement Requests',
-  cms: 'Content (CMS)',
-  users: 'Staff Users',
+const TAB_TITLE_KEYS: Record<AdminTab, AdminTranslationKey> = {
+  dashboard: 'title.dashboard',
+  orders: 'title.orders',
+  products: 'title.products',
+  workshops: 'title.workshops',
+  vouchers: 'title.vouchers',
+  broadcast: 'title.broadcast',
+  shortlinks: 'title.shortlinks',
+  requests: 'title.requests',
+  cms: 'title.cms',
+  users: 'title.users',
 };
 
 function resolveTabParam(raw: string | null): AdminTab {
@@ -77,6 +79,7 @@ function resolveTabParam(raw: string | null): AdminTab {
 function AdminDashboardContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { t } = useAdminI18n();
   const { isReady, adminUser, logout: handleLogout } = useAdminGuard();
 
   const activeTab = resolveTabParam(searchParams.get('tab'));
@@ -108,7 +111,7 @@ function AdminDashboardContent() {
     return (
       <div className="min-h-screen bg-white flex items-center justify-center gap-2 text-sm font-medium text-[#7A5644]">
         <Loader2 className="w-4 h-4 animate-spin text-[#B05A26]" />
-        <span>Loading BabyShalls Admin Portal...</span>
+        <span>{t('shell.loadingPortal')}</span>
       </div>
     );
   }
@@ -120,69 +123,34 @@ function AdminDashboardContent() {
   const lowStockCount = products.filter((p) => p.stock > 0 && p.stock <= 5).length;
   const outOfStockCount = products.filter((p) => p.stock === 0).length;
 
+  const groupMain = t('nav.group.main');
+  const groupStore = t('nav.group.store');
+  const groupActivities = t('nav.group.activities');
+  const groupSettings = t('nav.group.settings');
+
   const navItems: AdminNavItem[] = [
-    {
-      id: 'dashboard',
-      label: 'Dashboard',
-      icon: LayoutDashboard,
-      group: 'MAIN',
-    },
+    { id: 'dashboard', label: t('nav.dashboard'), icon: LayoutDashboard, group: groupMain },
     {
       id: 'orders',
-      label: 'Incoming Orders',
+      label: t('nav.orders'),
       icon: ShoppingBag,
       badge: pendingOrdersCount || undefined,
-      group: 'STORE & CATALOG',
+      group: groupStore,
     },
-    {
-      id: 'products',
-      label: 'Product Catalog',
-      icon: Package,
-      group: 'STORE & CATALOG',
-    },
-    {
-      id: 'vouchers',
-      label: 'Vouchers & Coupons',
-      icon: TicketPercent,
-      group: 'STORE & CATALOG',
-    },
-    {
-      id: 'workshops',
-      label: 'Events & Check-in',
-      icon: CalendarCheck,
-      group: 'ACTIVITIES & BOOK REQUESTS',
-    },
+    { id: 'products', label: t('nav.products'), icon: Package, group: groupStore },
+    { id: 'vouchers', label: t('nav.vouchers'), icon: TicketPercent, group: groupStore },
+    { id: 'workshops', label: t('nav.workshops'), icon: CalendarCheck, group: groupActivities },
     {
       id: 'requests',
-      label: 'Book Requests',
+      label: t('nav.requests'),
       icon: BookOpen,
       badge: stats?.pendingBookRequests ?? stats?.totalBookRequests,
-      group: 'ACTIVITIES & BOOK REQUESTS',
+      group: groupActivities,
     },
-    {
-      id: 'broadcast',
-      label: 'Notifications',
-      icon: Bell,
-      group: 'ACTIVITIES & BOOK REQUESTS',
-    },
-    {
-      id: 'shortlinks',
-      label: 'Shortlinks & QR',
-      icon: Link2,
-      group: 'ACTIVITIES & BOOK REQUESTS',
-    },
-    {
-      id: 'cms',
-      label: 'Content (CMS)',
-      icon: FileText,
-      group: 'SETTINGS',
-    },
-    {
-      id: 'users',
-      label: 'Staff Users',
-      icon: Users,
-      group: 'SETTINGS',
-    },
+    { id: 'broadcast', label: t('nav.broadcast'), icon: Bell, group: groupActivities },
+    { id: 'shortlinks', label: t('nav.shortlinks'), icon: Link2, group: groupActivities },
+    { id: 'cms', label: t('nav.cms'), icon: FileText, group: groupSettings },
+    { id: 'users', label: t('nav.users'), icon: Users, group: groupSettings },
   ];
 
   return (
@@ -190,7 +158,7 @@ function AdminDashboardContent() {
       navItems={navItems}
       activeTab={activeTab}
       onSelectTab={handleSelectTab}
-      pageTitle={TAB_TITLES[activeTab]}
+      pageTitle={t(TAB_TITLE_KEYS[activeTab])}
       adminName={adminUser?.name || 'Admin'}
       adminEmail={adminUser?.email || 'ADMIN'}
       onLogout={handleLogout}

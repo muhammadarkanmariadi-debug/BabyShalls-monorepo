@@ -38,9 +38,9 @@ export async function requireAdmin(c: Context<{ Variables: AuthVariables }>, nex
   }
   const dbUser = await prisma.user.findUnique({
     where: { id: user.id },
-    select: { role: true },
+    select: { role: true, deletedAt: true },
   });
-  if (!dbUser || dbUser.role !== 'ADMIN') {
+  if (!dbUser || dbUser.deletedAt || dbUser.role !== 'ADMIN') {
     return c.json(
       { success: false, error: 'Access denied. Administrator privileges required.', code: 'FORBIDDEN' },
       403

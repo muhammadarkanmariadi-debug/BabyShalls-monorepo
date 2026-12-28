@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { AdminPreferencesProvider } from '@/features/admin/i18n/AdminPreferencesContext';
 
 export const metadata: Metadata = {
   title: 'Admin Dashboard',
@@ -6,6 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  return <>{children}</>;
+  return <AdminPreferencesProvider>{children}</AdminPreferencesProvider>;
 }
-

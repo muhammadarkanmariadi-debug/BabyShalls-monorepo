@@ -179,6 +179,11 @@ test('buildPrintableReceiptHtml includes A4 @page CSS, SKU, preloved condition, 
   assert.match(html, /PRE-014/);
   assert.match(html, /BCA Virtual Account/);
   assert.match(html, /285\.000|285,000/);
+  assert.match(html, /\+62 813-8408-6083/);
+  assert.match(html, /white-space:\s*nowrap/);
+  assert.doesNotMatch(html, /border-top:\s*5px solid #B05A26/i);
+  assert.doesNotMatch(html, /border-left:\s*3px solid #B05A26/i);
+  assert.doesNotMatch(html, /\+62 812-3456-7890/);
   assert.doesNotMatch(html, /<script>xss\(\)<\/script>/);
   assert.match(html, /&lt;script&gt;xss\(\)&lt;\/script&gt;/);
 

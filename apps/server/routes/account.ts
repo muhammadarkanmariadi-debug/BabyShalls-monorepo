@@ -518,6 +518,7 @@ accountRouter.get('/book-requests', async (c) => {
 
     const requests = await prisma.bookRequest.findMany({
       where: {
+        deletedAt: null,
         OR: [
           { userId: currentUser.id },
           ...(user?.email
@@ -626,7 +627,10 @@ accountRouter.put('/cart', async (c) => {
     const dbProducts =
       requestedIds.length > 0
         ? await prisma.product.findMany({
-            where: { OR: [{ id: { in: requestedIds } }, { slug: { in: requestedIds } }] },
+            where: {
+              deletedAt: null,
+              OR: [{ id: { in: requestedIds } }, { slug: { in: requestedIds } }],
+            },
             select: { id: true, slug: true, name: true, stock: true },
           })
         : [];
@@ -686,7 +690,10 @@ accountRouter.put('/wishlist', async (c) => {
     const dbProducts =
       requestedIds.length > 0
         ? await prisma.product.findMany({
-          where: { OR: [{ id: { in: requestedIds } }, { slug: { in: requestedIds } }] },
+          where: {
+            deletedAt: null,
+            OR: [{ id: { in: requestedIds } }, { slug: { in: requestedIds } }],
+          },
           select: { id: true },
         })
         : [];

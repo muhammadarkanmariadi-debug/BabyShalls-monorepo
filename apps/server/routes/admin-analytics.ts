@@ -128,12 +128,13 @@ adminAnalyticsRouter.get('/', async (c) => {
         orderBy: { createdAt: 'asc' },
       }),
       prisma.product.findMany({
-        where: { stock: { lte: 5 } },
+        where: { deletedAt: null, stock: { lte: 5 } },
         select: { id: true, name: true, stock: true, category: true },
         orderBy: [{ stock: 'asc' }, { name: 'asc' }],
         take: 10,
       }),
       prisma.event.findMany({
+        where: { deletedAt: null },
         orderBy: { eventDate: 'desc' },
         take: 6,
         select: {
@@ -152,7 +153,7 @@ adminAnalyticsRouter.get('/', async (c) => {
         },
       }),
       prisma.product.findMany({
-        where: { wishlists: { some: {} } },
+        where: { deletedAt: null, wishlists: { some: {} } },
         select: {
           id: true,
           name: true,

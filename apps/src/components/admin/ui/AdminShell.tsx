@@ -2,8 +2,10 @@
 
 import React from "react";
 import { Calendar, Menu, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { useAdminI18n } from "@/features/admin/i18n/AdminPreferencesContext";
 import { useAdminSidebarPrefs } from "./useAdminSidebarPrefs";
 import { AdminSidebarNav } from "./AdminSidebarNav";
+import { AdminPreferencesControls } from "./AdminPreferencesControls";
 
 export type NavItemTheme =
   | "terracotta"
@@ -47,6 +49,7 @@ export function AdminShell({
   headerActions,
   children,
 }: AdminShellProps) {
+  const { t, dateLocale } = useAdminI18n();
   const {
     mobileOpen,
     setMobileOpen,
@@ -58,7 +61,7 @@ export function AdminShell({
     handleResetWidth,
   } = useAdminSidebarPrefs();
 
-  const todayLabel = new Date().toLocaleDateString("en-US", {
+  const todayLabel = new Date().toLocaleDateString(dateLocale, {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -86,8 +89,8 @@ export function AdminShell({
         <div
           role="separator"
           aria-orientation="vertical"
-          aria-label="Resize sidebar width (double-click to reset)"
-          title="Drag to resize sidebar (double-click to reset)"
+          aria-label={t("shell.resizeHint")}
+          title={t("shell.resizeHint")}
           onMouseDown={handleStartResize}
           onDoubleClick={handleResetWidth}
           className="hidden lg:block absolute top-0 -right-1 bottom-0 w-2 cursor-col-resize z-20 group"
@@ -124,13 +127,13 @@ export function AdminShell({
       )}
 
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="h-[70px] bg-white border-b border-[#F2E4D6] px-4 sm:px-8 flex items-center justify-between gap-4 sticky top-0 z-30">
+        <header className="min-h-[70px] bg-white border-b border-[#F2E4D6] px-4 sm:px-8 py-2.5 flex items-center justify-between gap-3 sticky top-0 z-30">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
               className="lg:hidden p-2 rounded-md border border-[#E6D2C0] text-[#4A2A1C] hover:bg-[#FFFBF5] cursor-pointer"
-              aria-label="Open Admin Menu"
+              aria-label={t("shell.openMenu")}
             >
               <Menu className="w-4 h-4" />
             </button>
@@ -139,11 +142,11 @@ export function AdminShell({
               onClick={toggleCollapsed}
               className="hidden lg:inline-flex p-2 rounded-md border border-[#E6D2C0] text-[#4A2A1C] hover:bg-[#FFFBF5] hover:border-[#B05A26] cursor-pointer transition-colors"
               aria-expanded={!collapsed}
-              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              aria-label={collapsed ? t("shell.expandSidebar") : t("shell.collapseSidebar")}
               title={
                 collapsed
-                  ? "Expand sidebar (Ctrl+B)"
-                  : "Collapse sidebar (Ctrl+B)"
+                  ? `${t("shell.expandSidebar")} (Ctrl+B)`
+                  : `${t("shell.collapseSidebar")} (Ctrl+B)`
               }
             >
               {collapsed ? (
@@ -156,16 +159,18 @@ export function AdminShell({
               <h1 className="font-heading text-xl sm:text-2xl font-bold text-[#4A2A1C] tracking-tight truncate">
                 {pageTitle}
               </h1>
-              <p className="text-[11px] text-[#7A5644] hidden sm:block truncate">
-                BabyShalls Boutique Citraland Malang · Curated Children&apos;s
-                Books &amp; Wooden Toys
+              <p className="text-xs text-[#7A5644] hidden sm:block truncate">
+                {t("shell.adminSubtitle")}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             {headerActions}
-            <div className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#E6D2C0] bg-[#FFFBF5] text-xs font-medium text-[#4A2A1C]">
+            <div className="hidden md:flex items-center">
+              <AdminPreferencesControls />
+            </div>
+            <div className="hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#E6D2C0] bg-[#FFFBF5] text-xs font-medium text-[#4A2A1C]">
               <Calendar className="w-3.5 h-3.5 text-[#B05A26]" />
               <span>{todayLabel}</span>
             </div>
@@ -173,12 +178,12 @@ export function AdminShell({
               <div className="w-8 h-8 rounded-md bg-[#FBE6D8] border border-[#EFA27A] text-[#B05A26] text-xs font-bold flex items-center justify-center">
                 {adminName.slice(0, 2).toUpperCase()}
               </div>
-              <div className="hidden md:block text-left leading-tight">
+              <div className="hidden xl:block text-left leading-tight">
                 <p className="text-xs font-semibold text-[#4A2A1C] max-w-[120px] truncate">
                   {adminName}
                 </p>
-                <p className="text-[11px] text-[#7A5644] max-w-[140px] truncate">
-                  {adminEmail || "Administrator"}
+                <p className="text-xs text-[#7A5644] max-w-[140px] truncate">
+                  {adminEmail || t("shell.administrator")}
                 </p>
               </div>
             </div>

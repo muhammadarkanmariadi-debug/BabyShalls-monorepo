@@ -19,6 +19,7 @@ import { CsvImportPreviewModal } from '@/components/admin/ui/CsvImportPreviewMod
 import { SellerStatusTabs } from '@/components/admin/ui/SellerStatusTabs';
 import { ViewModeToggle } from '@/components/admin/ui/ViewModeToggle';
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary';
+import { useAdminI18n } from '@/features/admin/i18n/AdminPreferencesContext';
 import { MAIN_CATEGORIES } from './catalog-badges';
 import { CatalogGridCards } from './CatalogGridCards';
 import { CatalogListTable } from './CatalogListTable';
@@ -32,6 +33,7 @@ export function AdminCatalogSection({
   enabled,
   initialStockFilter = 'ALL',
 }: AdminCatalogSectionProps) {
+  const { t } = useAdminI18n();
   const { data: products = [], isLoading, isError, error, refetch } = useAdminProducts(enabled);
   const updateMutation = useUpdateAdminProduct();
   const deleteMutation = useDeleteAdminProduct();
@@ -108,9 +110,9 @@ export function AdminCatalogSection({
     setAdjustingId(id);
     try {
       await updateMutation.mutateAsync({ id, stock: Math.max(0, nextStock) });
-      toast.success('Stock updated.');
+      toast.success(t('catalog.toast.saved'));
     } catch (err) {
-      toast.error(extractApiError(err, 'Failed to update stock.'));
+      toast.error(extractApiError(err, t('catalog.toast.saveFailed')));
     } finally {
       setAdjustingId(null);
     }
@@ -121,10 +123,10 @@ export function AdminCatalogSection({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="font-heading text-base font-bold text-[#4A2A1C]">
-            SKU Catalog Management ({filteredProducts.length}/{products.length})
+            {t('title.products')} ({filteredProducts.length}/{products.length})
           </h2>
           <p className="text-xs text-[#7A5644]">
-            Manage curated books, Montessori wooden toys, hampers &amp; store inventory in Malang.
+            {t('catalog.subtitle')}
           </p>
         </div>
       </div>
@@ -136,17 +138,17 @@ export function AdminCatalogSection({
           setPage(1);
         }}
         tabs={[
-          { label: 'All SKUs', value: 'ALL', count: stockCounts.all },
-          { label: 'In Stock (> 5)', value: 'IN_STOCK', count: stockCounts.inStock },
-          { label: 'Low Stock (1–5)', value: 'LOW_STOCK', count: stockCounts.lowStock },
-          { label: 'Sold Out (0)', value: 'OUT_OF_STOCK', count: stockCounts.outOfStock },
+          { label: t('catalog.tab.all'), value: 'ALL', count: stockCounts.all },
+          { label: t('catalog.tab.inStock'), value: 'IN_STOCK', count: stockCounts.inStock },
+          { label: t('catalog.tab.lowStock'), value: 'LOW_STOCK', count: stockCounts.lowStock },
+          { label: t('catalog.tab.outOfStock'), value: 'OUT_OF_STOCK', count: stockCounts.outOfStock },
         ]}
       />
 
       <DataTableToolbar
         searchValue={search}
         onSearchChange={(val) => { setSearch(val); setPage(1); }}
-        searchPlaceholder="Search product name, SKU, or author/brand..."
+        searchPlaceholder={t('catalog.searchPlaceholder')}
         filterValue={categoryFilter}
         onFilterChange={(val) => { setCategoryFilter(val); setPage(1); }}
         filterOptions={categoryOptions}
@@ -171,7 +173,7 @@ export function AdminCatalogSection({
               href="/admin/products/new"
               className="h-9 px-4 rounded-md bg-[#B05A26] hover:bg-[#8E431A] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors shadow-2xs"
             >
-              <Plus className="w-4 h-4" /> Add Product
+              <Plus className="w-4 h-4" /> {t('catalog.addProduct')}
             </Link>
           </div>
         }
@@ -182,9 +184,9 @@ export function AdminCatalogSection({
         isError={isError}
         error={error}
         onRetry={() => void refetch()}
-        loadingLabel="Loading products from database..."
+        loadingLabel={t('common.loading')}
         empty={filteredProducts.length === 0}
-        emptyTitle="No products match the current filter."
+        emptyTitle={t('catalog.empty')}
         emptyAction={
           hasActiveFilters ? (
             <button
@@ -217,18 +219,18 @@ export function AdminCatalogSection({
       <AdminConfirmDialog
         isOpen={Boolean(deletingProduct)}
         onClose={() => setDeletingProduct(null)}
-        title="Delete this product?"
-        description={`Product "${deletingProduct?.name || ''}" will be permanently removed from the BabyShalls catalog. If this product has order history, deletion will be blocked to preserve order records.`}
-        confirmLabel="Delete"
+        title={t('catalog.archiveTitle')}
+        description={t('catalog.archiveDesc', { name: deletingProduct?.name || '' })}
+        confirmLabel={t('catalog.archiveConfirm')}
         isLoading={deleteMutation.isPending}
         onConfirm={() => {
           if (!deletingProduct) return;
           deleteMutation.mutate(deletingProduct.id, {
             onSuccess: () => {
-              toast.success(`Product "${deletingProduct.name}" deleted.`);
+              toast.success(t('catalog.toast.archived'));
               setDeletingProduct(null);
             },
-            onError: (err) => toast.error(extractApiError(err, 'Failed to delete product.')),
+            onError: (err) => toast.error(extractApiError(err, t('catalog.toast.archiveFailed'))),
           });
         }}
       />

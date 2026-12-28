@@ -7,6 +7,7 @@ import { extractApiError } from '@/lib/axios';
 import { getAdminUser } from '@/lib/auth-storage';
 import { type AdminUserRow, useUpdateAdminUserRole } from '@/hooks/useAdminUsers';
 import { AdminModal } from '@/components/admin/AdminModal';
+import { useAdminI18n } from '@/features/admin/i18n/AdminPreferencesContext';
 
 interface UserRoleModalProps {
   user: AdminUserRow | null;
@@ -14,6 +15,7 @@ interface UserRoleModalProps {
 }
 
 function UserRoleForm({ user, onClose }: { user: AdminUserRow; onClose: () => void }) {
+  const { t } = useAdminI18n();
   const [draftRole, setDraftRole] = useState<'USER' | 'ADMIN'>(user.role);
   const updateRoleMutation = useUpdateAdminUserRole();
 
@@ -22,11 +24,11 @@ function UserRoleForm({ user, onClose }: { user: AdminUserRow; onClose: () => vo
 
   const handleSaveRole = async () => {
     try {
-      const res = await updateRoleMutation.mutateAsync({ id: user.id, role: draftRole });
-      toast.success(res.message || 'User role updated.');
+      await updateRoleMutation.mutateAsync({ id: user.id, role: draftRole });
+      toast.success(t('users.toast.updated'));
       onClose();
     } catch (err) {
-      toast.error(extractApiError(err, 'Failed to update user role.'));
+      toast.error(extractApiError(err, t('users.toast.updateFailed')));
     }
   };
 

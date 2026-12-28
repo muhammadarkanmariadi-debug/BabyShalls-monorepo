@@ -15,10 +15,12 @@ import { AdminConfirmDialog } from '@/components/admin/ui/AdminConfirmDialog';
 import { AdminPagination, usePaginatedList } from '@/components/admin/ui/AdminPagination';
 import { ViewModeToggle } from '@/components/admin/ui/ViewModeToggle';
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary';
+import { useAdminI18n } from '@/features/admin/i18n/AdminPreferencesContext';
 import { WorkshopsGridCards } from './WorkshopsGridCards';
 import { WorkshopsListTable } from './WorkshopsListTable';
 
 export function AdminWorkshopsSection({ enabled }: { enabled: boolean }) {
+  const { t } = useAdminI18n();
   const { data: events = [], isLoading, isError, error, refetch } = useAdminEvents(enabled);
   const deleteMutation = useDeleteAdminEvent();
 
@@ -75,10 +77,10 @@ export function AdminWorkshopsSection({ enabled }: { enabled: boolean }) {
     <div className="bg-white border border-[#E6D2C0] rounded-md p-5 sm:p-6 space-y-4 shadow-xs">
       <div>
         <h2 className="font-heading text-base font-bold text-[#4A2A1C]">
-          Workshops &amp; Events Management ({filtered.length}/{events.length})
+          {t('title.workshops')} ({filtered.length}/{events.length})
         </h2>
         <p className="text-xs text-[#7A5644]">
-          Manage free and paid workshops, schedules, &amp; attendee check-in lists in Malang.
+          {t('events.subtitle')}
         </p>
       </div>
 
@@ -133,13 +135,13 @@ export function AdminWorkshopsSection({ enabled }: { enabled: boolean }) {
               href="/admin/events/scan"
               className="h-9 px-3.5 rounded-md bg-[#2A6E37] hover:bg-[#4A2A1C] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors shadow-2xs"
             >
-              <ScanLine className="w-4 h-4" /> Scan QR Check-In
+              <ScanLine className="w-4 h-4" /> {t('events.scanQr')}
             </Link>
             <Link
               href="/admin/events/new"
               className="h-9 px-4 rounded-md bg-[#B05A26] hover:bg-[#8E431A] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors shadow-2xs"
             >
-              <Plus className="w-4 h-4" /> Create Workshop
+              <Plus className="w-4 h-4" /> {t('events.addWorkshop')}
             </Link>
           </div>
         }
@@ -185,18 +187,18 @@ export function AdminWorkshopsSection({ enabled }: { enabled: boolean }) {
       <AdminConfirmDialog
         isOpen={Boolean(deletingEvent)}
         onClose={() => setDeletingEvent(null)}
-        title="Delete this workshop?"
-        description={`Workshop "${deletingEvent?.title || ''}" and its registration records will be deleted. This action cannot be undone.`}
-        confirmLabel="Delete"
+        title={t('events.archiveTitle')}
+        description={t('events.archiveDesc', { title: deletingEvent?.title || '' })}
+        confirmLabel={t('events.archiveConfirm')}
         isLoading={deleteMutation.isPending}
         onConfirm={() => {
           if (!deletingEvent) return;
           deleteMutation.mutate(deletingEvent.id, {
             onSuccess: () => {
-              toast.success(`Workshop "${deletingEvent.title}" deleted.`);
+              toast.success(t('events.toast.archived'));
               setDeletingEvent(null);
             },
-            onError: (err) => toast.error(extractApiError(err, 'Failed to delete workshop.')),
+            onError: (err) => toast.error(extractApiError(err, t('events.toast.archiveFailed'))),
           });
         }}
       />
