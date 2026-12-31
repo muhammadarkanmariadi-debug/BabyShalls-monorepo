@@ -40,7 +40,7 @@ export function AdminPreferencesControls({ compact = false }: AdminPreferencesCo
           disabled={!canDecrease}
           aria-label={t('prefs.decreaseFont')}
           title={t('prefs.decreaseFont')}
-          className="px-2 py-1 text-[0.6875rem] font-bold text-[#4A2A1C] rounded hover:bg-[#FBE6D8] hover:text-[#8E431A] disabled:opacity-40 disabled:pointer-events-none cursor-pointer transition-colors"
+          className="px-2 py-1 text-[0.6875rem] font-bold text-[#4A2A1C] rounded-sm hover:bg-[#FBE6D8] hover:text-[#8E431A] disabled:opacity-40 disabled:pointer-events-none cursor-pointer transition-colors"
         >
           A-
         </button>
@@ -59,7 +59,7 @@ export function AdminPreferencesControls({ compact = false }: AdminPreferencesCo
           disabled={!canIncrease}
           aria-label={t('prefs.increaseFont')}
           title={t('prefs.increaseFont')}
-          className="px-2 py-1 text-[0.6875rem] font-bold text-[#4A2A1C] rounded hover:bg-[#FBE6D8] hover:text-[#8E431A] disabled:opacity-40 disabled:pointer-events-none cursor-pointer transition-colors"
+          className="px-2 py-1 text-[0.6875rem] font-bold text-[#4A2A1C] rounded-sm hover:bg-[#FBE6D8] hover:text-[#8E431A] disabled:opacity-40 disabled:pointer-events-none cursor-pointer transition-colors"
         >
           A+
         </button>
@@ -75,7 +75,7 @@ export function AdminPreferencesControls({ compact = false }: AdminPreferencesCo
           type="button"
           onClick={() => setLocale('en')}
           aria-pressed={locale === 'en'}
-          className={`px-2 py-1 text-[0.6875rem] font-bold rounded cursor-pointer transition-colors ${
+          className={`px-2 py-1 text-[0.6875rem] font-bold rounded-sm cursor-pointer transition-colors ${
             locale === 'en'
               ? 'bg-[#FBE6D8] text-[#8E431A] border border-[#EFA27A]'
               : 'text-[#7A5644] hover:text-[#4A2A1C] border border-transparent'
@@ -87,7 +87,7 @@ export function AdminPreferencesControls({ compact = false }: AdminPreferencesCo
           type="button"
           onClick={() => setLocale('id')}
           aria-pressed={locale === 'id'}
-          className={`px-2 py-1 text-[0.6875rem] font-bold rounded cursor-pointer transition-colors ${
+          className={`px-2 py-1 text-[0.6875rem] font-bold rounded-sm cursor-pointer transition-colors ${
             locale === 'id'
               ? 'bg-[#FBE6D8] text-[#8E431A] border border-[#EFA27A]'
               : 'text-[#7A5644] hover:text-[#4A2A1C] border border-transparent'
