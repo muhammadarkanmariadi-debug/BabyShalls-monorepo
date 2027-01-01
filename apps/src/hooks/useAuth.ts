@@ -41,6 +41,9 @@ export function useCurrentUser(enabled: boolean) {
 }
 
 function persistCustomerSession(data: AuthResponse) {
+  if (!data?.token || !data?.user) {
+    throw new Error('Sign-in could not be completed. Please try again.');
+  }
   if (data.user.role !== 'USER') {
     throw new Error('Administrator accounts must sign in through the Admin Portal.');
   }
@@ -48,6 +51,9 @@ function persistCustomerSession(data: AuthResponse) {
 }
 
 function persistAdminSession(data: AuthResponse) {
+  if (!data?.token || !data?.user) {
+    throw new Error('Verification could not be completed. Please request a new code and try again.');
+  }
   if (data.user.role !== 'ADMIN') {
     throw new Error('Access denied: Administrator privileges required.');
   }

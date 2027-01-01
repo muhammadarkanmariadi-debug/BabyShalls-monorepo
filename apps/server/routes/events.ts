@@ -59,6 +59,8 @@ eventsRouter.get('/:idOrSlug', async (c) => {
     let event = await prisma.event.findFirst({
       where: {
         deletedAt: null,
+        isDraft: false,
+        isActive: true,
         OR: [
           { id: idOrSlug },
           { slug: { equals: idOrSlug, mode: 'insensitive' } },

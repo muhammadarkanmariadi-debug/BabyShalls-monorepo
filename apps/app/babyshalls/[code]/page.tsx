@@ -26,6 +26,7 @@ export default async function BabyshallsShortlinkRedirectPage({
       where: {
         code: { equals: trimmedCode, mode: 'insensitive' },
         isActive: true,
+        deletedAt: null,
       },
     });
     if (link?.targetUrl) {
@@ -36,6 +37,19 @@ export default async function BabyshallsShortlinkRedirectPage({
           data: { clicks: { increment: 1 } },
         })
         .catch(() => null);
+    } else {
+      const event = await prisma.event.findFirst({
+        where: {
+          shortCode: { equals: trimmedCode, mode: 'insensitive' },
+          isDraft: false,
+          isActive: true,
+          deletedAt: null,
+        },
+        select: { id: true, slug: true },
+      });
+      if (event) {
+        targetUrl = `/events/${event.slug || event.id}`;
+      }
     }
   } catch {
     targetUrl = null;

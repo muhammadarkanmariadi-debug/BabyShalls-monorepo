@@ -24,11 +24,22 @@ const createBookRequestSchema = z.object({
   referenceImageUrl: z
     .string()
     .trim()
-    .url('URL gambar referensi tidak valid.')
     .optional()
     .nullable()
     .or(z.literal(''))
-    .transform((v) => (v ? v : null)),
+    .transform((v) => (v ? v : null))
+    .refine(
+      (v) => {
+        if (!v) return true;
+        try {
+          const parsedUrl = new URL(v);
+          return parsedUrl.protocol === 'http:' || parsedUrl.protocol === 'https:';
+        } catch {
+          return false;
+        }
+      },
+      { message: 'Reference image URL must be a valid http(s) URL.' }
+    ),
   turnstileToken: z.string().optional(),
 });
 

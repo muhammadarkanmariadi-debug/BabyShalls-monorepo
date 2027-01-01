@@ -77,6 +77,7 @@ adminEventsRouter.post('/', async (c) => {
         .replace(/^-|-$/g, '') ||
       'workshop';
     const slug = rest.slug ? baseSlug : `${baseSlug}-${Date.now().toString().slice(-4)}`;
+    const shortCode = rest.shortCode?.trim() || slug;
 
     const sanitizedDescription = sanitizeBroadcastHtml(description);
 
@@ -85,6 +86,7 @@ adminEventsRouter.post('/', async (c) => {
         ...rest,
         description: sanitizedDescription,
         slug,
+        shortCode,
         eventDate: new Date(rest.eventDate),
         agenda: toNullableJson(agenda),
       },

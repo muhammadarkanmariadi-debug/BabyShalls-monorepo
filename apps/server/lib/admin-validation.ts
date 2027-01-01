@@ -389,6 +389,7 @@ const eventAgendaItemSchema = z.object({
 const eventBaseFields = {
   title: z.string().trim().min(3, 'Event title must be at least 3 characters.').max(200),
   slug: z.string().trim().min(2).max(200).optional(),
+  shortCode: z.string().trim().min(2).max(120).optional().nullable(),
   category: z.string().trim().min(1).max(100).optional().default('Storytelling & Art'),
   speaker: z.string().trim().max(150).optional().nullable(),
   ageRecommendation: z.string().trim().max(80).optional().nullable(),

@@ -19,6 +19,27 @@ shortlinksRouter.get('/:code', async (c) => {
     });
 
     if (!link) {
+      const event = await prisma.event.findFirst({
+        where: {
+          shortCode: { equals: code, mode: 'insensitive' },
+          isDraft: false,
+          isActive: true,
+          deletedAt: null,
+        },
+        select: { id: true, slug: true, shortCode: true, title: true },
+      });
+
+      if (event) {
+        return c.json({
+          success: true,
+          data: {
+            code: event.shortCode || code,
+            targetUrl: `/events/${event.slug || event.id}`,
+            title: event.title,
+          },
+        });
+      }
+
       return c.json(
         { success: false, error: 'Shortlink tidak ditemukan atau sudah tidak aktif.', code: 'NOT_FOUND' },
         404

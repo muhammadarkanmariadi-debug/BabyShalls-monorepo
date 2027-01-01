@@ -89,6 +89,9 @@ export function extractApiError(error: unknown, fallback = 'An unexpected server
 
     return error.message || fallback;
   }
+  if (error instanceof TypeError) {
+    return fallback;
+  }
   if (error instanceof Error) {
     return error.message || fallback;
   }
