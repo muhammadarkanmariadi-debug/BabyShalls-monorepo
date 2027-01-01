@@ -238,23 +238,13 @@ authRouter.post('/admin/login', async (c) => {
       return c.json({ success: false, error: 'Incorrect admin email or password.', code: 'UNAUTHORIZED' }, 401);
     }
 
-    const { code, expiresInSeconds } = await issueLoginOtp(user.id, user.email);
-    await sendOtpEmail({
-      to: user.email,
-      name: user.parentName || user.name,
-      otpCode: code,
-      expiresInMinutes: Math.round(expiresInSeconds / 60),
-    });
-
+    const token = await signJwt({ id: user.id, email: user.email, role: user.role });
     return c.json({
       success: true,
       data: {
-        requiresOtp: true,
-        email: user.email,
-        expiresInSeconds,
-        devOtpPreview: process.env.NODE_ENV !== 'production' ? code : undefined,
+        token,
+        user: formatAuthUser(user),
       },
-      message: 'A 6-digit 2FA verification code has been sent to your admin email.',
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'An unexpected error occurred during admin sign-in.';
