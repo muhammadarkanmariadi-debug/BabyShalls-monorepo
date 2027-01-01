@@ -116,8 +116,9 @@ export function useCustomerAuthForm() {
       }
 
       if (authMode === 'forgot') {
-        const res = await forgotPasswordMutation.mutateAsync({ email: authEmail.trim() });
-        setInfoMsg(`A password recovery OTP code has been sent to ${res.email}.`);
+        const trimmedEmail = authEmail.trim();
+        const res = await forgotPasswordMutation.mutateAsync({ email: trimmedEmail });
+        setInfoMsg(`A password recovery OTP code has been sent to ${res?.email || trimmedEmail}.`);
         setAuthMode('reset');
         return;
       }

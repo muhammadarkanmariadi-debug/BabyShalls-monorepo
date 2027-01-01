@@ -121,9 +121,14 @@ export async function requestPasswordReset(payload: {
 }): Promise<{ email: string; expiresInSeconds: number }> {
   const response = await apiClient.post<{
     success: boolean;
-    data: { email: string; expiresInSeconds: number };
+    data?: { email: string; expiresInSeconds: number };
   }>('/auth/forgot-password', payload);
-  return response.data.data;
+  return (
+    response.data.data ?? {
+      email: payload.email.trim().toLowerCase(),
+      expiresInSeconds: 300,
+    }
+  );
 }
 
 export async function resetPassword(payload: {

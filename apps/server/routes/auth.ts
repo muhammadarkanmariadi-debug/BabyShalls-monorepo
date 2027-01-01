@@ -238,13 +238,23 @@ authRouter.post('/admin/login', async (c) => {
       return c.json({ success: false, error: 'Incorrect admin email or password.', code: 'UNAUTHORIZED' }, 401);
     }
 
-    const token = await signJwt({ id: user.id, email: user.email, role: user.role });
+    const { code, expiresInSeconds } = await issueLoginOtp(user.id, user.email);
+    await sendOtpEmail({
+      to: user.email,
+      name: user.parentName || user.name,
+      otpCode: code,
+      expiresInMinutes: Math.round(expiresInSeconds / 60),
+    });
+
     return c.json({
       success: true,
       data: {
-        token,
-        user: formatAuthUser(user),
+        requiresOtp: true,
+        email: user.email,
+        expiresInSeconds,
+        devOtpPreview: process.env.NODE_ENV !== 'production' ? code : undefined,
       },
+      message: 'A 6-digit 2FA verification code has been sent to your admin email.',
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'An unexpected error occurred during admin sign-in.';
@@ -282,13 +292,23 @@ authRouter.post('/admin/verify-otp', async (c) => {
       );
     }
 
-    const token = await signJwt({ id: user.id, email: user.email, role: user.role });
+    const { code, expiresInSeconds } = await issueLoginOtp(user.id, user.email);
+    await sendOtpEmail({
+      to: user.email,
+      name: user.parentName || user.name,
+      otpCode: code,
+      expiresInMinutes: Math.round(expiresInSeconds / 60),
+    });
+
     return c.json({
       success: true,
       data: {
-        token,
-        user: formatAuthUser(user),
+        requiresOtp: true,
+        email: user.email,
+        expiresInSeconds,
+        devOtpPreview: process.env.NODE_ENV !== 'production' ? code : undefined,
       },
+      message: 'A 6-digit 2FA verification code has been sent to your admin email.',
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Failed to verify admin OTP.';
@@ -326,13 +346,23 @@ authRouter.post('/verify-otp', async (c) => {
       );
     }
 
-    const token = await signJwt({ id: user.id, email: user.email, role: user.role });
+    const { code, expiresInSeconds } = await issueLoginOtp(user.id, user.email);
+    await sendOtpEmail({
+      to: user.email,
+      name: user.parentName || user.name,
+      otpCode: code,
+      expiresInMinutes: Math.round(expiresInSeconds / 60),
+    });
+
     return c.json({
       success: true,
       data: {
-        token,
-        user: formatAuthUser(user),
+        requiresOtp: true,
+        email: user.email,
+        expiresInSeconds,
+        devOtpPreview: process.env.NODE_ENV !== 'production' ? code : undefined,
       },
+      message: 'A 6-digit 2FA verification code has been sent to your admin email.',
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Failed to verify OTP.';
@@ -495,13 +525,23 @@ authRouter.post('/google', async (c) => {
       });
     }
 
-    const token = await signJwt({ id: user.id, email: user.email, role: user.role });
+    const { code, expiresInSeconds } = await issueLoginOtp(user.id, user.email);
+    await sendOtpEmail({
+      to: user.email,
+      name: user.parentName || user.name,
+      otpCode: code,
+      expiresInMinutes: Math.round(expiresInSeconds / 60),
+    });
+
     return c.json({
       success: true,
       data: {
-        token,
-        user: formatAuthUser(user),
+        requiresOtp: true,
+        email: user.email,
+        expiresInSeconds,
+        devOtpPreview: process.env.NODE_ENV !== 'production' ? code : undefined,
       },
+      message: 'A 6-digit 2FA verification code has been sent to your admin email.',
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Failed to sign in with Google.';
@@ -547,19 +587,25 @@ authRouter.post('/forgot-password', async (c) => {
       return c.json({ success: false, error: 'Email address is required.' }, 400);
     }
 
+    let expiresInSeconds = 300;
     const user = await prisma.user.findUnique({ where: { email } });
     if (user && !user.deletedAt) {
-      const { code, expiresInSeconds } = await issueLoginOtp(user.id, user.email);
+      const issued = await issueLoginOtp(user.id, user.email);
+      expiresInSeconds = issued.expiresInSeconds;
       await sendPasswordResetEmail({
         to: user.email,
         name: user.parentName || user.name,
-        otpCode: code,
+        otpCode: issued.code,
         expiresInMinutes: Math.round(expiresInSeconds / 60),
       });
     }
 
     return c.json({
       success: true,
+      data: {
+        email,
+        expiresInSeconds,
+      },
       message: 'If this email is registered, a password recovery code has been sent to your inbox.',
     });
   } catch (err: unknown) {
